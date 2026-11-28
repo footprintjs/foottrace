@@ -23,6 +23,16 @@ import { resetLocationCandidate } from './readLocation.js';
 import { mergeContextWins, ownedRootOf, ownSpine, type NativeReadObservation } from './pathOps.js';
 import { captureFor } from '../read-sources/bindings.js';
 import type { MemoryPatch, TraceEntry } from './types.js';
+import { markCommitLanding, type CommitAttempt } from './commitObservation.js';
+
+// Only the internal frame commit path can pass an attempt to the live owner.
+export let applyObservedPatch: (
+  state: SharedMemory,
+  overwrite: MemoryPatch,
+  updates: MemoryPatch,
+  trace: TraceEntry[],
+  attempt: CommitAttempt,
+) => void;
 import {
   getNestedValue,
   getRunAndGlobalPaths,
@@ -33,6 +43,12 @@ import {
 } from './utils.js';
 
 export class SharedMemory {
+  static {
+    applyObservedPatch = (state, overwrite, updates, trace, attempt) => {
+      state.#applyPatch(overwrite, updates, trace, trace.length > 0 ? attempt : undefined);
+    };
+  }
+
   private context: { [key: string]: any } = {};
   private _defaultValues?: unknown;
   constructor(defaultValues?: unknown, initialContext?: unknown) {
@@ -108,16 +124,25 @@ export class SharedMemory {
   }
 
   /** A callback can swap a newer generation while the native outer fold is still building its copy. */
-  private replaceGeneration(next: Record<string, unknown>, previous: Record<string, unknown>): void {
+  private replaceGeneration(
+    next: Record<string, unknown>,
+    previous: Record<string, unknown>,
+    attempt?: CommitAttempt,
+  ): void {
     const reentrant = this.context !== previous;
     this.context = next;
+    if (attempt) markCommitLanding(attempt, this);
     if (reentrant) captureFor(this)?.poison();
   }
 
   /** Applies a commit bundle from TransactionBuffer: builds the next generation and swaps it in. */
   applyPatch(overwrite: MemoryPatch, updates: MemoryPatch, trace: TraceEntry[]): void {
+    this.#applyPatch(overwrite, updates, trace);
+  }
+
+  #applyPatch(overwrite: MemoryPatch, updates: MemoryPatch, trace: TraceEntry[], attempt?: CommitAttempt): void {
     const previous = this.context;
-    this.replaceGeneration(nextGeneration(previous, updates, overwrite, trace), previous);
+    this.replaceGeneration(nextGeneration(previous, updates, overwrite, trace), previous, attempt);
     captureFor(this)?.invalidateRows(trace);
   }
 }

@@ -31,7 +31,8 @@ import type { CommitAbout } from '../run-evidence/kinds.js';
 import { readOutsideInputs, type OutsideInputs } from '../evidence/outsideInputs.js';
 import type { EventLog } from './EventLog.js';
 import { scrubPatch } from './scrub.js';
-import type { SharedMemory } from './SharedMemory.js';
+import { applyObservedPatch, type SharedMemory } from './SharedMemory.js';
+import type { CommitAttempt } from './commitObservation.js';
 import type { TransactionBuffer } from './TransactionBuffer.js';
 import type { CommitBundle, CommitPhase, MemoryPatch, TraceEntry, UntrackedSource } from './types.js';
 
@@ -76,6 +77,7 @@ export function recordCommit(
   beganAt?: number,
   sawUntil?: number,
   viewAt?: number,
+  attempt?: CommitAttempt,
 ): void {
   const names = namesOf(stamp);
   const about = stamp.about;
@@ -85,7 +87,8 @@ export function recordCommit(
     return;
   }
   const { redactedPaths, trace } = payload;
-  into.state.applyPatch(payload.overwrite, payload.updates, trace);
+  if (attempt) applyObservedPatch(into.state, payload.overwrite, payload.updates, trace, attempt);
+  else into.state.applyPatch(payload.overwrite, payload.updates, trace);
   const capture = captureFor(into.state);
   const sourceClock = capture?.clock;
   const overwrite = scrubPatch(payload.overwrite, redactedPaths);

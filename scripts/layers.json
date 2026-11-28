@@ -11,6 +11,7 @@
   "src/lib/memory/RecordFrame/sourceRead.ts": 3,
   "src/lib/memory/RecordFrame/trackedRead.ts": 0,
   "src/lib/memory/RecordFrame/absolutePath.ts": 0,
+  "src/lib/memory/commitObservation.ts": 0,
   "src/lib/memory/readLocation.ts": 0,
   "src/lib/memory/readLocation/types.ts": 0,
   "src/lib/memory/readLocation/capture.ts": 0,
