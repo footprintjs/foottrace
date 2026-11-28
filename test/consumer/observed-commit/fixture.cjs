@@ -17,10 +17,10 @@ async function run() {
   const ordinaryOnly = process.argv[3] === 'ordinary';
   const { RecordFrame, SharedMemory, EventLog } =
     format === 'esm' ? await import('foottrace/write') : require('foottrace/write');
-  function setup(encoding, log) {
-    const state = new SharedMemory(undefined, before);
+  function setup(encoding, log, seed = before) {
+    const state = new SharedMemory(undefined, seed);
     const frame = new RecordFrame(state, log);
-    frame.useEncoding({ commitValues: encoding });
+    frame.useEncoding({ commitValues: encoding, writeProvenance: 'off' });
     return { state, frame, log };
   }
   function pair(frame, values = after) {
@@ -40,10 +40,11 @@ async function run() {
       closed: (entry) => entries.push(['closed', entry]),
       onFailure: ({ entry, error }) => losses.push([entry.kind, error === loss]),
     };
-    const { state, frame, log } = setup(encoding, new EventLog(before, {
+    const seed = { ...before, list: [1, 2] };
+    const { state, frame, log } = setup(encoding, new EventLog(seed, {
       address: { logRunId: 'fixture', drillPath: [] }, sink,
-    }));
-    const mirror = new SharedMemory(undefined, before);
+    }), seed);
+    const mirror = new SharedMemory(undefined, seed);
     frame.useMirror(mirror);
     const keys = Reflect.ownKeys(frame);
     function commit(name, didLand) {
@@ -64,10 +65,16 @@ async function run() {
     }
     frame.write(['slots'], { public: 'visible', secret: 'fixture-private' }, 'set', { fields: ['secret'] });
     frame.write(['count'], 2, 'set');
+    frame.write(['list'], [1, 2, 3], 'set');
     commit('write', true);
     commit('empty', false);
     log.close('ok');
     assert.equal(state.getState().slots.secret, 'fixture-private');
+    assert.deepEqual(state.getState().list, [1, 2, 3]);
+    assert.deepEqual(mirror.getState().list, [1, 2, 3]);
+    const write = log.list()[0];
+    assert.equal(write.trace.find(({ path }) => path === 'list').verb, encoding === 'delta' ? 'append' : 'set');
+    assert.deepEqual(write.overwrite.list, encoding === 'delta' ? [3] : [1, 2, 3]);
     assert.equal(log.sinkFailures, 1);
     assert.deepEqual(losses, [['commit', true]]);
     const wire = JSON.stringify({ entries, log: log.list(), mirror: mirror.getState(), losses });
@@ -250,6 +257,7 @@ async function run() {
       assert.deepEqual(armed.take(), { kind: 'unlanded' });
     }
   }
+  assert.notEqual(table[0].sha256, table[1].sha256);
   console.log(JSON.stringify({ format, observed: !ordinaryOnly, recording: table }));
 }
 run().catch((error) => { console.error(error); process.exitCode = 1; });
