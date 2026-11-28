@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { proposalApiFixture } from './helpers.mjs';
+import { rcFixture } from './rc-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const app = require('../../scripts/release-github.cjs');
@@ -151,7 +152,7 @@ test('a later anchor holds when Git would reintroduce an unrelated path', async 
   // removed on main since then, but it is still a new addition on the old side
   // relative to the common base. Git would silently add it to a blind anchor.
   const path = 'docs/extra.md';
-  for (const [name, row] of f.makeInventory({ [path]: 'Unrelated to rollover.\\n' })) files.set(name, row);
+  for (const [name, row] of f.makeInventory({ [path]: 'Unrelated to rollover.\n' })) files.set(name, row);
   const retained = f.addCommit(files, commit.parents.map((parent) => parent.sha));
   f.pulls.find((p) => p.state === 'open').head.sha = retained;
   f.tip = retained;
@@ -193,4 +194,67 @@ test('landing cannot claim squash with normal parents, even if the tree matches'
   assert.doesNotThrow(() => policy.requireLanding({
     landing: { ...landing, parents: [{ sha: base }] }, head, layout: { base }, method: 'squash-only',
   }));
+});
+
+const rcPlan = (f) => app.plan(f.api, f.context, f.options);
+const rcAuthority = (f, pinned) => app.collectRcAuthority(f.api, f.context, pinned, 'authority', f.options);
+
+test('clean RC main can qualify even if the held node is on the retained ref', async () => {
+  const f = rcFixture();
+  f.tip = f.addCommit(f.files, [f.context.sha]);
+  f.options.historyRule = { repository: f.repository, head: f.tip, disposition: null };
+  const pinned = await rcPlan(f);
+  assert.equal((await rcAuthority(f, pinned)).identity.version, '2.0.0-rc.0');
+  assert(f.calls.some((c) => c.route.includes('/compare/' + f.tip + '...' + f.context.sha)));
+  assert(f.calls.every((c) => c.method === 'GET'));
+});
+
+test('RC refuses excluded or undecided actual main and independently keeps ordinary checks for retention', async () => {
+  for (const disposition of ['exclude', null, 'retain']) {
+    const f = rcFixture(), pinned = await rcPlan(f);
+    f.options.historyRule = { repository: f.repository, head: f.originalHead, disposition };
+    if (disposition === 'retain') {
+      assert.equal((await rcAuthority(f, await rcPlan(f))).identity.sourceSha, f.context.sha);
+      f.app.metadata.client_id = 'different-fixture-app';
+      await assert.rejects(() => rcAuthority(f, pinned), { code: 'rc-app' });
+    } else {
+      await assert.rejects(() => rcPlan(f), { code: 'proposal-history-disposition' });
+      await assert.rejects(() => rcAuthority(f, pinned), { code: 'proposal-history-disposition' });
+      assert(!f.calls.some((c) => c.route.startsWith('/apps/')));
+    }
+    assert(f.calls.every((c) => c.method === 'GET'));
+  }
+});
+
+test('RC rechecks required main comparison after granting identity, before release and publish effects', async () => {
+  const f = rcFixture();
+  // Use the real protected rule with simulated, read-only comparison replies.
+  f.repository.id = 1412256080;
+  const old = policy.ruleFor(f.repository).head;
+  const original = f.api, comparison = '/compare/' + old + '...' + f.context.sha;
+  let complete = true, comparisons = 0;
+  f.api = (method, route, body) => {
+    assert.equal(method, 'GET', 'No external effect');
+    if (!route.includes(comparison)) return original(method, route, body);
+    comparisons++;
+    return { data: { status: 'behind', ahead_by: 0, behind_by: 1, total_commits: 0,
+      base_commit: { sha: old }, merge_base_commit: { sha: f.context.sha }, commits: complete ? [] : null } };
+  };
+  const pinned = await rcPlan(f), { identity } = await rcAuthority(f, pinned);
+  assert.equal(comparisons, 2);
+  complete = false;
+  for (const stage of ['release', 'publish']) {
+    f.setRole(stage);
+    await assert.rejects(() => app.runStage(stage, {
+      api: f.api,
+      context: f.context,
+      fetcher: f.fetcher,
+      env: { PLAN_JSON: JSON.stringify(pinned), IDENTITY_JSON: JSON.stringify(identity),
+        APP_SLUG: 'release-app', APP_CLIENT_ID: 'public-client-id' },
+      io: { write: () => assert.fail('No local publish payload'), publishFile: () => assert.fail('No publication staging') },
+    }), { code: 'recovery-ancestry' });
+  }
+  assert.equal(comparisons, 4);
+  assert(!f.calls.some((c) => c.route.includes('/actions/artifacts/')));
+  assert(f.calls.every((c) => c.method === 'GET'));
 });

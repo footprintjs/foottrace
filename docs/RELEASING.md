@@ -46,7 +46,7 @@ If main moves while an unapproved proposal waits, the App reconstructs the earli
 
 ### Superseded history
 
-The protected-main release configuration holds proposal #134 until it explicitly names the disposition of its exact superseded head and authorizes replacement. If retention is authorized, the superseded node may become reachable on main. If persistent exclusion is authorized, any proposal carrying that node on its branch requires a separately authorized squash landing. The same decision applies to future releases and recovery, even when the trees are identical. The App checks actual parentage and ancestry before it grants publication authority. An unresolved policy, unavailable ancestry, or a landing that imports excluded history holds. Keep the release ref intact while the release operator resolves a hold.
+The protected-main release configuration holds proposal #134 until it explicitly names the disposition of its exact superseded head and authorizes replacement. If retention is authorized, the superseded node may become reachable on main. If persistent exclusion is authorized, any proposal carrying that node on its branch requires a separately authorized squash landing. The same decision applies to future releases and recovery, even when the trees are identical. The App checks actual parentage and ancestry before it grants publication authority. The same main-ancestry hold applies to release candidates before authorization and at their existing effect checks. An unresolved policy, unavailable ancestry, or a landing that imports excluded history holds. Keep the release ref intact while the release operator resolves a hold.
 
 ### When a proposal write stops before its pull request
 

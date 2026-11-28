@@ -663,6 +663,8 @@ async function rcSource(api, context, pinned, phase, options) {
   if (context.rc !== true || context.verify === true || context.eventName !== 'workflow_dispatch' ||
       context.ref !== 'refs/heads/main' || !['initial', 'publish'].includes(phase)) fail('rc-event');
   await assertCurrentMain(api, context);
+  // RC shares the actual-main publication hold, without qualifying release/next.
+  await disposition(api, context, options);
   const input = await sourceInput(api, context);
   if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings), options);
   const pulls = await pages(api, prefix(context) + '/pulls?state=open&head=footprintjs:release/next&base=main');
