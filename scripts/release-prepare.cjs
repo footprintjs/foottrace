@@ -241,7 +241,10 @@ function treeOid(inventory) {
 const processPaths = new Set([
   '.changes/release-unpublished-main-recovery.md',
   'docs/RELEASING.md', 'scripts/release-control.cjs', 'scripts/release-github.cjs', 'scripts/release-prepare.cjs',
-  'test/release/helpers.mjs', 'test/release/release-control.test.mjs', 'test/release/runner.test.mjs',
+  'scripts/release-proposal-history.cjs', 'scripts/release-merge-proof.cjs',
+  'test/release/helpers.mjs', 'test/release/proposal-rebuild.test.mjs', 'test/release/proposal-unfinished.test.mjs',
+  'test/release/proposal-history.test.mjs', 'test/release/git-proposal-fixture.mjs',
+  'test/release/release-control.test.mjs', 'test/release/runner.test.mjs',
   'test/release/unpublished-recovery.test.mjs', 'test/release/workflow-contract.test.mjs',
 ]);
 const frozenPaths = new Map([
@@ -253,8 +256,16 @@ const frozenPaths = new Map([
 // Separately reviewed fixture-only migrations. These are exact byte transitions,
 // not new writable test-path exemptions in the package-input comparison.
 const fixtureTransitions = new Map([
-  ['test/release/archive.test.mjs', ['825f4e9be63d2759ddf958ab4d9152e92b9bab2c92fe1ee8d92a913a340dccc8', '065e0d3b27e84b70ad8eccb6793820c508ecf39aaba3f7cf5098a0e93bbf780b']],
-  ['test/release/diagnostics.test.mjs', ['b1d3f205bfe3d454fcff5bf40c0f0d097725416e09fb0fd24e392c3bb9819640', 'e537a64bdb715f3645e54aa8fc46dda35ce9b30d3da53e24824a6233dab5f6bd']],
+  ['test/release/archive.test.mjs', [
+    ['825f4e9be63d2759ddf958ab4d9152e92b9bab2c92fe1ee8d92a913a340dccc8', '065e0d3b27e84b70ad8eccb6793820c508ecf39aaba3f7cf5098a0e93bbf780b'],
+  ]],
+  ['test/release/diagnostics.test.mjs', [
+    ['b1d3f205bfe3d454fcff5bf40c0f0d097725416e09fb0fd24e392c3bb9819640', 'e537a64bdb715f3645e54aa8fc46dda35ce9b30d3da53e24824a6233dab5f6bd'],
+    ['e537a64bdb715f3645e54aa8fc46dda35ce9b30d3da53e24824a6233dab5f6bd', '1d60aeafc4086bb7211c387664864cc15fe2a475c8c391d0f59984626e7de0c9'],
+  ]],
+  ['test/release/app-identity.test.mjs', [
+    ['12b153efc17ae37e3ae386c6c52aab4535f1c5df341d94605036d25e05c7f437', '6eb9c9e6ed036712fa29668fd019f0210e1b21f9efea44fefece5a5edd630714'],
+  ]],
 ]);
 function requirePublicationClosure(original, current, admittedHistory) {
   for (const path of new Set([...original.keys(), ...current.keys()])) {
@@ -268,10 +279,8 @@ function requirePublicationClosure(original, current, admittedHistory) {
     if (!b || b.mode !== '100644' || (a && a.mode !== '100644')) fail('recovery-payload');
     if (a && fragmentPath(path)) fail('recovery-payload');
     if (processPaths.has(path) || (!a && fragmentPath(path))) continue;
-    if (a && fixtureTransitions.has(path)) {
-      const [before, after] = fixtureTransitions.get(path);
-      if (digest(a.bytes) === before && digest(b.bytes) === after) continue;
-    }
+    if (a && fixtureTransitions.get(path)?.some(([before, after]) =>
+      digest(a.bytes) === before && digest(b.bytes) === after)) continue;
     if (frozenPaths.has(path) && digest(b.bytes) === frozenPaths.get(path)) continue;
     if (path === '.github/workflows/publish.yml' && a) {
       const line = '          APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}\n';

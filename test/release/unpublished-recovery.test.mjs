@@ -125,7 +125,7 @@ test('complete recovery lifecycle: intent-only candidate, real nonforce request,
   assert.equal(intent.origin.head, f.originalHead); assert.equal(intent.queuedFragments.length, 1);
   const writes = f.calls.filter((c) => c.method !== 'GET');
   assert.deepEqual(writes.map((c) => c.method), ['POST', 'POST', 'POST', 'PATCH', 'POST']);
-  assert.deepEqual(writes[2].body.parents, [beforeMain, retained]); assert.equal(writes[3].body.force, false);
+  assert.deepEqual(writes[2].body.parents, [beforeMain]); assert.equal(writes[3].body.force, false);
   const count = writes.length;
   assert.equal((await runtime.writeProposal(f.api, f.context, payload, pinned, f.options)).action, 'no-op');
   assert.equal(f.calls.filter((c) => c.method !== 'GET').length, count);
@@ -455,7 +455,7 @@ test('review S1: exact legacy one-parent NEXT proposal is a zero-write no-op', a
   assert.equal(result.action, 'no-op'); assert.equal(result.pr, 9001); noWrites(f);
 });
 // A recorded base outside main history and a foreign author carry their own names.
-for (const [damage, code] of [['tree', 'proposal-existing'], ['base', 'proposal-base-moved'], ['head', 'proposal-existing'], ['bot', 'proposal-author']])
+for (const [damage, code] of [['tree', 'proposal-head'], ['base', 'proposal-base-moved'], ['head', 'proposal-existing'], ['bot', 'proposal-author']])
   test(`review S1: legacy no-op refuses wrong ${damage} without writes`, async () => {
   const f = managedReleaseFixture({ published: true }), x = await legacyOpen(f, damage);
   await assert.rejects(() => runtime.writeProposal(f.api, x.context, x.payload, x.pinned, f.options), { code }); noWrites(f);

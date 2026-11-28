@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { managedReleaseFixture, proposalApiFixture, sha } from './helpers.mjs';
 const require = createRequire(import.meta.url);
 const runtime = require('../../scripts/release-github.cjs');
-const control = require('../../scripts/release-control.cjs');
 
 // A proposal write that moved `release/next` and stopped before its pull request:
 // the stop carries its own name, and a later run takes the head up only when it is
@@ -69,13 +68,13 @@ test('an update whose answer names another commit stops as proposal-ref-write', 
 });
 
 test('a branch that still shows the old head after three reads stops as proposal-ref-readback', async () => {
-  const f = proposalApiFixture(), retained = f.tip;
+  const f = proposalApiFixture();
   const seen = await stopBeforePullRequest(f);
   assert.deepEqual(seen, { updates: 1, reads: 3, waits: [1000, 1000] }, 'One update; three reads, one second apart');
   const made = writes(f);
   assert(!made.some((c) => c.route.endsWith('/pulls')), 'No pull request for a head the reads did not show');
   assert(!made.some((c) => c.method === 'DELETE'));
-  assert.deepEqual(parentsOf(f, f.tip), [f.context.sha, retained], 'The head stays on the branch');
+  assert.deepEqual(parentsOf(f, f.tip), [f.context.sha], 'The head stays on the branch');
   assert.equal(f.calls.at(-1).route.endsWith(REF), true, 'Nothing is read or written after the refusal');
 });
 
@@ -95,12 +94,12 @@ test('the read waits on the head this run replaced, also when that is not the me
   // A rebuild replaces the open proposal's head; a rebuilt take-up replaces the unfinished head.
   const open = proposalApiFixture();
   assert.equal((await propose(open)).result.action, 'created');
-  addFile(open, '.changes/later-fix.md', LATER);
+  addFile(open, 'docs/while-waiting.md', 'Later documentation.\n');
   const rebuild = readsAfterUpdate(open, 1);
   assert.equal((await propose(open, rebuild.api, rebuild.options)).result.action, 'rebuilt');
   assert.deepEqual(rebuild.seen.waits, [1000]);
   const { f } = await unfinishedFixture();
-  addFile(f, '.changes/later-fix.md', LATER);
+  addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   const taken = readsAfterUpdate(f, 1);
   assert.equal((await propose(f, taken.api, taken.options)).result.action, 'created');
   assert.deepEqual(taken.seen.waits, [1000]);
@@ -149,14 +148,15 @@ test('the next run on the same main opens the missing pull request and writes no
 
 test('after main moved, the unfinished head is rebuilt on the new main under a new pull request', async () => {
   const { f, head, main } = await unfinishedFixture();
-  addFile(f, '.changes/later-fix.md', LATER);
+  addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   const before = writes(f).length;
   const { pinned, result } = await propose(f);
   assert.equal(result.action, 'created');
   assert.notEqual(f.context.sha, main);
   const made = writes(f).slice(before);
-  assert.deepEqual(made.find((c) => c.route.endsWith('/git/commits')).body.parents, [f.context.sha, head],
-    'Parent is the new main; the unfinished head stays reachable');
+  const parents = parentsOf(f, result.head);
+  assert.equal(parents[1], head);
+  assert.deepEqual(parentsOf(f, parents[0]), [f.context.sha]);
   const ref = made.filter((c) => c.method === 'PATCH');
   assert.equal(ref.length, 1);
   assert.equal(ref[0].route.endsWith(UPDATE), true);
@@ -167,7 +167,7 @@ test('after main moved, the unfinished head is rebuilt on the new main under a n
   assert.equal(f.commits.get(result.head).tree.sha, result.tree);
   const tree = f.trees.get(result.tree);
   assert(![...tree.keys()].some((path) => path.startsWith('.changes/') && path !== '.changes/README.md'));
-  assert.match(tree.get('CHANGELOG.md').bytes.toString(), /Later fix merged while the proposal waited/);
+  assert.equal(tree.get('docs/while-waiting.md').bytes.toString(), 'Later documentation.\n');
   assert.equal(JSON.parse(tree.get('package.json').bytes).version, pinned.version);
   const pr = openPR(f);
   assert.equal(pr.head.sha, result.head);
@@ -180,15 +180,16 @@ test('after main moved, the unfinished head is rebuilt on the new main under a n
   addFile(f, '.changes/after.md', LATER);
   const next = await propose(f);
   assert.equal(next.result.action, 'created');
-  assert.deepEqual(parentsOf(f, next.result.head), [f.context.sha, result.head]);
+  assert.deepEqual(parentsOf(f, next.result.head), [f.context.sha]);
 });
 
 test('a rebuild that stops before its pull request is taken up in turn', async () => {
   const { f, head } = await unfinishedFixture();
-  addFile(f, '.changes/later-fix.md', LATER);
+  addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   await stopBeforePullRequest(f);
   const second = f.tip;
-  assert.deepEqual(parentsOf(f, second), [f.context.sha, head]);
+  assert.equal(parentsOf(f, second)[1], head);
+  assert.deepEqual(parentsOf(f, parentsOf(f, second)[0]), [f.context.sha]);
   assert.equal(openPR(f), undefined);
   const before = writes(f).length;
   const { result } = await propose(f);
@@ -221,18 +222,18 @@ for (const [name, code, mutate] of [
   ['other content on this main', 'proposal-head', (f, { head }) => {
     f.tip = f.addCommit(extra(f, head), parentsOf(f, head));
   }],
-  ['one parent', 'proposal-head', (f, { head, main }) => {
-    f.tip = f.addCommit(null, [main], f.commits.get(head).tree.sha);
+  ['an unaccounted root', 'proposal-head', (f, { head }) => {
+    f.tip = f.addCommit(null, [], f.commits.get(head).tree.sha);
   }],
   ['a second parent that is not an App merge or generation', 'proposal-head', (f, { head, main }) => {
     f.tip = f.addCommit(null, [main, f.addCommit(f.files, [main])], f.commits.get(head).tree.sha);
   }],
   ['other content on an older main', 'proposal-head', (f, { head }) => {
     f.tip = f.addCommit(extra(f, head), parentsOf(f, head));
-    addFile(f, '.changes/later-fix.md', LATER);
+    addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   }],
-  ['a base outside main history', 'proposal-base-moved', (f, { head, retained }) => {
-    f.tip = f.addCommit(null, [f.addCommit({ 'src/index.ts': 'diverged\n' }, []), retained], f.commits.get(head).tree.sha);
+  ['a base outside main history', 'recovery-ancestry', (f, { head }) => {
+    f.tip = f.addCommit(null, [f.addCommit({ 'src/index.ts': 'diverged\n' }, [])], f.commits.get(head).tree.sha);
   }],
   ['a pull request a maintainer closed without merging', 'proposal-existing', (f, { head }) => {
     f.pulls.push({ ...f.originalPR, id: 9002, number: 9002, merged: false, merged_at: null, merge_commit_sha: null,
@@ -254,14 +255,15 @@ for (const moved of [false, true]) test(`a proposal closed during its rebuild ke
   const f = proposalApiFixture();
   assert.equal((await propose(f)).result.action, 'created');
   const closed = openPR(f), old = f.tip;
-  addFile(f, '.changes/later-fix.md', LATER);
+  addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   const api = async (method, route, body) => {
     if (method === 'PATCH' && route.endsWith(UPDATE)) closed.state = 'closed';
     return f.api(method, route, body);
   };
   await assert.rejects(() => propose(f, api), { code: 'proposal-pr' });
   assert.equal(closed.head.sha, old, 'A closed pull request does not follow its branch');
-  assert.deepEqual(parentsOf(f, f.tip), [f.context.sha, old], 'The branch moved on to the rebuilt head');
+  assert.equal(parentsOf(f, f.tip)[1], old, 'The branch moved on to the rebuilt head');
+  assert.deepEqual(parentsOf(f, parentsOf(f, f.tip)[0]), [f.context.sha]);
   if (moved) addFile(f, 'docs/later.md', 'Later documentation.\n');
   const { pinned, payload } = await prepared(f), before = writes(f).length;
   await assert.rejects(() => runtime.writeProposal(f.api, f.context, payload, pinned, f.options), { code: 'proposal-existing' });
@@ -274,7 +276,7 @@ test('an exact rebuild on top of a closed proposal is not taken up, although its
   const closed = { ...f.originalPR, id: 9003, number: 9003, merged: false, merged_at: null, merge_commit_sha: null,
     head: { ...f.originalPR.head, sha: head } };
   f.pulls.push(closed);
-  addFile(f, '.changes/later-fix.md', LATER);
+  addFile(f, 'docs/while-waiting.md', 'Later documentation.\n');
   const { pinned, payload } = await prepared(f);
   const write = () => runtime.writeProposal(f.api, f.context, payload, pinned, f.options);
   await assert.rejects(write, { code: 'proposal-existing' }, 'The closed head itself holds');
@@ -282,7 +284,8 @@ test('an exact rebuild on top of a closed proposal is not taken up, although its
   const tree = new Map(f.trees.get(f.commits.get(f.context.sha).tree.sha));
   for (const [path, row] of f.makeInventory(payload.prepared.updates)) tree.set(path, row);
   for (const path of payload.prepared.deletions) tree.delete(path);
-  f.tip = f.addCommit(tree, [f.context.sha, head]);
+  const ordinary = f.addCommit(tree, [f.context.sha]);
+  f.tip = f.addCommit(null, [ordinary, head], f.commits.get(ordinary).tree.sha);
   const before = writes(f).length;
   await assert.rejects(write, { code: 'proposal-existing' });
   assert.equal(writes(f).length, before);
@@ -324,42 +327,4 @@ test('an unfinished recovery proposal keeps its hold', async () => {
   await assert.rejects(() => propose(f), { code: 'proposal-existing' });
   assert.equal(writes(f).length, before);
   assert.equal(openPR(f), undefined);
-});
-
-test('decision: an unfinished head needs every piece of evidence and never forces', () => {
-  const base = sha('1'), merged = sha('7'), head = sha('4'), evidence = { authored: true, accounted: true };
-  const world = (patch = {}) => ({
-    base, currentMain: base, expectedTree: sha('3'), complete: true, pulls: [],
-    predecessor: { head: merged, closedMerged: true }, unfinished: evidence, ...patch,
-  });
-  const older = { head, tree: sha('6'), parents: [sha('5'), merged] };
-  const current = { head, tree: sha('3'), parents: [base, merged] };
-  const generation = { head, tree: sha('3'), parents: [base, sha('9')] };
-  assert.deepEqual(control.decideProposalState(world({ existing: older })),
-    { action: 'adopt-rebuild', force: false, parents: [base, head] });
-  assert.deepEqual(control.decideProposalState(world({ existing: current })), { action: 'adopt', force: false });
-  assert.deepEqual(control.decideProposalState(world({ existing: generation, prior: sha('9') })), { action: 'adopt', force: false });
-  const open = [{ state: 'open', head: { sha: head }, base: { ref: 'main' } }];
-  for (const existing of [older, current]) for (const patch of [
-    { unfinished: undefined },
-    { unfinished: null },
-    { unfinished: true },
-    { unfinished: { authored: false, accounted: true } },
-    { unfinished: { authored: true, accounted: false } },
-    { rebuild: { authored: true, accounted: true, approved: false } },
-    { pulls: open },
-    { currentMain: sha('2') },
-    { complete: false },
-    { predecessor: { head: merged, closedMerged: false } },
-    { existing: { ...existing, head: merged } },
-    { existing: { ...existing, parents: [existing.parents[0]] } },
-  ]) assert.equal(control.decideProposalState(world({ existing, ...patch })).action, 'hold', JSON.stringify(patch));
-  for (const patch of [
-    { existing: { ...current, tree: sha('6') } },
-    { existing: { ...current, parents: [base, sha('9')] } },
-    { existing: generation, prior: merged },
-    { existing: generation, prior: 'not-a-commit' },
-    { existing: generation, prior: sha('8') },
-    { existing: older, prior: sha('9') },
-  ]) assert.equal(control.decideProposalState(world(patch)).action, 'hold', JSON.stringify(patch));
 });

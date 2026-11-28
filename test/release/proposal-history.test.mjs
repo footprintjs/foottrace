@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { proposalApiFixture } from './helpers.mjs';
+
+const require = createRequire(import.meta.url);
+const app = require('../../scripts/release-github.cjs');
+const policy = require('../../scripts/release-proposal-history.cjs');
+
+const writes = (f) => f.calls.filter((call) => call.method !== 'GET');
+const queue = '---\ntype: fixed\nbump: patch\n---\n\n- Another release.\n';
+
+async function propose(f) {
+  const plan = await app.plan(f.api, f.context, f.options);
+  const payload = await app.prepareProposal(f.api, f.context, plan, f.options);
+  return app.writeProposal(f.api, f.context, payload, plan, f.options);
+}
+
+async function legacy(disposition, replacement = true) {
+  const f = proposalApiFixture();
+  const pinned = await app.plan(f.api, f.context, f.options);
+  const { prepared } = await app.prepareProposal(f.api, f.context, pinned, f.options);
+  const inventory = new Map(f.trees.get(f.commits.get(f.context.sha).tree.sha));
+  for (const [path, row] of f.makeInventory(prepared.updates)) inventory.set(path, row);
+  for (const path of prepared.deletions) inventory.delete(path);
+  const old = f.addCommit(inventory, [f.context.sha, f.originalHead]);
+  f.tip = old;
+  const pr = { ...f.originalPR, id: 1134, number: 134, state: 'open', merged: false, merged_at: null,
+    merge_commit_sha: null, base: { ...f.originalPR.base, sha: f.context.sha }, head: { ...f.originalPR.head, sha: old } };
+  f.pulls.push(pr);
+  f.options.historyRule = { repository: f.repository, pr: 134, head: old, base: f.context.sha,
+    predecessor: f.originalHead, fromVersion: '1.8.0', version: pinned.version, disposition, replacement };
+  return { f, pr, old };
+}
+
+function approve(f, pr) {
+  const user = { id: 9, type: 'User', login: 'fixture-maintainer' };
+  pr.reviews = [{ id: 1, state: 'APPROVED', commit_id: pr.head.sha, user }];
+  const original = f.api;
+  f.api = async (method, route, body) => {
+    if (route === '/apps/release-app') return { data: { slug: 'release-app', client_id: f.options.settings.clientId } };
+    if (route.endsWith('/collaborators/fixture-maintainer/permission')) return { data: { user, permission: 'write' } };
+    return original(method, route, body);
+  };
+}
+
+const collect = (f) => app.collectAuthority(f.api, f.context, f.options.settings, f.options);
+
+test('ordinary rollover puts the prepared delta on one parent', async () => {
+  const f = proposalApiFixture();
+  const result = await propose(f);
+  assert.deepEqual(f.commits.get(result.head).parents, [{ sha: f.context.sha }]);
+  assert.notEqual(result.tree, f.commits.get(f.context.sha).tree.sha);
+  assert.equal(writes(f).find((c) => c.method === 'PATCH').body.force, false);
+});
+
+test('a published squash predecessor needs a neutral anchor before the release delta', async () => {
+  const f = proposalApiFixture();
+  const first = await propose(f);
+  f.publish(f.merge(true));
+  f.advance((map) => map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md')));
+  const second = await propose(f), main = f.context.sha;
+  const ordinary = f.commits.get(second.head), anchor = f.commits.get(ordinary.parents[0].sha);
+  assert.deepEqual(anchor.parents, [{ sha: main }, { sha: first.head }]);
+  assert.equal(anchor.tree.sha, f.commits.get(main).tree.sha);
+  assert.notEqual(ordinary.tree.sha, anchor.tree.sha);
+  assert.equal((await propose(f)).action, 'no-op');
+});
+
+test('unset or conflicting disposition leaves the exact superseded ref untouched', async () => {
+  for (const disposition of [null, 'retain-and-exclude']) {
+    const { f, old } = await legacy(disposition);
+    await assert.rejects(() => propose(f), { code: 'proposal-history-disposition' });
+    assert.equal(f.tip, old);
+    assert.deepEqual(writes(f), []);
+  }
+  const { f, old } = await legacy('retain', false);
+  await assert.rejects(() => propose(f), { code: 'proposal-history-disposition' });
+  assert.equal(f.tip, old);
+  assert.deepEqual(writes(f), []);
+});
+
+test('exact replacement and published authority distinguish persistent exclusion from retention', async () => {
+  for (const [disposition, squash, ok] of [
+    ['retain', false, true], ['exclude', true, true], ['exclude', false, false],
+  ]) {
+    const { f, pr, old } = await legacy(disposition);
+    const base = f.context.sha;
+    const result = await propose(f);
+    assert.equal(result.action, 'rebuilt');
+    const connector = f.commits.get(result.head), ordinary = f.commits.get(connector.parents[0].sha);
+    assert.deepEqual(ordinary.parents, [{ sha: base }]);
+    assert.equal(connector.parents[1].sha, old);
+    assert.equal(connector.tree.sha, ordinary.tree.sha);
+    assert.equal(pr.number, 134);
+    if (disposition === 'exclude') assert.equal(result.mergeMethod, 'squash-only');
+    assert.equal((await propose(f)).action, 'no-op');
+    approve(f, pr);
+    f.merge(squash);
+    if (ok) assert.equal((await collect(f)).headSha, result.head);
+    else {
+      await assert.rejects(() => collect(f), { code: 'proposal-history-disposition' });
+      await assert.rejects(() => app.plan(f.api, f.context, f.options), { code: 'proposal-history-disposition' });
+    }
+  }
+});
+
+test('persistent exclusion survives a later tree-neutral rollover through actual landed ancestry', async () => {
+  for (const squash of [false, true]) {
+    const { f, pr, old } = await legacy('exclude');
+    const first = await propose(f);
+    approve(f, pr);
+    const firstLanding = f.merge(true);
+    assert.equal((await collect(f)).headSha, first.head);
+    f.publish(firstLanding);
+    f.advance((map) => map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md')));
+    const next = await propose(f), nextPr = f.pulls.find((p) => p.state === 'open');
+    assert.equal(next.mergeMethod, 'squash-only');
+    assert.notEqual(next.head, old);
+    approve(f, nextPr);
+    f.merge(squash);
+    if (squash) assert.equal((await collect(f)).headSha, next.head);
+    else await assert.rejects(() => collect(f), { code: 'proposal-history-disposition' });
+  }
+});
+
+test('a same-tree ref is not adoptable if Git would merge an unrelated path', async () => {
+  const f = proposalApiFixture();
+  const first = await propose(f);
+  f.publish(f.merge(true));
+  const actualGit = f.options.gitProof;
+  // Provide an independent extra file on a divergent side. Real Git merges it
+  // cleanly; that automatic tree disagrees with the prescribed zero-delta tree.
+  f.options.gitProof = ({ left, right, inventory }) => {
+    const graph = f.commits.get(right), files = new Map(f.trees.get(graph.tree.sha));
+    for (const [path, row] of f.makeInventory({ 'docs/extra.md': 'Unrelated to rollover.\n' })) files.set(path, row);
+    const extra = f.addCommit(files, [right]);
+    return actualGit({ left, right: extra, inventory });
+  };
+  assert.equal(f.tip, first.head);
+  f.advance((map) => map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md')));
+  const before = writes(f).length;
+  await assert.rejects(() => propose(f), { code: 'proposal-merge-proof' });
+  assert.equal(writes(f).length, before);
+});
+
+test('the old metadata-bearing merge cannot confer authority even with approval and retention', async () => {
+  const { f, pr } = await legacy('retain');
+  approve(f, pr);
+  f.merge();
+  await assert.rejects(() => collect(f), { code: 'proposal-landing' });
+});
+
+test('a provider failure cannot prove that excluded history is absent', async () => {
+  const { f, old } = await legacy('exclude');
+  const original = f.api;
+  f.api = (method, route, body) => {
+    if (route.includes('/compare/' + old)) throw Object.assign(new Error('synthetic unavailable comparison'), { status: 503 });
+    return original(method, route, body);
+  };
+  await assert.rejects(() => propose(f), { status: 503 });
+  assert.equal(f.tip, old);
+  assert.deepEqual(writes(f), []);
+});
+
+test('landing cannot claim squash with normal parents, even if the tree matches', () => {
+  const head = { sha: '2'.repeat(40), tree: { sha: '7'.repeat(40) } };
+  const base = '1'.repeat(40);
+  const landing = { sha: '3'.repeat(40), tree: head.tree, parents: [{ sha: base }, { sha: head.sha }] };
+  assert.throws(() => policy.requireLanding({ landing, head, layout: { base }, method: 'squash-only' }),
+    { code: 'proposal-landing' });
+  assert.doesNotThrow(() => policy.requireLanding({
+    landing: { ...landing, parents: [{ sha: base }] }, head, layout: { base }, method: 'squash-only',
+  }));
+});

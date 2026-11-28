@@ -159,8 +159,11 @@ test('production release helper closure is static, builtin-only and closed', () 
     ['release-runner', ['release-github', 'release-control']],
     [
       'release-github',
-      ['release-prepare', 'release-control', 'release-archive', 'release-app-auth', 'release-rc-version'],
+      ['release-prepare', 'release-control', 'release-archive', 'release-app-auth', 'release-rc-version',
+        'release-proposal-history', 'release-merge-proof'],
     ],
+    ['release-proposal-history', ['release-control', 'release-prepare']],
+    ['release-merge-proof', ['release-control']],
     ['release-app-auth', []],
     ['release-prepare', ['release-changes']],
     ['release-changes', []],
@@ -168,7 +171,7 @@ test('production release helper closure is static, builtin-only and closed', () 
     ['release-rc-version', ['release-changes']],
     ['release-archive', []],
   ]);
-  const builtins = new Set(['node:fs', 'node:path', 'node:child_process', 'node:crypto', 'node:zlib']);
+  const builtins = new Set(['node:fs', 'node:path', 'node:child_process', 'node:crypto', 'node:zlib', 'node:os']);
   for (const [name, allowed] of closure) {
     const file = path.join(root, `scripts/${name}.cjs`),
       text = fs.readFileSync(file, 'utf8');
