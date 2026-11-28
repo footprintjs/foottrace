@@ -1,6 +1,6 @@
 'use strict';
 const { validSha, sameRepo } = require('./release-control.cjs');
-const { treeOid } = require('./release-prepare.cjs');
+const { treeOid, gitObject, prepareRelease } = require('./release-prepare.cjs');
 
 const rules = Object.freeze([Object.freeze({
   repository: Object.freeze({ id: 1412256080, full_name: 'footprintjs/foottrace' }),
@@ -70,6 +70,64 @@ async function readLayout(view, head, isBase, prove) {
   return { kind: 'anchor', base: sides[0], retained: sides[1] };
 }
 
+// The tree a NEXT proposal must hold: the source inventory plus the prepared release.
+function proposalInventory(inventory, prepared) {
+  const candidate = new Map(inventory);
+  for (const [path, text] of Object.entries(prepared.updates)) {
+    const bytes = Buffer.from(text);
+    candidate.set(path, { bytes, mode: '100644', sha: gitObject('blob', bytes) });
+  }
+  for (const path of prepared.deletions) candidate.delete(path);
+  return candidate;
+}
+const proposalTree = (inventory, prepared) => treeOid(proposalInventory(inventory, prepared));
+const MAX_PROPOSAL_GENERATIONS = 8;
+
+// Reconstruct each retained generation on its own accounted base. Only the
+// selected and explicitly authorized legacy head may be replacement history.
+async function qualifyNext({ head, main, view, listed, exactBase, isAncestor, rule, prove, readBasis, readPredecessor }) {
+  const onMain = (sha) => isAncestor(sha, main);
+  const originalBase = (sha) => exactBase === undefined ? onMain(sha) : sha === exactBase;
+  let node = head, selected, published;
+
+  for (let depth = 0; depth <= MAX_PROPOSAL_GENERATIONS; depth++) {
+    if (listed?.some((p) => p.head?.sha === node.sha)) fail('proposal-existing');
+    const legacy = depth > 0 && node.sha === rule?.head &&
+      rule.replacement === true && ['retain', 'exclude'].includes(rule.disposition);
+    const layout = legacy
+      ? { kind: 'legacy-input', base: rule.base, retained: rule.predecessor }
+      : await readLayout(view, node, depth === 0 ? originalBase : onMain, prove);
+    const basis = await readBasis(layout.base), fromVersion = basis.pkg.version;
+    if (legacy && (node.parents.length !== 2 || node.parents[0].sha !== layout.base ||
+      node.parents[1].sha !== layout.retained || fromVersion !== rule.fromVersion)) fail('proposal-head');
+    let prepared;
+    try {
+      prepared = prepareRelease({ files: basis.files, fragments: basis.fragments, date: basis.date });
+    } catch {
+      fail('proposal-head');
+    }
+    if (proposalTree(basis.inventory, prepared) !== node.tree.sha || (legacy && prepared.version !== rule.version))
+      fail('proposal-head');
+    const predecessor = await readPredecessor(layout.base, fromVersion);
+    if (!selected) {
+      selected = { ...layout, version: prepared.version, fromVersion };
+      published = predecessor;
+    } else if (predecessor.head !== published.head || fromVersion !== selected.fromVersion ||
+      prepared.version !== selected.version) fail('proposal-base-moved');
+    if (layout.kind === 'ordinary') {
+      if (!(await isAncestor(predecessor.head, layout.base))) fail('recovery-ancestry');
+      return selected;
+    }
+    if (layout.kind === 'anchor' || legacy) {
+      if (layout.retained !== predecessor.head || (!legacy && await isAncestor(predecessor.head, layout.base)))
+        fail('proposal-head');
+      return selected;
+    }
+    node = await view.commit(layout.retained);
+  }
+  fail('proposal-base-moved');
+}
+
 async function planTopology({ base, baseTree, retained, replacing, isAncestor, prove, inventory }) {
   if (await isAncestor(retained, base)) return 'ordinary';
   if (replacing) {
@@ -88,4 +146,7 @@ function requireLanding({ landing, head, layout, method }) {
   if (!squash && (!normal || method === 'squash-only')) fail('proposal-landing');
 }
 
-module.exports = { ruleFor, historyDisposition, replacementAllowed, requireNeutral, readLayout, planTopology, requireLanding };
+module.exports = {
+  ruleFor, historyDisposition, replacementAllowed, readLayout, planTopology, requireLanding,
+  proposalInventory, proposalTree, qualifyNext,
+};

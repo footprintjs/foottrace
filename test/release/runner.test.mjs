@@ -160,9 +160,10 @@ test('production release helper closure is static, builtin-only and closed', () 
     [
       'release-github',
       ['release-prepare', 'release-control', 'release-archive', 'release-app-auth', 'release-rc-version',
-        'release-proposal-history', 'release-merge-proof'],
+        'release-proposal-history', 'release-proposal-ancestry', 'release-merge-proof'],
     ],
     ['release-proposal-history', ['release-control', 'release-prepare']],
+    ['release-proposal-ancestry', ['release-control']],
     ['release-merge-proof', ['release-control']],
     ['release-app-auth', []],
     ['release-prepare', ['release-changes']],

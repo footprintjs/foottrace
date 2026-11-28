@@ -3,6 +3,7 @@ const preparation = require('./release-prepare.cjs');
 const { prepareRelease } = preparation;
 const control = require('./release-control.cjs');
 const history = require('./release-proposal-history.cjs');
+const { compareAncestry } = require('./release-proposal-ancestry.cjs');
 const { gitProof } = require('./release-merge-proof.cjs');
 const rcVersion = require('./release-rc-version.cjs');
 const { appRequest } = require('./release-app-auth.cjs');
@@ -414,39 +415,10 @@ async function sourceInput(api, context, view = sourceView(api, context)) {
   const date = new Date(commit.committer?.date).toISOString().slice(0, 10);
   return { commit, inventory, files, fragments, queue, intents, date, pkg, view };
 }
-// Complete, bounded comparison distinguishes a proved non-ancestor from an
-// unavailable or incomplete response. The latter is never evidence of absence.
-async function ancestor(api, context, from, to) {
-  if (![from, to].every(control.validSha)) fail('recovery-ancestry');
-  const seen = new Set();
-  let previous;
-  for (let page = 1; page <= 10; page++) {
-    const value = (await api('GET', `${prefix(context)}/compare/${from}...${to}?per_page=100&page=${page}`)).data;
-    const { status, ahead_by: ahead, behind_by: behind, total_commits: total, commits } = value;
-    const common = value.merge_base_commit?.sha;
-    const tuple = JSON.stringify([status, ahead, behind, total, common]);
-    const identical = from === to && status === 'identical' && common === from && ahead === 0 && behind === 0;
-    const reachable = from !== to && status === 'ahead' && common === from && ahead > 0 && behind === 0;
-    const older = from !== to && status === 'behind' && common === to && ahead === 0 && behind > 0;
-    const divergent = from !== to && status === 'diverged' && common !== from && common !== to && ahead > 0 && behind > 0;
-    if (value.base_commit?.sha !== from || !control.validSha(common) ||
-      ![ahead, behind].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 1000) ||
-      total !== ahead || !Array.isArray(commits) || commits.length > 100 ||
-      (previous !== undefined && previous !== tuple) || !(identical || reachable || older || divergent))
-      fail('recovery-ancestry');
-    previous = tuple;
-    for (const c of commits) {
-      if (!control.validSha(c.sha) || c.sha === from || seen.has(c.sha)) fail('recovery-ancestry');
-      seen.add(c.sha);
-    }
-    if (seen.size > total) fail('recovery-ancestry');
-    if (seen.size === total) {
-      if (total && commits.at(-1)?.sha !== to) fail('recovery-ancestry');
-      return identical || reachable;
-    }
-    if (commits.length !== 100) fail('recovery-ancestry');
-  }
-  fail('recovery-ancestry');
+function ancestor(api, context, from, to) {
+  const readPage = async (left, right, page) =>
+    (await api('GET', `${prefix(context)}/compare/${left}...${right}?per_page=100&page=${page}`)).data;
+  return compareAncestry(readPage, from, to);
 }
 async function requireAncestor(api, context, from, to) {
   if (!(await ancestor(api, context, from, to))) fail('recovery-ancestry');
@@ -578,17 +550,6 @@ async function retainedProposal(api, context, view, bot, version, { movedBase = 
   await requireAncestor(api, context, predecessor.merge, context.sha);
   return { head, predecessor };
 }
-// The tree a NEXT proposal must hold: the source inventory plus the prepared release.
-function proposalInventory(inventory, prepared) {
-  const candidate = new Map(inventory);
-  for (const [path, text] of Object.entries(prepared.updates)) {
-    const bytes = Buffer.from(text);
-    candidate.set(path, { bytes, mode: '100644', sha: preparation.gitObject('blob', bytes) });
-  }
-  for (const path of prepared.deletions) candidate.delete(path);
-  return candidate;
-}
-const proposalTree = (inventory, prepared) => preparation.treeOid(proposalInventory(inventory, prepared));
 // A base the route built on must still be in current main's history.
 async function accountedBase(api, context, sha) {
   try {
@@ -598,8 +559,6 @@ async function accountedBase(api, context, sha) {
     throw e;
   }
 }
-const MAX_PROPOSAL_GENERATIONS = 8;
-
 async function publishedPredecessor(api, context, view, bot, base, version) {
   const source = await peeledTag(api, context, `v${version}`);
   if (!source) fail('proposal-existing');
@@ -608,49 +567,13 @@ async function publishedPredecessor(api, context, view, bot, base, version) {
   return predecessor;
 }
 
-// Each retained generation is reconstructed on its own accounted base. Only
-// the selected, explicitly authorized legacy head may serve as replacement history.
-async function nextLayout(api, context, input, bot, head, options, { listed, exactBase } = {}) {
-  const prove = options.gitProof ?? gitProof, rule = historyRule(context, options);
-  const main = (sha) => exactBase === undefined ? ancestor(api, context, sha, context.sha) : sha === exactBase;
-  let node = head, selected, published;
-  for (let depth = 0; depth <= MAX_PROPOSAL_GENERATIONS; depth++) {
-    if (listed?.some((p) => p.head?.sha === node.sha)) fail('proposal-existing');
-    const legacy = depth > 0 && node.sha === rule?.head &&
-      rule.replacement === true && ['retain', 'exclude'].includes(rule.disposition);
-    const layout = legacy
-      ? { kind: 'legacy-input', base: rule.base, retained: rule.predecessor }
-      : await history.readLayout(input.view, node, depth === 0 ? main : (sha) => ancestor(api, context, sha, context.sha), prove);
-    const basis = layout.base === input.commit.sha
-      ? input : await sourceInput(api, { ...context, sha: layout.base }, input.view);
-    if (legacy && (node.parents.length !== 2 || node.parents[0].sha !== layout.base ||
-      node.parents[1].sha !== layout.retained || basis.pkg.version !== rule.fromVersion)) fail('proposal-head');
-    let prepared;
-    try {
-      prepared = prepareRelease({ files: basis.files, fragments: basis.fragments, date: basis.date });
-    } catch {
-      fail('proposal-head');
-    }
-    if (proposalTree(basis.inventory, prepared) !== node.tree.sha || (legacy && prepared.version !== rule.version))
-      fail('proposal-head');
-    const predecessor = await publishedPredecessor(api, context, input.view, bot, layout.base, basis.pkg.version);
-    if (!selected) {
-      selected = { ...layout, version: prepared.version, fromVersion: basis.pkg.version };
-      published = predecessor;
-    } else if (predecessor.head !== published.head || basis.pkg.version !== selected.fromVersion ||
-      prepared.version !== selected.version) fail('proposal-base-moved');
-    if (layout.kind === 'ordinary') {
-      await requireAncestor(api, context, predecessor.head, layout.base);
-      return { layout: selected, predecessor: published };
-    }
-    if (layout.kind === 'anchor' || legacy) {
-      if (layout.retained !== predecessor.head || (!legacy && await ancestor(api, context, predecessor.head, layout.base)))
-        fail('proposal-head');
-      return { layout: selected, predecessor: published };
-    }
-    node = await input.view.commit(layout.retained);
-  }
-  fail('proposal-base-moved');
+function nextLayout(api, context, input, bot, head, options, { listed, exactBase } = {}) {
+  return history.qualifyNext({
+    head, main: context.sha, view: input.view, listed, exactBase,
+    isAncestor: isAncestor(api, context), rule: historyRule(context, options), prove: options.gitProof ?? gitProof,
+    readBasis: (sha) => sha === input.commit.sha ? input : sourceInput(api, { ...context, sha }, input.view),
+    readPredecessor: (base, version) => publishedPredecessor(api, context, input.view, bot, base, version),
+  });
 }
 // An approval names one head. Rebuilding under it would leave a reviewed-looking
 // PR on unreviewed bytes, so any approval on the open proposal holds the rebuild.
@@ -951,7 +874,7 @@ async function requireLandedProposal(api, context, pr, landing, head, bot, optio
     await currentRecovery(api, context, input, bot, options);
     return;
   }
-  const { layout } = await nextLayout(api, context, input, bot, head, options, { exactBase: pr.base.sha });
+  const layout = await nextLayout(api, context, input, bot, head, options, { exactBase: pr.base.sha });
   if (layout.version !== input.pkg.version) fail('proposal-head');
   history.requireLanding({ landing, head, layout, method });
 }
@@ -1067,7 +990,7 @@ async function proposalPreflight(api, context, payload, pinned, options) {
   const rebuilt = await prepareProposal(api, context, pinned, options);
   exactData(payload, rebuilt, 'proposal-substitution');
   const input = await sourceInput(api, context), bot = await publicBot(api, options.settings);
-  const expectedTree = proposalTree(input.inventory, rebuilt.prepared);
+  const expectedTree = history.proposalTree(input.inventory, rebuilt.prepared);
   let retained, action = 'rollover';
   const rule = historyRule(context, options);
   if (pinned.preparationKind === 'recovery') {
@@ -1092,12 +1015,12 @@ async function proposalPreflight(api, context, payload, pinned, options) {
         await accountedBase(api, context, rule.base);
         const prepared = prepareRelease({ files: old.files, fragments: old.fragments, date: old.date });
         if (prior.head !== rule.predecessor || prepared.version !== rule.version || old.pkg.version !== rule.fromVersion ||
-          proposalTree(old.inventory, prepared) !== retained.head.tree.sha)
+          history.proposalTree(old.inventory, prepared) !== retained.head.tree.sha)
           fail('proposal-head');
         exactData(retained.head.parents.map((p) => p.sha), [rule.base, rule.predecessor], 'proposal-head');
         action = 'rebuild';
       } else {
-        const { layout } = await nextLayout(api, context, input, bot, retained.head, options, { listed: retained.listed });
+        const layout = await nextLayout(api, context, input, bot, retained.head, options, { listed: retained.listed });
         if (layout.fromVersion !== input.pkg.version || layout.version !== pinned.version) fail('proposal-base-moved');
         if (layout.base === context.sha) {
           if (retained.head.tree.sha !== expectedTree) fail('proposal-head');
@@ -1118,7 +1041,7 @@ async function proposalPreflight(api, context, payload, pinned, options) {
     replacing: action === 'rebuild' || action === 'adopt-rebuild',
     isAncestor: isAncestor(api, context),
     prove: options.gitProof ?? gitProof,
-    inventory: proposalInventory(input.inventory, rebuilt.prepared),
+    inventory: history.proposalInventory(input.inventory, rebuilt.prepared),
   });
   await assertCurrentMain(api, context);
   return { rebuilt, expectedTree, retained, action, topology, method, bot };

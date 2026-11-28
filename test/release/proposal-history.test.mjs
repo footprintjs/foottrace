@@ -124,21 +124,42 @@ test('persistent exclusion survives a later tree-neutral rollover through actual
   }
 });
 
-test('a same-tree ref is not adoptable if Git would merge an unrelated path', async () => {
+test('persistent exclusion also binds recovery intent landings', async () => {
+  for (const squash of [false, true]) {
+    const { f } = await legacy('exclude');
+    await propose(f);
+    f.merge(true);
+    f.advance((map) => map.set('.changes/queued.md', f.makeInventory({ '.changes/queued.md': queue }).get('.changes/queued.md')));
+    const recovery = await propose(f);
+    assert.equal(recovery.mergeMethod, 'squash-only');
+    const inventory = f.trees.get(recovery.tree);
+    assert(inventory.has('.release/recovery/1.9.0/001.json'));
+    assert(inventory.has('.changes/queued.md'));
+    const pr = f.pulls.find((p) => p.state === 'open');
+    approve(f, pr);
+    f.merge(squash);
+    if (squash) assert.equal((await collect(f)).headSha, recovery.head);
+    else await assert.rejects(() => collect(f), { code: 'proposal-history-disposition' });
+  }
+});
+
+test('a later anchor holds when Git would reintroduce an unrelated path', async () => {
   const f = proposalApiFixture();
   const first = await propose(f);
+  const commit = f.commits.get(first.head), files = new Map(f.trees.get(commit.tree.sha));
+  // A legacy published head and its squash had the same tree. The path was
+  // removed on main since then, but it is still a new addition on the old side
+  // relative to the common base. Git would silently add it to a blind anchor.
+  const path = 'docs/extra.md';
+  for (const [name, row] of f.makeInventory({ [path]: 'Unrelated to rollover.\\n' })) files.set(name, row);
+  const retained = f.addCommit(files, commit.parents.map((parent) => parent.sha));
+  f.pulls.find((p) => p.state === 'open').head.sha = retained;
+  f.tip = retained;
   f.publish(f.merge(true));
-  const actualGit = f.options.gitProof;
-  // Provide an independent extra file on a divergent side. Real Git merges it
-  // cleanly; that automatic tree disagrees with the prescribed zero-delta tree.
-  f.options.gitProof = ({ left, right, inventory }) => {
-    const graph = f.commits.get(right), files = new Map(f.trees.get(graph.tree.sha));
-    for (const [path, row] of f.makeInventory({ 'docs/extra.md': 'Unrelated to rollover.\n' })) files.set(path, row);
-    const extra = f.addCommit(files, [right]);
-    return actualGit({ left, right: extra, inventory });
-  };
-  assert.equal(f.tip, first.head);
-  f.advance((map) => map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md')));
+  f.advance((map) => {
+    map.delete(path);
+    map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md'));
+  });
   const before = writes(f).length;
   await assert.rejects(() => propose(f), { code: 'proposal-merge-proof' });
   assert.equal(writes(f).length, before);

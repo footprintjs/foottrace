@@ -241,7 +241,7 @@ function treeOid(inventory) {
 const processPaths = new Set([
   '.changes/release-unpublished-main-recovery.md',
   'docs/RELEASING.md', 'scripts/release-control.cjs', 'scripts/release-github.cjs', 'scripts/release-prepare.cjs',
-  'scripts/release-proposal-history.cjs', 'scripts/release-merge-proof.cjs',
+  'scripts/release-proposal-history.cjs', 'scripts/release-proposal-ancestry.cjs', 'scripts/release-merge-proof.cjs',
   'test/release/helpers.mjs', 'test/release/proposal-rebuild.test.mjs', 'test/release/proposal-unfinished.test.mjs',
   'test/release/proposal-history.test.mjs', 'test/release/git-proposal-fixture.mjs',
   'test/release/release-control.test.mjs', 'test/release/runner.test.mjs',
