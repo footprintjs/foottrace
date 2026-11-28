@@ -30,3 +30,42 @@ existing poisoning behavior.
 
 The integration controls live in `test/lib/memory/unit/readSourcesFixes.test.ts`,
 `readSourcesLifecycle.test.ts` and `RecordFrame.canonicalReads.test.ts`.
+
+## Commit preparation and view dating
+
+Record what the frame staged (law 6): the buffer's payload first — none, the empty commit, when
+it staged nothing (#13: zero clones) — then the names (`stampOf()`), read once the payload is
+built, and both to `recordCommit`. User code can run while the payload is built (a getter on a
+staged value, which the net-change compare and the clone invoke); what it adds to the names —
+an untracked read, say — is on the bundle.
+
+A row the writer built on the view (`TraceEntry.builtOnView`) carries what the view held into
+the record, so the commit says when that view was pinned (`CommitBundle.viewAt`). Without it
+such a row would be dated at its commit, after siblings whose writes it never held. It is a
+stamp of its own and NOT a look (`sawAt`): the reads of the step's code keep their dates.
+
+## Observe one live commit
+
+`RecordFrame.observeCommit()` is an opt-in on the existing `foottrace/write`
+entry. Use a fresh handle around the one native invocation you need to observe:
+
+```ts
+const observation = frame.observeCommit();
+let landing: CommitLanding | undefined;
+try {
+  observation.commit(stampOf);
+} finally {
+  landing = observation.take();
+  observation.dispose();
+}
+```
+
+A settled `landed` means that invocation installed a live generation with
+nonempty admitted rows. The symbol identifies that observation in memory. It
+contains no state, address, error or serialized data. Log and mirror writes can
+still fail after the installation. `unlanded` includes net-empty patches,
+even when the ordinary writer replaces the root. A pending or used-up handle
+returns `undefined`. A settled outcome can be taken once. Repeating the
+same handle's commit throws before preparation, including inside its stamp.
+A separate handle has its own lifetime. Disposal clears the observation,
+including during its commit, while the native call continues normally.

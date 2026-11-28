@@ -56,6 +56,7 @@ export type { RecordEncoding, WriteScrub, WriteVerb } from './RecordFrame/types.
 import { readSource, type SourceReadPort } from './RecordFrame/sourceRead.js';
 import { trackedRead, type TrackedReadPort } from './RecordFrame/trackedRead.js';
 import { absolutePath } from './RecordFrame/absolutePath.js';
+import { observeFrameCommit, type CommitAttempt, type CommitObservation } from './commitObservation.js';
 import {
   beginLocatedRead,
   endLocatedRead,
@@ -530,22 +531,22 @@ export class RecordFrame {
     return nativeGet(this.firstTouch(), path);
   }
 
-  /**
-   * Record what the frame staged (law 6): the buffer's payload first — none, the empty commit, when
-   * it staged nothing (#13: zero clones) — then the names (`stampOf()`), read once the payload is
-   * built, and both to `recordCommit`. User code can run while the payload is built (a getter on a
-   * staged value, which the net-change compare and the clone invoke); what it adds to the names —
-   * an untracked read, say — is on the bundle.
-   */
+  /** Write the prepared rows and stamp through the record's ordinary commit path. */
   commit(stampOf: () => CommitStamp): void {
+    this.#commit(stampOf);
+  }
+
+  /** Prepare a one-use observation of a native commit on this frame and its live store. */
+  observeCommit(): CommitObservation {
+    return observeFrameCommit(this.state, (stampOf, attempt) => this.#commit(stampOf, attempt));
+  }
+
+  #commit(stampOf: () => CommitStamp, attempt?: CommitAttempt): void {
     const payload = this.buffer?.commit();
-    // A row the writer built on the view (`TraceEntry.builtOnView`) carries what the view held into
-    // the record, so the commit says when that view was pinned (`CommitBundle.viewAt`). Without it
-    // such a row would be dated at its commit, after siblings whose writes it never held. It is a
-    // stamp of its own and NOT a look ({@link sawAt}): the reads of the step's code keep their dates.
+    // View dating is independent of the step's reads. See RecordFrame/README.md.
     const viewAt = payload?.trace.some(isViewRow) ? this.#pinnedAt : undefined;
     const into = { state: this.state, mirror: this._mirror, log: this.log };
-    recordCommit(payload, stampOf(), into, this.#beganAt, this.#sawUntil, viewAt);
+    recordCommit(payload, stampOf(), into, this.#beganAt, this.#sawUntil, viewAt, attempt);
     this.#committed = true;
   }
 

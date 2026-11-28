@@ -102,10 +102,23 @@ test('the actual offline pack supports located reads in both public module forma
       }
       void checkOutsideInputTypes;
     `;
+    const observedCommitDeclarations = `
+      import { type CommitLanding, type CommitObservation, type RecordFrame as WriterFrame } from 'foottrace/write';
+      function checkObservedTypes(frame: WriterFrame): symbol | undefined {
+        const observation: CommitObservation = frame.observeCommit();
+        const committed: void = observation.commit(() => ({ stage: 'fixture', stageId: 'fixture', runtimeStageId: 'fixture#0' }));
+        const landing: CommitLanding | undefined = observation.take();
+        observation.dispose();
+        void committed;
+        if (landing?.kind === 'landed') return landing.generation;
+        return undefined;
+      }
+      void checkObservedTypes;
+    `;
     for (const name of ['consumer.cts', 'consumer.mts', 'tsconfig.json']) {
       const target = path.join(consumer, name);
       fs.copyFileSync(path.join(__dirname, name), target);
-      if (name !== 'tsconfig.json') fs.appendFileSync(target, causalEdgeDeclarations);
+      if (name !== 'tsconfig.json') fs.appendFileSync(target, causalEdgeDeclarations + observedCommitDeclarations);
     }
     const typescript = require.resolve('typescript', { paths: [root] });
     const compiler = require.resolve('typescript/bin/tsc', { paths: [root] });
@@ -285,6 +298,13 @@ test('the actual offline pack supports located reads in both public module forma
     const cjsResult = JSON.parse(run(process.execPath, [cjs], consumer, 20000));
     const esmResult = JSON.parse(run(process.execPath, [esm], consumer, 20000));
     assert.deepEqual([cjsResult.format, esmResult.format], ['CJS', 'ESM']);
+    const observedFixture = path.join(consumer, 'observed-commit.cjs');
+    fs.copyFileSync(path.join(__dirname, '../observed-commit/fixture.cjs'), observedFixture);
+    const observedResults = ['cjs', 'esm'].map(format =>
+      JSON.parse(run(process.execPath, [observedFixture, format], consumer, 20000)));
+    assert.deepEqual(observedResults.map(({ format, observed }) => [format, observed]), [['cjs', true], ['esm', true]]);
+    assert.deepEqual(observedResults[0].recording, observedResults[1].recording);
+    console.log(JSON.stringify({ proof: 'packed-observed-commit-cjs-esm', node: process.version, observedResults }));
     console.log(JSON.stringify({ proof: 'packed-read-location-cjs-esm', name: metadata.name, version: metadata.version,
       shasum: sha1, sha256, integrity, declarationTargets, formats: ['CJS', 'ESM'], installs: 0,
       resolution: 'actual unpacked consumer/node_modules/foottrace; no aliases',
