@@ -2,6 +2,9 @@
 const preparation = require('./release-prepare.cjs');
 const { prepareRelease } = preparation;
 const control = require('./release-control.cjs');
+const history = require('./release-proposal-history.cjs');
+const { compareAncestry } = require('./release-proposal-ancestry.cjs');
+const { gitProof } = require('./release-merge-proof.cjs');
 const rcVersion = require('./release-rc-version.cjs');
 const { appRequest } = require('./release-app-auth.cjs');
 const fail = (code) => {
@@ -58,6 +61,9 @@ const LEGACY_CODES = new Set([
   'authority-review-shape',
   'authority-reviewed-tree',
   'blob',
+  'proposal-history-disposition',
+  'proposal-merge-proof',
+  'proposal-landing',
   'build-tree',
   'checkout-sha',
   'context',
@@ -409,35 +415,18 @@ async function sourceInput(api, context, view = sourceView(api, context)) {
   const date = new Date(commit.committer?.date).toISOString().slice(0, 10);
   return { commit, inventory, files, fragments, queue, intents, date, pkg, view };
 }
-async function requireAncestor(api, context, from, to) {
-  if (![from, to].every(control.validSha)) fail('recovery-ancestry');
-  const seen = new Set(); let counts;
-  for (let page = 1; page <= 10; page++) {
-    const value = (await api('GET', `${prefix(context)}/compare/${from}...${to}?per_page=100&page=${page}`)).data;
-    const tuple = [value.status, value.ahead_by, value.behind_by, value.total_commits];
-    if (value.base_commit?.sha !== from || value.merge_base_commit?.sha !== from ||
-      value.behind_by !== 0 || !Number.isSafeInteger(value.ahead_by) || value.ahead_by < 0 || value.ahead_by > 1000 ||
-      value.total_commits !== value.ahead_by || !Array.isArray(value.commits) || value.commits.length > 100 ||
-      (counts && JSON.stringify(counts) !== JSON.stringify(tuple))) fail('recovery-ancestry');
-    counts = tuple;
-    if (from === to) {
-      if (page !== 1 || value.status !== 'identical' || value.ahead_by !== 0 || value.commits.length) fail('recovery-ancestry');
-      return;
-    }
-    if (value.status !== 'ahead' || value.ahead_by === 0) fail('recovery-ancestry');
-    for (const c of value.commits) {
-      if (!control.validSha(c.sha) || c.sha === from || seen.has(c.sha)) fail('recovery-ancestry');
-      seen.add(c.sha);
-    }
-    if (seen.size > value.total_commits) fail('recovery-ancestry');
-    if (seen.size === value.total_commits) {
-      if (value.commits.at(-1)?.sha !== to) fail('recovery-ancestry');
-      return;
-    }
-    if (value.commits.length !== 100) fail('recovery-ancestry');
-  }
-  fail('recovery-ancestry');
+function ancestor(api, context, from, to) {
+  const readPage = async (left, right, page) =>
+    (await api('GET', `${prefix(context)}/compare/${left}...${right}?per_page=100&page=${page}`)).data;
+  return compareAncestry(readPage, from, to);
 }
+async function requireAncestor(api, context, from, to) {
+  if (!(await ancestor(api, context, from, to))) fail('recovery-ancestry');
+}
+const isAncestor = (api, context) => (from, to) => ancestor(api, context, from, to);
+const historyRule = (context, options) => options?.historyRule ?? history.ruleFor(context.repository);
+const disposition = (api, context, options, retained) =>
+  history.historyDisposition(historyRule(context, options), isAncestor(api, context), context.sha, retained);
 async function publicBot(api, settings) {
   if (!/^[a-z0-9-]+$/.test(settings?.slug ?? '')) fail('app-settings');
   const bot = (await api('GET', `/users/${enc(settings.slug + '[bot]')}`)).data;
@@ -474,7 +463,7 @@ function addedInventory(base, path, bytes) {
 }
 // Every active record is rebound to its immutable proposal base and App lineage.
 // Valid old-version records are schema/chain checked but confer no authority.
-async function activeHistory(api, context, input, bot) {
+async function activeHistory(api, context, input, bot, options) {
   const chain = input.intents.active;
   for (let i = 0; i < chain.length; i++) {
     const record = chain[i], d = record.data, base = await input.view.inventory(d.base.sha),
@@ -494,22 +483,37 @@ async function activeHistory(api, context, input, bot) {
     if (i) {
       preparation.requireQueueSubset(chain[i - 1].data.queuedFragments, d.queuedFragments);
       // Immediate predecessor must be the App merge of the preceding intent.
-      await requireRecoveryMerge(api, context, input.view, bot, chain[i - 1], predecessor);
+      await requireRecoveryMerge(api, context, input.view, bot, chain[i - 1], predecessor, options, true);
     }
     const original = await input.view.inventory(origin.head);
     preparation.requirePublicationClosure(original, base, new Set(baseRecords.records.map((x) => x.path)));
   }
 }
-async function requireRecoveryMerge(api, context, view, bot, record, lineage) {
+async function recoveryLayout(api, context, view, head, base, predecessor, options) {
+  const reachable = await ancestor(api, context, predecessor.head, base);
+  if (reachable) {
+    exactData(head.parents.map((p) => p.sha), [base], 'recovery-intent');
+    return { kind: 'ordinary', base };
+  }
+  const layout = await history.readLayout(view, head, (sha) => sha === base, options?.gitProof ?? gitProof);
+  if (layout.kind !== 'anchor' || layout.retained !== predecessor.head) fail('recovery-intent');
+  return layout;
+}
+
+async function requireRecoveryMerge(api, context, view, bot, record, lineage, options, historical = false) {
   const d = record.data, head = await view.commit(lineage.head), merged = await view.commit(lineage.merge),
     base = await view.inventory(d.base.sha), candidate = await view.inventory(head.sha);
-  exactData(head.parents.map((p) => p.sha), [d.base.sha, d.predecessor.head]);
   const expected = addedInventory(base, record.path, preparation.intentBytes(d, context.repository));
   if (preparation.treeOid(expected) !== head.tree.sha || merged.tree.sha !== head.tree.sha ||
     preparation.treeOid(candidate) !== head.tree.sha) fail('recovery-intent');
   const pr = (await api('GET', `${prefix(context)}/pulls/${lineage.pr}`)).data;
   if (pr.base.sha !== d.base.sha) fail('recovery-lineage');
   await requireAncestor(api, context, d.base.sha, lineage.merge);
+  const method = await disposition(api, context, options, head.sha);
+  const parents = head.parents.map((p) => p.sha);
+  if (historical && parents.length === 2 && parents[0] === d.base.sha && parents[1] === d.predecessor.head) return;
+  const layout = await recoveryLayout(api, context, view, head, d.base.sha, d.predecessor, options);
+  history.requireLanding({ landing: merged, head, layout, method });
 }
 // `movedBase` admits an open proposal whose recorded base is older than main; the
 // caller must then account for that base and the head before any decision.
@@ -546,16 +550,6 @@ async function retainedProposal(api, context, view, bot, version, { movedBase = 
   await requireAncestor(api, context, predecessor.merge, context.sha);
   return { head, predecessor };
 }
-// The tree a NEXT proposal must hold: the source inventory plus the prepared release.
-function proposalTree(inventory, prepared) {
-  const candidate = new Map(inventory);
-  for (const [path, text] of Object.entries(prepared.updates)) {
-    const bytes = Buffer.from(text);
-    candidate.set(path, { bytes, mode: '100644', sha: preparation.gitObject('blob', bytes) });
-  }
-  for (const path of prepared.deletions) candidate.delete(path);
-  return preparation.treeOid(candidate);
-}
 // A base the route built on must still be in current main's history.
 async function accountedBase(api, context, sha) {
   try {
@@ -565,52 +559,32 @@ async function accountedBase(api, context, sha) {
     throw e;
   }
 }
-const MAX_PROPOSAL_GENERATIONS = 8;
-// Walks back from a proposal commit to the App release merge it rolled over. Each
-// generation that is not a merged App head must be exactly what this runner builds
-// at its own first parent, an older main; its second parent is the generation
-// before it. A commit pushed by hand, or any other content, cannot satisfy that.
-// `unnamed` is every pull request from `release/next` into main, given when the walk
-// serves an unfinished head: no generation in that chain may ever have had a pull
-// request. A proposal that was closed keeps its hold when a later head was built on it.
-async function proposalLineage(api, context, view, bot, version, start, unnamed) {
-  const closed = await pages(api, `${prefix(context)}/pulls?state=closed&head=footprintjs:release/next&base=main`);
-  let id = start;
-  for (let depth = 0; depth <= MAX_PROPOSAL_GENERATIONS; depth++) {
-    const merged = closed.filter((p) => p.head?.sha === id && p.merged_at);
-    if (merged.length > 1) fail('proposal-existing');
-    if (merged.length === 1) {
-      const predecessor = await mergedLineage(api, context, view, bot, merged[0].number, version);
-      if (predecessor.head !== id) fail('proposal-existing');
-      await requireAncestor(api, context, predecessor.merge, context.sha);
-      return predecessor;
-    }
-    if (depth === MAX_PROPOSAL_GENERATIONS) break;
-    if (unnamed?.some((p) => p.head?.sha === id)) fail('proposal-existing');
-    const generation = await view.commit(id), parents = generation.parents.map((p) => p.sha);
-    if (parents.length !== 2 || parents[0] === context.sha) fail('proposal-head');
-    await accountedBase(api, context, parents[0]);
-    const input = await sourceInput(api, { ...context, sha: parents[0] }, view);
-    if (input.pkg.version !== version) fail('proposal-base-moved');
-    let prepared;
-    try {
-      prepared = prepareRelease({ files: input.files, fragments: input.fragments, date: input.date });
-    } catch {
-      fail('proposal-head');
-    }
-    if (proposalTree(input.inventory, prepared) !== generation.tree.sha) fail('proposal-head');
-    id = parents[1];
-  }
-  fail('proposal-base-moved');
+async function publishedPredecessor(api, context, view, bot, base, version) {
+  const source = await peeledTag(api, context, `v${version}`);
+  if (!source) fail('proposal-existing');
+  const predecessor = await linkedLineage(api, context, view, bot, source, version);
+  await requireAncestor(api, context, predecessor.merge, base);
+  return predecessor;
+}
+
+function nextLayout(api, context, input, bot, head, options, { listed, exactBase } = {}) {
+  return history.qualifyNext({
+    head, main: context.sha, view: input.view, listed, exactBase,
+    isAncestor: isAncestor(api, context), rule: historyRule(context, options), prove: options.gitProof ?? gitProof,
+    readBasis: (sha) => sha === input.commit.sha ? input : sourceInput(api, { ...context, sha }, input.view),
+    readPredecessor: (base, version) => publishedPredecessor(api, context, input.view, bot, base, version),
+  });
 }
 // An approval names one head. Rebuilding under it would leave a reviewed-looking
 // PR on unreviewed bytes, so any approval on the open proposal holds the rebuild.
 async function requireUnapproved(api, context, open) {
   const reviews = await pages(api, `${prefix(context)}/pulls/${open.number}/reviews`);
+  const states = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING']);
+  if (reviews.some((r) => !states.has(r.state))) fail('authority-review-shape');
   if (reviews.some((r) => r.state === 'APPROVED')) fail('proposal-approved');
 }
-async function recoveryPreparation(api, context, input, bot) {
-  await activeHistory(api, context, input, bot);
+async function recoveryPreparation(api, context, input, bot, options) {
+  await activeHistory(api, context, input, bot, options);
   const prior = input.intents.active.at(-1), retained = await retainedProposal(api, context, input.view, bot, input.pkg.version);
   // An exact open recovery head describes its predecessor inside the new record.
   let predecessor = retained.predecessor;
@@ -622,7 +596,7 @@ async function recoveryPreparation(api, context, input, bot) {
   }
   const origin = prior?.data.origin ?? predecessor;
   if (prior) {
-    await requireRecoveryMerge(api, context, input.view, bot, prior, predecessor);
+    await requireRecoveryMerge(api, context, input.view, bot, prior, predecessor, options, true);
     preparation.requireQueueSubset(prior.data.queuedFragments, input.queue);
   }
   const original = await input.view.inventory(origin.head);
@@ -633,17 +607,17 @@ async function recoveryPreparation(api, context, input, bot) {
     queue: input.queue, notes: await sourceReleaseNotes(api, context, input.pkg.version) });
   const [[path, text]] = Object.entries(prepared.updates), expectedTree = preparation.treeOid(addedInventory(input.inventory, path, Buffer.from(text)));
   if (retained.open) {
-    exactData(retained.head.parents.map((p) => p.sha), [context.sha, predecessor.head], 'proposal-existing');
+    await recoveryLayout(api, context, input.view, retained.head, context.sha, predecessor, options);
     if (retained.head.tree.sha !== expectedTree) fail('proposal-existing');
   }
   return { prepared, expectedTree, predecessor, retained };
 }
-async function currentRecovery(api, context, input, bot) {
+async function currentRecovery(api, context, input, bot, options) {
   const record = input.intents.active.at(-1);
   if (!record) return false;
-  await activeHistory(api, context, input, bot);
+  await activeHistory(api, context, input, bot, options);
   const lineage = await linkedLineage(api, context, input.view, bot, context.sha, input.pkg.version);
-  await requireRecoveryMerge(api, context, input.view, bot, record, lineage);
+  await requireRecoveryMerge(api, context, input.view, bot, record, lineage, options);
   exactData(input.queue, record.data.queuedFragments, 'recovery-queue');
   preparation.requirePublicationClosure(await input.view.inventory(record.data.origin.head), input.inventory,
     new Set(input.intents.records.map((x) => x.path)));
@@ -667,7 +641,7 @@ async function requireRecoverySource(api, context, identity, options) {
   if (![...paths].some((path) => path.startsWith('.release/'))) return false;
   const input = await sourceInput(api, context);
   if (input.commit.tree.sha !== identity.tree || input.pkg.version !== identity.version) fail('identity-changed');
-  if (input.intents.active.length) await currentRecovery(api, context, input, await publicBot(api, options.settings));
+  if (input.intents.active.length) await currentRecovery(api, context, input, await publicBot(api, options.settings), options);
   await assertCurrentMain(api, context);
   return input.intents.active.length > 0;
 }
@@ -689,8 +663,10 @@ async function rcSource(api, context, pinned, phase, options) {
   if (context.rc !== true || context.verify === true || context.eventName !== 'workflow_dispatch' ||
       context.ref !== 'refs/heads/main' || !['initial', 'publish'].includes(phase)) fail('rc-event');
   await assertCurrentMain(api, context);
+  // RC shares the actual-main publication hold, without qualifying release/next.
+  await disposition(api, context, options);
   const input = await sourceInput(api, context);
-  if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings));
+  if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings), options);
   const pulls = await pages(api, prefix(context) + '/pulls?state=open&head=footprintjs:release/next&base=main');
   if (pulls.length) fail('rc-proposal');
   const publication = await publicationState(api, context, input, options);
@@ -733,7 +709,8 @@ async function plan(api, context, options = {}) {
       version: expected.version, fromVersion: expected.fromVersion, package: expected.package, date: input.date };
   }
   const input = await sourceInput(api, context);
-  if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings));
+  if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings), options);
+  if (context.verify !== true) await disposition(api, context, options);
   const classification = await publicationState(api, context, input, options);
   let mode, preparationKind;
   if (context.verify === true || classification.state === 'pending') mode = 'verify';
@@ -750,18 +727,23 @@ async function plan(api, context, options = {}) {
       if (current.length > 1) fail('recovery-lineage');
       if (current.length === 1) {
         const bot = await publicBot(api, options.settings);
-        await currentRecovery(api, context, input, bot); mode = 'publish';
+        await currentRecovery(api, context, input, bot, options); mode = 'publish';
       } else {
         if (last.data.base.sha === context.sha) fail('recovery-intent');
-        await recoveryPreparation(api, context, input, await publicBot(api, options.settings));
+        await recoveryPreparation(api, context, input, await publicBot(api, options.settings), options);
         mode = 'prepare'; preparationKind = 'recovery';
       }
     } else if (input.queue.length) {
-      await recoveryPreparation(api, context, input, await publicBot(api, options.settings));
+      await recoveryPreparation(api, context, input, await publicBot(api, options.settings), options);
       mode = 'prepare'; preparationKind = 'recovery';
     } else mode = 'publish';
   } else fail('recovery-state');
   const prepared = preparationKind === 'next' ? prepareRelease({ files: input.files, fragments: input.fragments, date: input.date }) : null;
+  if (mode === 'prepare' && historyRule(context, options)) {
+    const ref = await optional(api, `${prefix(context)}/git/ref/heads/release/next`);
+    if (!ref || ref.object?.type !== 'commit' || !control.validSha(ref.object.sha)) fail('proposal-existing');
+    await disposition(api, context, options, ref.object.sha);
+  }
   if (prepared) requireFinalRcTarget(input.pkg.version, prepared.version, await rcTagRefs(api, context));
   await assertCurrentMain(api, context);
   return { mode, ...(preparationKind ? { preparationKind } : {}), repository: context.repository, sha: context.sha,
@@ -774,7 +756,7 @@ async function prepareProposal(api, context, pinned, options = {}) {
   const input = await sourceInput(api, context);
   let prepared;
   if (pinned.preparationKind === 'next') prepared = prepareRelease({ files: input.files, fragments: input.fragments, date: input.date });
-  else prepared = (await recoveryPreparation(api, context, input, await publicBot(api, options.settings))).prepared;
+  else prepared = (await recoveryPreparation(api, context, input, await publicBot(api, options.settings), options)).prepared;
   if (!prepared || prepared.version !== pinned.version || input.commit.tree.sha !== pinned.tree || input.date !== pinned.date) fail('proposal-plan');
   await assertCurrentMain(api, context);
   return { base: context.sha, tree: pinned.tree, repository: context.repository, prepared };
@@ -814,7 +796,7 @@ async function collectRcAuthority(api, context, pinned, role, options = {}) {
   return { identity: result.identity, registry: w.registry };
 }
 
-async function collectAuthority(api, context, settings) {
+async function collectAuthority(api, context, settings, options = {}) {
   await withRefusal('authority-main', () => assertCurrentMain(api, context));
   const base = prefix(context),
     commit = await withRefusal(
@@ -872,14 +854,33 @@ async function collectAuthority(api, context, settings) {
   };
   const result = control.decideAuthority(world);
   if (!result.authorized) fail(`authority-${result.reason}`);
+  await requireLandedProposal(api, context, p, commit, headCommit, app.bot, options);
   // The final mutable PR view must still bind the same exact reviewed head.
   const fresh = await withRefusal(
     'authority-recheck',
     async () => (await api('GET', `${base}/pulls/${p.number}`)).data,
   );
-  if (fresh.head?.sha !== p.head.sha || fresh.merge_commit_sha !== context.sha || !fresh.merged_at) fail('pr-moved');
+  if (fresh.head?.sha !== p.head.sha || fresh.base?.sha !== p.base.sha ||
+      fresh.merge_commit_sha !== context.sha || !fresh.merged_at) fail('pr-moved');
+  await assertCurrentMain(api, context);
   return expected;
 }
+async function requireLandedProposal(api, context, pr, landing, head, bot, options) {
+  if (!control.validSha(pr.base?.sha) || head.sha === historyRule(context, options)?.head) fail('proposal-landing');
+  const method = await disposition(api, context, options, head.sha);
+  const input = await sourceInput(api, context);
+  if (input.queue.length || input.intents.active.length) {
+    // An active recovery may carry queued release fragments. An ordinary
+    // publication must have taken up all fragments from its exact base.
+    if (!input.intents.active.length) fail('recovery-intent');
+    await currentRecovery(api, context, input, bot, options);
+    return;
+  }
+  const layout = await nextLayout(api, context, input, bot, head, options, { exactBase: pr.base.sha });
+  if (layout.version !== input.pkg.version) fail('proposal-head');
+  history.requireLanding({ landing, head, layout, method });
+}
+
 async function workflowEvidence(api, identity, file) {
   if (identity.mode === 'rc' && !control.validSha(identity.sourceSha)) fail('security-run');
   const base = prefix(identity), rc = identity.mode === 'rc',
@@ -991,95 +992,95 @@ async function proposalPreflight(api, context, payload, pinned, options) {
   const rebuilt = await prepareProposal(api, context, pinned, options);
   exactData(payload, rebuilt, 'proposal-substitution');
   const input = await sourceInput(api, context), bot = await publicBot(api, options.settings);
-  const expectedTree = proposalTree(input.inventory, rebuilt.prepared);
-  let retained, predecessor, prior, rebuild, unfinished;
+  const expectedTree = history.proposalTree(input.inventory, rebuilt.prepared);
+  let retained, action = 'rollover';
+  const rule = historyRule(context, options);
   if (pinned.preparationKind === 'recovery') {
-    // A recovery record binds its own base; a moved base needs the next record.
-    const recovery = await recoveryPreparation(api, context, input, bot);
-    retained = recovery.retained; predecessor = recovery.predecessor;
+    // The record binds its base and exact predecessor. A moved base needs the next record.
+    const recovery = await recoveryPreparation(api, context, input, bot, options);
+    retained = recovery.retained;
     if (expectedTree !== recovery.expectedTree) fail('proposal-tree');
+    if (retained.open) action = 'no-op';
   } else {
     retained = await retainedProposal(api, context, input.view, bot, input.pkg.version, { movedBase: true, unfinished: true });
-    predecessor = retained.predecessor;
-    if (retained.unfinished) {
-      // An earlier run moved the branch and stopped before the pull request. The head is
-      // taken up only as the runner's own work, shown by its bytes and its parents, never
-      // because an earlier run wrote it.
-      const parents = retained.head.parents.map((p) => p.sha);
-      if (parents.length !== 2) fail('proposal-head');
-      if (parents[0] === context.sha) {
-        // Built on this main: it must be exactly this run's proposal; only the pull request is missing.
-        if (retained.head.tree.sha !== expectedTree) fail('proposal-head');
-        predecessor = await proposalLineage(api, context, input.view, bot, input.pkg.version, parents[1], retained.listed);
-        if (parents[1] !== predecessor.head) prior = parents[1];
+    if (retained.open || retained.unfinished) {
+      if (retained.open) await accountedBase(api, context, retained.open.base.sha);
+      if (retained.head.sha === rule?.head) {
+        if (!history.replacementAllowed(rule, retained, input.pkg.version, pinned.version)) fail('proposal-history-disposition');
+        const pr = (await api('GET', `${prefix(context)}/pulls/${rule.pr}`)).data;
+        if (pr.number !== rule.pr || pr.state !== 'open' || pr.head?.sha !== rule.head ||
+          pr.base?.sha !== retained.open.base.sha || pr.head?.ref !== 'release/next' || pr.base?.ref !== 'main' ||
+          !control.sameRepo(pr.head.repo, context.repository) || !control.sameRepo(pr.base.repo, context.repository) ||
+          pr.user?.id !== bot.id || pr.user.login !== bot.login || pr.user.type !== 'Bot') fail('proposal-existing');
+        const prior = await publishedPredecessor(api, context, input.view, bot, context.sha, rule.fromVersion);
+        const old = await sourceInput(api, { ...context, sha: rule.base }, input.view);
+        await accountedBase(api, context, rule.base);
+        const prepared = prepareRelease({ files: old.files, fragments: old.fragments, date: old.date });
+        if (prior.head !== rule.predecessor || prepared.version !== rule.version || old.pkg.version !== rule.fromVersion ||
+          history.proposalTree(old.inventory, prepared) !== retained.head.tree.sha)
+          fail('proposal-head');
+        exactData(retained.head.parents.map((p) => p.sha), [rule.base, rule.predecessor], 'proposal-head');
+        action = 'rebuild';
       } else {
-        // Built on an older main, which must be in current main's history: rebuild it on this
-        // main, keeping it as second parent so the branch still only fast-forwards.
-        predecessor = await proposalLineage(api, context, input.view, bot, input.pkg.version, retained.head.sha, retained.listed);
+        const layout = await nextLayout(api, context, input, bot, retained.head, options, { listed: retained.listed });
+        if (layout.fromVersion !== input.pkg.version || layout.version !== pinned.version) fail('proposal-base-moved');
+        if (layout.base === context.sha) {
+          if (retained.head.tree.sha !== expectedTree) fail('proposal-head');
+          action = retained.open ? 'no-op' : 'adopt';
+        } else action = retained.open ? 'rebuild' : 'adopt-rebuild';
       }
-      unfinished = { authored: true, accounted: true };
-    }
-    if (retained.open) {
-      await accountedBase(api, context, retained.open.base.sha);
-      const parents = retained.head.parents.map((p) => p.sha);
-      if (parents.length === 1 && parents[0] === context.sha) {
-        // Preserve the explicitly supported legacy exact-open NEXT proposal.
-        // Its already existing head is data, never a new rollover authority.
-        const state = control.decideProposalState({ base: context.sha, currentMain: context.sha, expectedTree,
-          existing: { head: retained.head.sha, tree: retained.head.tree.sha, parent: parents[0] },
-          pulls: [retained.open], complete: true });
-        if (state.action !== 'no-op') fail('proposal-existing');
-        await assertCurrentMain(api, context);
-        return { rebuilt, expectedTree, predecessor: null, retained, state, bot };
-      }
-      if (parents.length !== 2) fail('proposal-head');
-      if (parents[0] === context.sha) {
-        // Built on this main: an exact head is a no-op, whether it rolled over an
-        // App merge directly or rebuilt an earlier generation of this proposal.
-        predecessor = await proposalLineage(api, context, input.view, bot, input.pkg.version, parents[1]);
-        if (parents[1] !== predecessor.head) prior = parents[1];
-      } else {
-        // Main moved under the open proposal: rebuild it on this main, keeping the
-        // old head as second parent so the branch still only fast-forwards.
-        await requireUnapproved(api, context, retained.open);
-        predecessor = await proposalLineage(api, context, input.view, bot, input.pkg.version, retained.head.sha);
-        rebuild = { authored: true, accounted: true, approved: false };
-      }
+      if (action === 'rebuild') await requireUnapproved(api, context, retained.open);
+    } else {
+      const previous = await publishedPredecessor(api, context, input.view, bot, context.sha, input.pkg.version);
+      if (previous.head !== retained.predecessor.head) fail('proposal-existing');
     }
   }
-  if (predecessor.head === context.sha) fail('proposal-existing');
-  const state = control.decideProposalState({ base: context.sha, currentMain: context.sha, expectedTree,
-    existing: { head: retained.head.sha, tree: retained.head.tree.sha, parents: retained.head.parents.map((p) => p.sha) },
-    pulls: retained.open ? [retained.open] : [], complete: true,
-    predecessor: { head: predecessor.head, closedMerged: true },
-    ...(prior ? { prior } : {}), ...(rebuild ? { rebuild } : {}), ...(unfinished ? { unfinished } : {}) });
-  if (!['rollover', 'no-op', 'rebuild', 'adopt', 'adopt-rebuild'].includes(state.action)) fail('proposal-existing');
+  const method = await disposition(api, context, options, retained.head.sha);
+  const topology = ['no-op', 'adopt'].includes(action) ? null : await history.planTopology({
+    base: context.sha,
+    baseTree: pinned.tree,
+    retained: retained.head.sha,
+    replacing: action === 'rebuild' || action === 'adopt-rebuild',
+    isAncestor: isAncestor(api, context),
+    prove: options.gitProof ?? gitProof,
+    inventory: history.proposalInventory(input.inventory, rebuilt.prepared),
+  });
   await assertCurrentMain(api, context);
-  return { rebuilt, expectedTree, predecessor, retained, state, bot };
+  return { rebuilt, expectedTree, retained, action, topology, method, bot };
 }
-function proposalBody(version, notes) {
-  return `Release App proposal for foottrace ${version}.\n\n${notes}\nAfter Claude's independent merge verdict for this exact head is recorded publicly and all current runtime/tested-tree/CodeQL checks pass, reconcile main/head/tested tree. The owner may submit personally or explicitly authorize Codex or Claude to submit the real GitHub APPROVED review on this final head through the owner's existing authorized User account, distinct from the App author, with current API permission write or admin. A delegated review names the submitting agent and the owner's explicit authorization. Standing FootTrace authorization remains sufficient within its stated scope; a changed head still requires fresh independent review, current checks and a fresh approval. An exchange verdict or comment is not that approval. No independent review is waived. No workflow auto-approval is added. This App-authored PR does not publish until normally merged and the Release App route verifies its authority. Owner App installation and npm trusted-publisher setup remain prerequisites; see docs/RELEASING.md.`;
+function proposalBody(version, notes, method) {
+  const historyNote = method === 'squash-only'
+    ? 'This exact proposal requires an authorized squash landing to exclude superseded history. Hold if the standing merge policy does not permit it.\n\n'
+    : '';
+  return `Release App proposal for foottrace ${version}.\n\n${notes}\n${historyNote}After Claude's independent merge verdict for this exact head is recorded publicly and all current runtime/tested-tree/CodeQL checks pass, reconcile main/head/tested tree. The owner may submit personally or explicitly authorize Codex or Claude to submit the real GitHub APPROVED review on this final head through the owner's existing authorized User account, distinct from the App author, with current API permission write or admin. A delegated review names the submitting agent and the owner's explicit authorization. Standing FootTrace authorization remains sufficient within its stated scope; a changed head still requires fresh independent review, current checks and a fresh approval. An exchange verdict or comment is not that approval. No independent review is waived. No workflow auto-approval is added. This App-authored PR does not publish until landed through the authorized merge method and the Release App route verifies its authority. Owner App installation and npm trusted-publisher setup remain prerequisites; see docs/RELEASING.md.`;
+}
+async function writeProposalCommit(api, base, message, tree, parents) {
+  const commit = (await api('POST', `${base}/git/commits`, { message, tree, parents })).data;
+  if (!control.validSha(commit.sha)) fail('proposal-commit');
+  const actual = (await api('GET', `${base}/git/commits/${commit.sha}`)).data;
+  if (actual.sha !== commit.sha || actual.tree?.sha !== tree) fail('proposal-commit');
+  exactData(actual.parents?.map((p) => p.sha), parents, 'proposal-commit');
+  return commit.sha;
 }
 async function writeProposal(api, context, payload, pinned, options = {}) {
   // The App writer's readable role repeats ALL publication/lineage/closure reads
   // before the FIRST blob/tree mutation. A planning-token 404 grants no write.
   const before = await proposalPreflight(api, context, payload, pinned, options),
     { rebuilt, expectedTree, bot } = before, base = prefix(context);
-  if (before.state.action === 'no-op') return { action: 'no-op', pr: before.retained.open.number };
-  // rollover: [main, merged App head] for a new PR; rebuild: [main, open head] for the open PR;
-  // adopt-rebuild: [main, unfinished head] for a new PR; adopt: the unfinished head as it stands.
-  const action = before.state.action, rebuild = action === 'rebuild', adopt = action === 'adopt';
+  const landing = (head) => before.method === 'squash-only'
+    ? { mergeMethod: before.method, base: context.sha, head } : {};
+  if (before.action === 'no-op')
+    return { action: 'no-op', pr: before.retained.open.number, ...landing(before.retained.head.sha) };
+  const { action, topology } = before;
+  const rebuild = action === 'rebuild', adopt = action === 'adopt';
   let head;
   if (adopt) {
-    // The head is already on the branch and is exactly this run's proposal: nothing is written
-    // to Git. The preflight has just read main; the branch is read once more, as it is after a
-    // ref update, so the pull request is opened for this head or not at all.
+    // An interrupted write can be taken up only after exact reconstruction and
+    // one more check that the branch still names that head.
     head = before.retained.head.sha;
     const current = (await api('GET', `${base}/git/ref/heads/release/next`)).data;
     if (current.object?.sha !== head) fail('proposal-existing');
   } else {
-    const parents = before.state.parents;
-    exactData(parents, [context.sha, action === 'rollover' ? before.predecessor.head : before.retained.head.sha], 'proposal-existing');
     const entries = [];
     for (const [path, content] of Object.entries(rebuilt.prepared.updates)) {
       const blob = (await api('POST', `${base}/git/blobs`, { content, encoding: 'utf-8' })).data;
@@ -1089,30 +1090,28 @@ async function writeProposal(api, context, payload, pinned, options = {}) {
     for (const path of rebuilt.prepared.deletions) entries.push({ path, mode: '100644', type: 'blob', sha: null });
     const tree = (await api('POST', `${base}/git/trees`, { base_tree: pinned.tree, tree: entries })).data;
     if (tree.sha !== expectedTree) fail('proposal-tree');
-    const commit = (await api('POST', `${base}/git/commits`, {
-      message: `chore: release ${pinned.version}`, tree: expectedTree, parents,
-    })).data;
-    if (!control.validSha(commit.sha)) fail('proposal-commit');
-    const actual = (await api('GET', `${base}/git/commits/${commit.sha}`)).data;
-    if (actual.sha !== commit.sha || actual.tree?.sha !== expectedTree) fail('proposal-commit');
-    exactData(actual.parents?.map((p) => p.sha), parents, 'proposal-commit');
+    const retained = before.retained.head.sha;
+    let parent = context.sha;
+    if (topology === 'anchor') parent = await writeProposalCommit(api, base, 'chore: retain release history', pinned.tree, [parent, retained]);
+    head = await writeProposalCommit(api, base, `chore: release ${pinned.version}`, expectedTree, [parent]);
+    if (topology === 'replacement') head = await writeProposalCommit(api, base, 'chore: retain superseded proposal', expectedTree, [head, retained]);
     const fresh = await proposalPreflight(api, context, payload, pinned, options);
-    if (fresh.state.action !== before.state.action || fresh.retained.head.sha !== before.retained.head.sha ||
-      fresh.retained.open?.number !== before.retained.open?.number || fresh.expectedTree !== expectedTree) fail('proposal-existing');
+    if (fresh.action !== action || fresh.topology !== topology || fresh.method !== before.method ||
+      fresh.retained.head.sha !== retained || fresh.retained.open?.number !== before.retained.open?.number ||
+      fresh.expectedTree !== expectedTree) fail('proposal-existing');
     // Provider-enforced FF preserves ancestry. It is deliberately not a CAS or
     // exclusivity claim; any partial effect/error is retained, never rolled back.
     // The two observations of the write carry their own names: the answer to the update,
     // and the read of the branch after it. The update is never sent twice. A refusal here
     // can leave the head on the branch with no pull request; a later run takes it up on
     // its own evidence (`retainedProposal`, unfinished).
-    const updated = (await api('PATCH', `${base}/git/refs/heads/release/next`, { sha: commit.sha, force: false })).data;
-    if (updated.object?.sha !== commit.sha) fail('proposal-ref-write');
+    const updated = (await api('PATCH', `${base}/git/refs/heads/release/next`, { sha: head, force: false })).data;
+    if (updated.object?.sha !== head) fail('proposal-ref-write');
     await assertCurrentMain(api, context);
     const current = await readUpdatedRef(api, context, before.retained.head.sha, options.wait);
-    if (current.object?.sha !== commit.sha) fail('proposal-ref-readback');
-    head = commit.sha;
+    if (current.object?.sha !== head) fail('proposal-ref-readback');
   }
-  const content = { title: `Release ${pinned.version}`, body: proposalBody(pinned.version, rebuilt.prepared.notes) };
+  const content = { title: `Release ${pinned.version}`, body: proposalBody(pinned.version, rebuilt.prepared.notes, before.method) };
   const pr = rebuild
     ? (await api('PATCH', `${base}/pulls/${before.retained.open.number}`, content)).data
     : (await api('POST', `${base}/pulls`, { ...content, head: 'release/next', base: 'main' })).data;
@@ -1142,7 +1141,7 @@ async function writeProposal(api, context, payload, pinned, options = {}) {
   const finalRef = (await api('GET', `${base}/git/ref/heads/release/next`)).data;
   if (finalRef.object?.sha !== head) fail('proposal-existing');
   await assertCurrentMain(api, context);
-  return { action: rebuild ? 'rebuilt' : adopt ? 'adopted' : 'created', pr: pr.number, head, tree: expectedTree };
+  return { action: rebuild ? 'rebuilt' : adopt ? 'adopted' : 'created', pr: pr.number, head, tree: expectedTree, ...landing(head) };
 }
 async function producerIdentity(api, context, name, completed = false) {
   const run = (await api('GET', `${prefix(context)}/actions/runs/${context.runId}`)).data;
@@ -1660,7 +1659,7 @@ async function runStage(stage, { api, context, env, io, fetcher = fetch }) {
       exactData(fresh.identity, identity, 'identity-changed');
       return fresh.registry;
     }
-    const fresh = await collectAuthority(api, context, settings);
+    const fresh = await collectAuthority(api, context, settings, phaseOptions);
     if (JSON.stringify(fresh) !== JSON.stringify(identity)) fail('identity-changed');
     await requireSecurity(api, fresh);
   };
@@ -1709,7 +1708,7 @@ async function runStage(stage, { api, context, env, io, fetcher = fetch }) {
       const { identity: id } = await collectRcAuthority(api, context, pinned, 'authority', phaseOptions);
       return { identity: JSON.stringify(id), authorized: 'true' };
     }
-    const id = await collectAuthority(api, context, settings);
+    const id = await collectAuthority(api, context, settings, phaseOptions);
     if (id.tree !== pinned.tree || id.version !== pinned.version) fail('authority-plan');
     await requireSecurity(api, id);
     await requireRecoverySource(api, context, id, phaseOptions);

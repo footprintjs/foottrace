@@ -40,7 +40,7 @@ function env(f = authorityApiFixture()) {
     PLAN_JSON: JSON.stringify({
       repository: f.context.repository,
       sha: f.context.sha,
-      tree: sha('3'),
+      tree: f.w?.expected.tree ?? sha('3'),
       version: '1.9.0',
       package: 'foottrace',
     }),
@@ -290,6 +290,7 @@ for (const [name, value] of [
 function withNativeGit(failure, check) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-native-git-'));
   try {
+    const tree = sha('3');
     const bin = path.join(dir, 'bin'),
       calls = path.join(dir, 'calls.jsonl'),
       network = path.join(dir, 'network-attempt'),
@@ -314,7 +315,7 @@ function withNativeGit(failure, check) {
         `}\n` +
         `fs.writeSync(1, method === 'head' ? ${JSON.stringify(
           sha('1') + '\n',
-        )} : method === 'gitTree' ? ${JSON.stringify(sha('3') + '\n')} : '');\n`,
+        )} : method === 'gitTree' ? ${JSON.stringify(tree + '\n')} : '');\n`,
       { mode: 0o755 },
     );
     fs.writeFileSync(
@@ -328,6 +329,7 @@ function withNativeGit(failure, check) {
         cwd: dir,
         env: {
           ...env(),
+          PLAN_JSON: JSON.stringify({ ...JSON.parse(env().PLAN_JSON), tree }),
           PATH: bin + path.delimiter + path.dirname(process.execPath),
           NODE_OPTIONS: '',
           NODE_PATH: '',
@@ -498,7 +500,7 @@ test('diagnostic dirty-checkout and native EEXIST remain exact direct-call contr
         api: () => assert.fail('No API'),
         io: {
           head: () => f.context.sha,
-          gitTree: () => sha('3'),
+          gitTree: () => f.w.expected.tree,
           requireClean: () => {
             throw dirty;
           },
@@ -753,7 +755,7 @@ function artifactFixture(role = 'build', change = {}) {
     runAttempt: 1,
     jobId: 300,
     sourceSha: c.sha,
-    tree: sha('3'),
+    tree: f.w.expected.tree,
     package: 'foottrace',
     version: '1.9.0',
     sha256: archive.sha256,
@@ -835,7 +837,7 @@ for (const [name, code] of [
           api: () => assert.fail('No API'),
           io: {
             head: () => f.context.sha,
-            gitTree: () => sha('3'),
+            gitTree: () => f.w.expected.tree,
             requireClean: () => {},
             read: (p) => {
               events.push(p);
@@ -860,7 +862,7 @@ for (const [name, body] of [
           api: () => assert.fail('No API'),
           io: {
             head: () => f.context.sha,
-            gitTree: () => sha('3'),
+            gitTree: () => f.w.expected.tree,
             requireClean: () => {},
             read: (p) =>
               p === name

@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fixtureMergeProof } from './git-proposal-fixture.mjs';
 const require = createRequire(import.meta.url);
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -121,6 +122,47 @@ export function authorityApiFixture() {
   const w = authorityWorld(),
     ci = ciWorld(),
     calls = [];
+  const publication = managedReleaseFixture({ version: '1.8.0', published: true, metadata: true });
+  const prepare = require('../../scripts/release-prepare.cjs');
+  const basis = publication.commits.get(publication.context.sha);
+  const original = publication.trees.get(basis.tree.sha);
+  const { files, fragments } = loadReleaseSpecimen();
+  for (const file of ['package.json', 'package-lock.json', 'CHANGELOG.md']) files[file] = original.get(file).bytes.toString();
+  const prepared = prepare.prepareRelease({ files, fragments, date: basis.committer.date.slice(0, 10) });
+  const candidate = new Map(original);
+  for (const [path, row] of publication.makeInventory(prepared.updates)) candidate.set(path, row);
+  for (const path of prepared.deletions) candidate.delete(path);
+  w.expected.tree = prepare.treeOid(candidate);
+  w.commit.tree.sha = w.headCommit.tree.sha = w.expected.tree;
+  w.commit.committer = basis.committer;
+  w.commit.parents = [{ sha: basis.sha }, { sha: w.expected.headSha }];
+  w.headCommit.parents = [{ sha: basis.sha }];
+  w.pulls[0].base.sha = basis.sha;
+  const treeStep = ci.jobs.find((job) => job.name === 'tested-tree').steps[0];
+  treeStep.name = 'tested tree ' + w.expected.tree;
+  const prefix = '/repos/footprintjs/foottrace';
+  const inventory = (sha, entries) => [prefix + '/git/trees/' + sha + '?recursive=1',
+    { sha, truncated: false, tree: [...entries].map(([path, row]) =>
+      ({ path, mode: row.mode, sha: row.sha, type: 'blob' })) }];
+  publication.originalPR.number = 99;
+  const historyRoutes = [
+    inventory(w.expected.tree, candidate),
+    ...[...publication.trees].map(([sha, entries]) => inventory(sha, entries)),
+    ...[...publication.blobs].map(([sha, bytes]) => [prefix + '/git/blobs/' + sha,
+      { sha, encoding: 'base64', size: bytes.length, content: bytes.toString('base64') }]),
+    ...[...publication.commits].map(([sha, value]) => [prefix + '/git/commits/' + sha, value]),
+    [prefix + '/git/ref/tags/v1.8.0', { object: { type: 'commit', sha: publication.originalMerge } }],
+    [prefix + '/commits/' + publication.originalMerge + '/pulls?per_page=100&page=1', [publication.originalPR]],
+    [prefix + '/pulls/99', publication.originalPR],
+  ];
+  for (const [from, ordered] of [
+    [publication.originalMerge, [basis.sha]],
+    [publication.originalHead, [publication.originalMerge, basis.sha]],
+  ]) {
+    historyRoutes.push([prefix + '/compare/' + from + '...' + basis.sha + '?per_page=100&page=1',
+      { status: 'ahead', ahead_by: ordered.length, behind_by: 0, total_commits: ordered.length,
+        base_commit: { sha: from }, merge_base_commit: { sha: from }, commits: ordered.map((sha) => ({ sha })) }]);
+  }
   const q = { ...ci.runs[0], id: 300, workflow_id: 43, path: '.github/workflows/codeql.yml', run_attempt: 1 };
   const jobs = ['Analyze (actions)', 'Analyze (javascript-typescript)'].map((name, i) => ({
     id: 21 + i,
@@ -131,7 +173,7 @@ export function authorityApiFixture() {
     conclusion: 'success',
   }));
   const routes = new Map([
-    [`/repos/footprintjs/foottrace/git/trees/${w.expected.tree}?recursive=1`, { sha: w.expected.tree, truncated: false, tree: [] }],
+    ...historyRoutes,
     ['/repos/footprintjs/foottrace/git/ref/heads/main', { object: { sha: w.expected.mergeSha } }],
     [`/repos/footprintjs/foottrace/git/commits/${w.expected.mergeSha}`, w.commit],
     [`/repos/footprintjs/foottrace/git/commits/${w.expected.headSha}`, w.headCommit],
@@ -209,6 +251,7 @@ export function managedReleaseFixture({ version = '1.10.0', published = false, m
   initial['package-lock.json'] = JSON.stringify(lock, null, 2) + '\n';
   initial['CHANGELOG.md'] = `# Changelog\n\n## ${version} — 2026-11-01\n\n### Added\n\n- Existing package contents.\n`;
   initial['src/index.ts'] = 'export const existing = true;\n';
+  const commitBytes = new Map();
   const commits = new Map(), trees = new Map(), blobs = new Map(), pulls = [], releases = new Map(), tags = new Map(), registry = new Map(), calls = [];
   let nextPR = 100, latest = '1.8.0', tip, remoteMain;
   const makeInventory = (files) => new Map(Object.entries(files).map(([path, value]) => {
@@ -224,6 +267,7 @@ export function managedReleaseFixture({ version = '1.10.0', published = false, m
     const tree = treeId ?? storeTree(files instanceof Map ? files : makeInventory(files));
     const bytes = Buffer.from(`tree ${tree}\n${parents.map((p) => `parent ${p}\n`).join('')}author Model <model@example.invalid> 1793491200 +0000\ncommitter Model <model@example.invalid> 1793491200 +0000\n\nSynthetic ${commits.size}\n`);
     const id = pure.gitObject('commit', bytes);
+    commitBytes.set(id, bytes);
     commits.set(id, { sha: id, tree: { sha: tree }, parents: parents.map((sha) => ({ sha })), committer: { date: '2026-11-01T00:00:00Z' } });
     return id;
   };
@@ -270,10 +314,14 @@ export function managedReleaseFixture({ version = '1.10.0', published = false, m
       if (path.startsWith('/users/')) return { data: { ...bot } };
       if (path.includes('/compare/')) {
         const [from, to] = path.split('/compare/')[1].split('...'), old = ancestors(from), all = ancestors(to), ordered = [], seen = new Set();
-        const visit = (id) => { if (old.has(id) || seen.has(id)) return; seen.add(id); for (const p of commits.get(id).parents) visit(p.sha); ordered.push({ sha: id }); };
-        visit(to); const page = Number(url.searchParams.get('page'));
-        return { data: { status: from === to ? 'identical' : all.has(from) ? 'ahead' : 'diverged', ahead_by: ordered.length,
-          behind_by: all.has(from) ? 0 : 1, total_commits: ordered.length, base_commit: { sha: from }, merge_base_commit: { sha: all.has(from) ? from : root },
+        const visit = (id) => { if (old.has(id) || seen.has(id)) return; seen.add(id); for (const p of commits.get(id)?.parents ?? []) visit(p.sha); ordered.push({ sha: id }); };
+        visit(to);
+        const page = Number(url.searchParams.get('page')), ahead = ordered.length;
+        const behind = [...old].filter((id) => !all.has(id)).length;
+        const common = all.has(from) ? from : old.has(to) ? to : [...all].find((id) => old.has(id));
+        const status = from === to ? 'identical' : !behind ? 'ahead' : !ahead ? 'behind' : 'diverged';
+        return { data: { status, ahead_by: ahead, behind_by: behind, total_commits: ahead,
+          base_commit: { sha: from }, merge_base_commit: { sha: common },
           commits: ordered.slice((page - 1) * 100, page * 100) } };
       }
       if (/\/commits\/[a-f0-9]{40}\/pulls$/.test(path)) return { data: pulls.filter((p) => p.merge_commit_sha === path.split('/').at(-2)) };
@@ -327,13 +375,14 @@ export function managedReleaseFixture({ version = '1.10.0', published = false, m
     if (!pending) { registry.set(v, { bytes, metadata: { name: 'foottrace', version: v, dist: { integrity: info.integrity, shasum: info.shasum, tarball: `https://registry.npmjs.org/foottrace/-/foottrace-${v}.tgz` } } }); latest = v; }
   };
   if (published) publish(originalMerge);
-  const model = { api, calls, context, fetcher, options: { fetcher, settings: { slug: 'release-app', clientId: 'public-client-id' } },
+  const model = { api, calls, context, fetcher, options: { fetcher, settings: { slug: 'release-app', clientId: 'public-client-id' },
+      gitProof: (input) => fixtureMergeProof(input, { commits, trees, commitBytes }) },
     files: queued, blobs, commits, trees, pulls, tags, releases, registry, repository, bot, originalHead, originalMerge, originalPR,
     get tip() { return tip; }, set tip(value) { tip = value; }, get latest() { return latest; }, set latest(value) { latest = value; },
     addCommit, makeInventory, publish,
-    merge: () => {
+    merge: (squash = false) => {
       const p = pulls.find((p) => p.state === 'open'); assert(p);
-      const merged = addCommit(null, [context.sha, p.head.sha], commits.get(p.head.sha).tree.sha);
+      const merged = addCommit(null, squash ? [context.sha] : [context.sha, p.head.sha], commits.get(p.head.sha).tree.sha);
       p.base.sha = context.sha; p.state = 'closed'; p.merged = true; p.merged_at = '2026-11-01T00:00:00Z'; p.merge_commit_sha = merged;
       context.sha = merged; return merged;
     },

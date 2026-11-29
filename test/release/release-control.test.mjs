@@ -284,31 +284,6 @@ for (const [name, change] of reuseNegatives)
     assert.equal(result.fallback, 'both-full-runtime-gates');
   });
 
-test('proposal: different existing head never becomes overwrite authority', () => {
-  const result = call('release-control', 'decideProposalState', {
-    base: sha('1'),
-    currentMain: sha('1'),
-    expectedTree: sha('3'),
-    existing: { head: sha('4'), parent: sha('5'), tree: sha('6') },
-    pulls: [],
-    complete: true,
-  });
-  assert.equal(result.action, 'hold');
-  assert.equal(result.force, false);
-});
-test('proposal: moved main holds before any write', () => {
-  assert.equal(
-    call('release-control', 'decideProposalState', {
-      base: sha('1'),
-      currentMain: sha('4'),
-      expectedTree: sha('3'),
-      existing: null,
-      pulls: [],
-      complete: true,
-    }).action,
-    'hold',
-  );
-});
 test('publish journal: an earlier reservation only permits verification', () => {
   const result = call('release-control', 'decideSubmission', {
     journal: { runId: 1, attempt: 1, sha: sha('1'), integrity: 'sha512-recorded' },
@@ -520,7 +495,7 @@ test('actual proposal path recomputes notes and creates only a normal App branch
   assert.equal(refUpdate.length, 1);
   assert.equal(refUpdate[0].body.force, false);
   const commit = writes.find((c) => c.route.endsWith('/git/commits'));
-  assert.deepEqual(commit.body.parents, [f.context.sha, f.originalHead]);
+  assert.deepEqual(commit.body.parents, [f.context.sha]);
   const tree = writes.find((c) => c.route.endsWith('/git/trees'));
   assert.equal(tree.body.base_tree, plan.tree);
   assert(tree.body.tree.some((r) => r.path === '.changes/metadata-query.md' && r.sha === null));

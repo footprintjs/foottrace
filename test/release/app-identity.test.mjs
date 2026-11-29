@@ -22,7 +22,7 @@ function environment(f) {
     APP_CLIENT_ID: f.settings.clientId, APP_PRIVATE_KEY: syntheticPrivateKey,
     GH_TOKEN: WORKFLOW_TOKEN, GITHUB_OUTPUT: '/offline/output',
     PLAN_JSON: JSON.stringify({ repository: f.context.repository, sha: f.context.sha,
-      tree: sha('3'), version: '1.9.0', package: 'foottrace' }),
+      tree: f.w.expected.tree, version: '1.9.0', package: 'foottrace' }),
     IDENTITY_JSON: JSON.stringify(f.w.expected),
   };
 }
