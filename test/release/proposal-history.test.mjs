@@ -130,6 +130,76 @@ test('overnight legacy replacement keeps the verified heading through landing', 
   assert.equal((await collect(f)).headSha, result.head);
 });
 
+test('ordinary publication qualifies a rebuilt proposal against its immutable landed base', async (t) => {
+  for (const [name, expected] of [
+    ['historical main ancestor', null],
+    ['current main', null],
+    ['proposal-side ancestor', 'proposal-landing'],
+    ['divergent base', 'proposal-landing'],
+    ['substituted landing first parent', 'proposal-head'],
+    ['substituted landing second parent', 'proposal-landing'],
+    ['different landing tree', 'authority-reviewed-tree'],
+    ['incomplete base ancestry', 'recovery-ancestry'],
+    ['changed PR base on final read', 'pr-moved'],
+  ]) {
+    await t.test(name, async () => {
+      const { f, pr, old } = await legacy('retain');
+      const historical = pr.base.sha;
+      const first = await propose(f);
+      const main = f.advance((files) => {
+        const path = 'scripts/process-only.cjs';
+        files.set(path, f.makeInventory({ [path]: "'use strict';\n" }).get(path));
+      });
+      const rebuilt = await propose(f);
+      assert.equal(rebuilt.action, 'rebuilt');
+      assert.equal(rebuilt.pr, pr.number);
+      const connector = f.commits.get(rebuilt.head), ordinary = f.commits.get(connector.parents[0].sha);
+      assert.deepEqual(ordinary.parents, [{ sha: main }]);
+      assert.equal(connector.parents[1].sha, first.head);
+      assert.equal(connector.tree.sha, ordinary.tree.sha);
+      assert.equal(pr.base.sha, historical);
+      approve(f, pr);
+      const landing = f.commits.get(f.merge());
+      const mainTree = f.commits.get(main).tree.sha;
+      const divergent = f.addCommit(null, [historical], mainTree);
+      pr.base = { ...pr.base, sha: historical };
+      switch (name) {
+        case 'current main': pr.base.sha = main; break;
+        case 'proposal-side ancestor': pr.base.sha = old; break;
+        case 'divergent base': pr.base.sha = divergent; break;
+        case 'substituted landing first parent': landing.parents[0] = { sha: divergent }; break;
+        case 'substituted landing second parent': landing.parents[1] = { sha: first.head }; break;
+        case 'different landing tree': landing.tree = { sha: mainTree }; break;
+        case 'incomplete base ancestry': {
+          const api = f.api;
+          f.api = async (method, route, body) => {
+            const result = await api(method, route, body);
+            return route.includes(`/compare/${historical}...${main}?`)
+              ? { data: { ...result.data, commits: [] } }
+              : result;
+          };
+          break;
+        }
+        case 'changed PR base on final read': {
+          const api = f.api;
+          let reads = 0;
+          f.api = async (method, route, body) => {
+            const result = await api(method, route, body);
+            return route.endsWith(`/pulls/${pr.number}`) && ++reads === 2
+              ? { data: { ...pr, base: { ...pr.base, sha: main } } }
+              : result;
+          };
+          break;
+        }
+      }
+      const previousWrites = writes(f).length;
+      if (expected) await assert.rejects(() => collect(f), { code: expected });
+      else assert.equal((await collect(f)).headSha, rebuilt.head);
+      assert.equal(writes(f).length, previousWrites);
+    });
+  }
+});
+
 test('legacy date cannot be prepared from an unverified original tree or unavailable PR read', async () => {
   for (const missingRead of [false, true]) {
     const { f, old } = await legacy('retain');
