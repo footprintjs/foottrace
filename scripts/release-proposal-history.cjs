@@ -10,7 +10,7 @@ const rules = Object.freeze([Object.freeze({
   predecessor: 'e7fb96b4b01c6bda1919462f561c494d4140da24',
   fromVersion: '3.2.0',
   version: '3.3.0',
-  disposition: null,
+  disposition: 'retain',
   replacement: false,
 })]);
 
@@ -83,12 +83,41 @@ function proposalInventory(inventory, prepared) {
 const proposalTree = (inventory, prepared) => treeOid(proposalInventory(inventory, prepared));
 const MAX_PROPOSAL_GENERATIONS = 8;
 
-// Reconstruct each retained generation on its own accounted base. Only the
-// selected and explicitly authorized legacy head may be replacement history.
+function prepareBasis(basis, date) {
+  try {
+    const prepared = prepareRelease({ files: basis.files, fragments: basis.fragments, date });
+    if (prepared) return prepared;
+  } catch {
+    fail('proposal-head');
+  }
+  fail('proposal-head');
+}
+
+function qualifyLegacy(rule, head, basis, predecessor) {
+  if (head.sha !== rule.head || head.parents.length !== 2 || head.parents[0].sha !== rule.base ||
+    head.parents[1].sha !== rule.predecessor || predecessor.head !== rule.predecessor ||
+    basis.pkg.version !== rule.fromVersion) fail('proposal-head');
+  const prepared = prepareBasis(basis, basis.date);
+  if (prepared.version !== rule.version || proposalTree(basis.inventory, prepared) !== head.tree.sha)
+    fail('proposal-head');
+  return basis.date;
+}
+
+function verifyReplacements(replacements, version, fromVersion, predecessor, releaseDate) {
+  for (const { node, basis, prior } of replacements) {
+    if (basis.pkg.version !== fromVersion || prior.head !== predecessor.head) fail('proposal-base-moved');
+    const prepared = prepareBasis(basis, releaseDate ?? basis.date);
+    if (prepared.version !== version) fail('proposal-base-moved');
+    if (proposalTree(basis.inventory, prepared) !== node.tree.sha) fail('proposal-head');
+  }
+}
+
+// Account for the retained chain before using any date inherited from its exact legacy input.
 async function qualifyNext({ head, main, view, listed, exactBase, isAncestor, rule, prove, readBasis, readPredecessor }) {
   const onMain = (sha) => isAncestor(sha, main);
   const originalBase = (sha) => exactBase === undefined ? onMain(sha) : sha === exactBase;
-  let node = head, selected, published;
+  const replacements = [];
+  let node = head, selected;
 
   for (let depth = 0; depth <= MAX_PROPOSAL_GENERATIONS; depth++) {
     if (listed?.some((p) => p.head?.sha === node.sha)) fail('proposal-existing');
@@ -97,33 +126,30 @@ async function qualifyNext({ head, main, view, listed, exactBase, isAncestor, ru
     const layout = legacy
       ? { kind: 'legacy-input', base: rule.base, retained: rule.predecessor }
       : await readLayout(view, node, depth === 0 ? originalBase : onMain, prove);
+    selected ??= layout;
     const basis = await readBasis(layout.base), fromVersion = basis.pkg.version;
-    if (legacy && (node.parents.length !== 2 || node.parents[0].sha !== layout.base ||
-      node.parents[1].sha !== layout.retained || fromVersion !== rule.fromVersion)) fail('proposal-head');
-    let prepared;
-    try {
-      prepared = prepareRelease({ files: basis.files, fragments: basis.fragments, date: basis.date });
-    } catch {
-      fail('proposal-head');
-    }
-    if (proposalTree(basis.inventory, prepared) !== node.tree.sha || (legacy && prepared.version !== rule.version))
-      fail('proposal-head');
     const predecessor = await readPredecessor(layout.base, fromVersion);
-    if (!selected) {
-      selected = { ...layout, version: prepared.version, fromVersion };
-      published = predecessor;
-    } else if (predecessor.head !== published.head || fromVersion !== selected.fromVersion ||
-      prepared.version !== selected.version) fail('proposal-base-moved');
-    if (layout.kind === 'ordinary') {
-      if (!(await isAncestor(predecessor.head, layout.base))) fail('recovery-ancestry');
-      return selected;
+    if (layout.kind === 'replacement') {
+      replacements.push({ node, basis, prior: predecessor });
+      node = await view.commit(layout.retained);
+      continue;
     }
-    if (layout.kind === 'anchor' || legacy) {
-      if (layout.retained !== predecessor.head || (!legacy && await isAncestor(predecessor.head, layout.base)))
+    let version, releaseDate;
+    if (legacy) {
+      releaseDate = qualifyLegacy(rule, node, basis, predecessor);
+      version = rule.version;
+    } else {
+      const prepared = prepareBasis(basis, basis.date);
+      if (proposalTree(basis.inventory, prepared) !== node.tree.sha) fail('proposal-head');
+      version = prepared.version;
+      if (layout.kind === 'ordinary') {
+        if (!(await isAncestor(predecessor.head, layout.base))) fail('recovery-ancestry');
+      } else if (layout.retained !== predecessor.head || await isAncestor(predecessor.head, layout.base)) {
         fail('proposal-head');
-      return selected;
+      }
     }
-    node = await view.commit(layout.retained);
+    verifyReplacements(replacements, version, fromVersion, predecessor, releaseDate);
+    return { ...selected, version, fromVersion, ...(releaseDate !== undefined && { releaseDate }) };
   }
   fail('proposal-base-moved');
 }
@@ -148,5 +174,5 @@ function requireLanding({ landing, head, layout, method }) {
 
 module.exports = {
   ruleFor, historyDisposition, replacementAllowed, readLayout, planTopology, requireLanding,
-  proposalInventory, proposalTree, qualifyNext,
+  proposalInventory, proposalTree, qualifyLegacy, qualifyNext,
 };
