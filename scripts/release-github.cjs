@@ -921,9 +921,15 @@ async function requireLandedProposal(api, context, pr, landing, head, bot, optio
     await currentRecovery(api, context, input, bot, options);
     return;
   }
-  const layout = await nextLayout(api, context, input, bot, head, options, { exactBase: pr.base.sha });
+  // GitHub can retain the PR's opening base after the App rebuilds the head.
+  // Use the immutable landing parent, then account for the reported base on
+  // that parent's side of the merge before granting publication authority.
+  const base = landing.parents?.[0]?.sha;
+  if (!control.validSha(base)) fail('proposal-landing');
+  const layout = await nextLayout(api, context, input, bot, head, options, { exactBase: base });
   if (layout.version !== input.pkg.version) fail('proposal-head');
   history.requireLanding({ landing, head, layout, method });
+  if (pr.base.sha !== base && !(await ancestor(api, context, pr.base.sha, base))) fail('proposal-landing');
 }
 
 async function workflowEvidence(api, identity, file) {
