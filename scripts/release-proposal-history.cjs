@@ -10,7 +10,7 @@ const rules = Object.freeze([Object.freeze({
   predecessor: 'e7fb96b4b01c6bda1919462f561c494d4140da24',
   fromVersion: '3.2.0',
   version: '3.3.0',
-  disposition: null,
+  disposition: 'retain',
   replacement: false,
 })]);
 
