@@ -106,6 +106,92 @@ test('exact replacement and published authority distinguish persistent exclusion
   }
 });
 
+test('overnight legacy replacement keeps the verified heading through landing', async () => {
+  const { f, pr, old } = await legacy('retain');
+  f.advance((map) => map.set('scripts/process-only.cjs', f.makeInventory({
+    'scripts/process-only.cjs': "'use strict';\n",
+  }).get('scripts/process-only.cjs')));
+  f.commits.get(f.context.sha).committer.date = '2026-11-02T01:00:00Z';
+  const pinned = await app.plan(f.api, f.context, f.options);
+  const payload = await app.prepareProposal(f.api, f.context, pinned, f.options);
+  assert.match(payload.prepared.updates['CHANGELOG.md'], /^## 1\.9\.0 — 2026-11-01$/m);
+  const substituted = { ...pinned, replacementSource: { head: old, date: '2026-11-02' } };
+  await assert.rejects(() => app.prepareProposal(f.api, f.context, substituted, f.options), { code: 'proposal-plan' });
+  await assert.rejects(() => app.writeProposal(f.api, f.context, payload, substituted, f.options), { code: 'proposal-plan' });
+  assert.deepEqual(writes(f), []);
+  const result = await app.writeProposal(f.api, f.context, payload, pinned, f.options);
+  const join = f.commits.get(result.head), ordinary = f.commits.get(join.parents[0].sha);
+  assert.deepEqual(ordinary.parents, [{ sha: f.context.sha }]);
+  assert.equal(join.parents[1].sha, old);
+  assert.equal(join.tree.sha, ordinary.tree.sha);
+  assert.equal((await propose(f)).action, 'no-op');
+  approve(f, pr);
+  f.merge();
+  assert.equal((await collect(f)).headSha, result.head);
+});
+
+test('legacy date cannot be prepared from an unverified original tree or unavailable PR read', async () => {
+  for (const missingRead of [false, true]) {
+    const { f, old } = await legacy('retain');
+    f.advance(() => {});
+    f.commits.get(f.context.sha).committer.date = '2026-11-02T01:00:00Z';
+    const pinned = await app.plan(f.api, f.context, f.options);
+    const payload = await app.prepareProposal(f.api, f.context, pinned, f.options);
+    assert.deepEqual(pinned.replacementSource, { head: old, date: '2026-11-01' });
+    const api = f.api;
+    f.api = async (method, route, body) => {
+      if (method === 'GET' && missingRead && route.endsWith('/pulls/134'))
+        throw Object.assign(new Error('synthetic unavailable proposal'), { status: 503 });
+      const response = await api(method, route, body);
+      if (method === 'GET' && !missingRead && route.endsWith('/git/commits/' + old))
+        return { data: { ...response.data, tree: f.commits.get(f.context.sha).tree } };
+      return response;
+    };
+    const expected = missingRead ? { status: 503 } : { code: 'proposal-head' };
+    await assert.rejects(() => app.prepareProposal(f.api, f.context, pinned, f.options), expected);
+    await assert.rejects(() => app.writeProposal(f.api, f.context, payload, pinned, f.options), expected);
+    assert.deepEqual(writes(f), []);
+    assert.equal(f.tip, old);
+  }
+});
+
+test('preserving an exact history date still refuses changed same-version notes before writes', async () => {
+  const { f, old } = await legacy('retain');
+  f.advance((map) => {
+    const path = '.changes/metadata-query.md', fragment = map.get(path).bytes.toString('utf8');
+    const edited = fragment.replace('Existing complete-record', 'Previous complete-record');
+    assert.notEqual(edited, fragment);
+    map.set(path, f.makeInventory({ [path]: edited }).get(path));
+  });
+  f.commits.get(f.context.sha).committer.date = '2026-11-02T01:00:00Z';
+  const pinned = await app.plan(f.api, f.context, f.options);
+  assert.deepEqual(pinned.replacementSource, { head: old, date: '2026-11-01' });
+  const payload = await app.prepareProposal(f.api, f.context, pinned, f.options);
+  assert.match(payload.prepared.notes, /Previous complete-record/);
+  await assert.rejects(() => app.writeProposal(f.api, f.context, payload, pinned, f.options),
+    { code: 'proposal-merge-proof' });
+  assert.deepEqual(writes(f), []);
+  assert.equal(f.tip, old);
+});
+
+test('a later version uses its own date after the dated replacement is published', async () => {
+  const { f } = await legacy('retain');
+  f.advance(() => {});
+  f.commits.get(f.context.sha).committer.date = '2026-11-02T01:00:00Z';
+  const first = await propose(f);
+  f.advance(() => {});
+  f.commits.get(f.context.sha).committer.date = '2026-11-03T01:00:00Z';
+  const rebuilt = await propose(f);
+  assert.equal(f.commits.get(rebuilt.head).parents[1].sha, first.head);
+  f.publish(f.merge());
+  f.advance((map) => map.set('.changes/next.md', f.makeInventory({ '.changes/next.md': queue }).get('.changes/next.md')));
+  f.commits.get(f.context.sha).committer.date = '2026-11-04T01:00:00Z';
+  const pinned = await app.plan(f.api, f.context, f.options);
+  assert.equal(pinned.replacementSource, undefined);
+  const payload = await app.prepareProposal(f.api, f.context, pinned, f.options);
+  assert.match(payload.prepared.updates['CHANGELOG.md'], /^## 1\.9\.1 — 2026-11-04$/m);
+});
+
 test('persistent exclusion survives a later tree-neutral rollover through actual landed ancestry', async () => {
   for (const squash of [false, true]) {
     const { f, pr, old } = await legacy('exclude');

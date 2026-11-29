@@ -697,7 +697,40 @@ function requireFinalRcTarget(current, target, refs) {
   if (newest !== null && target !== newest) fail('rc-final-target');
 }
 
-async function plan(api, context, options = {}) {
+async function legacyProposalDate(api, context, input, bot, retained, rule) {
+  const pr = (await api('GET', `${prefix(context)}/pulls/${rule.pr}`)).data;
+  if (pr.number !== rule.pr || pr.state !== 'open' || pr.head?.sha !== rule.head ||
+    pr.base?.sha !== retained.open.base.sha || pr.head?.ref !== 'release/next' || pr.base?.ref !== 'main' ||
+    !control.sameRepo(pr.head.repo, context.repository) || !control.sameRepo(pr.base.repo, context.repository) ||
+    pr.user?.id !== bot.id || pr.user.login !== bot.login || pr.user.type !== 'Bot') fail('proposal-existing');
+  await accountedBase(api, context, retained.open.base.sha);
+  await accountedBase(api, context, rule.base);
+  const prior = await publishedPredecessor(api, context, input.view, bot, context.sha, rule.fromVersion);
+  const old = await sourceInput(api, { ...context, sha: rule.base }, input.view);
+  return history.qualifyLegacy(rule, retained.head, old, prior);
+}
+
+async function nextProposalDate(api, context, input, prepared, options, ref) {
+  const rule = historyRule(context, options);
+  if (ref === rule.head && !rule.replacement) fail('proposal-history-disposition');
+  if (!rule.replacement || !(await ancestor(api, context, rule.head, ref))) return;
+  const bot = await publicBot(api, options.settings);
+  const retained = await retainedProposal(api, context, input.view, bot, input.pkg.version, { movedBase: true, unfinished: true });
+  if (retained.head.sha !== ref) fail('proposal-existing');
+  if (retained.predecessor) return;
+  let date;
+  if (ref === rule.head) {
+    if (!history.replacementAllowed(rule, retained, input.pkg.version, prepared.version)) fail('proposal-history-disposition');
+    date = await legacyProposalDate(api, context, input, bot, retained, rule);
+  } else {
+    const layout = await nextLayout(api, context, input, bot, retained.head, options, { listed: retained.listed });
+    if (layout.fromVersion !== input.pkg.version || layout.version !== prepared.version) fail('proposal-base-moved');
+    date = layout.releaseDate;
+  }
+  if (date !== undefined) return { head: ref, date };
+}
+
+async function readPlan(api, context, options) {
   if (context.rc !== true && context.bump && context.bump !== 'none') fail('rc-bump-without-rc');
   if (!['push', 'workflow_dispatch'].includes(context.eventName) || context.ref !== 'refs/heads/main' || !control.validSha(context.sha)) fail('event');
   const repo = (await api('GET', prefix(context))).data;
@@ -705,8 +738,8 @@ async function plan(api, context, options = {}) {
   await assertCurrentMain(api, context);
   if (context.rc === true) {
     const { expected, input } = await rcSource(api, context, null, 'initial', options);
-    return { mode: 'rc', repository: context.repository, sha: context.sha, tree: expected.tree,
-      version: expected.version, fromVersion: expected.fromVersion, package: expected.package, date: input.date };
+    return { plan: { mode: 'rc', repository: context.repository, sha: context.sha, tree: expected.tree,
+      version: expected.version, fromVersion: expected.fromVersion, package: expected.package, date: input.date } };
   }
   const input = await sourceInput(api, context);
   if (input.intents.active.length) await activeHistory(api, context, input, await publicBot(api, options.settings), options);
@@ -738,29 +771,41 @@ async function plan(api, context, options = {}) {
       mode = 'prepare'; preparationKind = 'recovery';
     } else mode = 'publish';
   } else fail('recovery-state');
-  const prepared = preparationKind === 'next' ? prepareRelease({ files: input.files, fragments: input.fragments, date: input.date }) : null;
+  const prepare = (date) => prepareRelease({ files: input.files, fragments: input.fragments, date });
+  let prepared = preparationKind === 'next' ? prepare(input.date) : null, replacementSource;
   if (mode === 'prepare' && historyRule(context, options)) {
     const ref = await optional(api, `${prefix(context)}/git/ref/heads/release/next`);
     if (!ref || ref.object?.type !== 'commit' || !control.validSha(ref.object.sha)) fail('proposal-existing');
     await disposition(api, context, options, ref.object.sha);
+    if (prepared) {
+      replacementSource = await nextProposalDate(api, context, input, prepared, options, ref.object.sha);
+      if (replacementSource) prepared = prepare(replacementSource.date);
+    }
   }
   if (prepared) requireFinalRcTarget(input.pkg.version, prepared.version, await rcTagRefs(api, context));
   await assertCurrentMain(api, context);
-  return { mode, ...(preparationKind ? { preparationKind } : {}), repository: context.repository, sha: context.sha,
-    tree: input.commit.tree.sha, version: prepared?.version ?? input.pkg.version, package: input.pkg.name, date: input.date };
+  return { plan: { mode, ...(preparationKind ? { preparationKind } : {}), repository: context.repository, sha: context.sha,
+    tree: input.commit.tree.sha, version: prepared?.version ?? input.pkg.version, package: input.pkg.name, date: input.date,
+    ...(replacementSource && { replacementSource }) }, prepared };
+}
+async function plan(api, context, options = {}) {
+  return (await readPlan(api, context, options)).plan;
 }
 async function prepareProposal(api, context, pinned, options = {}) {
-  const fresh = await plan(api, context, options);
-  exactData(fresh, pinned, 'proposal-plan');
+  const fresh = await readPlan(api, context, options);
+  exactData(fresh.plan, pinned, 'proposal-plan');
   if (pinned.mode !== 'prepare' || !['next', 'recovery'].includes(pinned.preparationKind)) fail('proposal-plan');
-  const input = await sourceInput(api, context);
-  let prepared;
-  if (pinned.preparationKind === 'next') prepared = prepareRelease({ files: input.files, fragments: input.fragments, date: input.date });
-  else prepared = (await recoveryPreparation(api, context, input, await publicBot(api, options.settings), options)).prepared;
-  if (!prepared || prepared.version !== pinned.version || input.commit.tree.sha !== pinned.tree || input.date !== pinned.date) fail('proposal-plan');
+  let prepared = fresh.prepared;
+  if (pinned.preparationKind === 'recovery') {
+    const input = await sourceInput(api, context);
+    if (input.commit.tree.sha !== pinned.tree || input.date !== pinned.date) fail('proposal-plan');
+    prepared = (await recoveryPreparation(api, context, input, await publicBot(api, options.settings), options)).prepared;
+  }
+  if (!prepared || prepared.version !== pinned.version) fail('proposal-plan');
   await assertCurrentMain(api, context);
   return { base: context.sha, tree: pinned.tree, repository: context.repository, prepared };
 }
+
 async function collectApp(api, settings) {
   if (!/^[a-z0-9-]+$/.test(settings.slug ?? '') || typeof settings.clientId !== 'string' || !settings.clientId)
     fail('app-settings');
@@ -1003,27 +1048,18 @@ async function proposalPreflight(api, context, payload, pinned, options) {
     if (retained.open) action = 'no-op';
   } else {
     retained = await retainedProposal(api, context, input.view, bot, input.pkg.version, { movedBase: true, unfinished: true });
+    if (pinned.replacementSource && pinned.replacementSource.head !== retained.head.sha) fail('proposal-plan');
     if (retained.open || retained.unfinished) {
-      if (retained.open) await accountedBase(api, context, retained.open.base.sha);
       if (retained.head.sha === rule?.head) {
         if (!history.replacementAllowed(rule, retained, input.pkg.version, pinned.version)) fail('proposal-history-disposition');
-        const pr = (await api('GET', `${prefix(context)}/pulls/${rule.pr}`)).data;
-        if (pr.number !== rule.pr || pr.state !== 'open' || pr.head?.sha !== rule.head ||
-          pr.base?.sha !== retained.open.base.sha || pr.head?.ref !== 'release/next' || pr.base?.ref !== 'main' ||
-          !control.sameRepo(pr.head.repo, context.repository) || !control.sameRepo(pr.base.repo, context.repository) ||
-          pr.user?.id !== bot.id || pr.user.login !== bot.login || pr.user.type !== 'Bot') fail('proposal-existing');
-        const prior = await publishedPredecessor(api, context, input.view, bot, context.sha, rule.fromVersion);
-        const old = await sourceInput(api, { ...context, sha: rule.base }, input.view);
-        await accountedBase(api, context, rule.base);
-        const prepared = prepareRelease({ files: old.files, fragments: old.fragments, date: old.date });
-        if (prior.head !== rule.predecessor || prepared.version !== rule.version || old.pkg.version !== rule.fromVersion ||
-          history.proposalTree(old.inventory, prepared) !== retained.head.tree.sha)
-          fail('proposal-head');
-        exactData(retained.head.parents.map((p) => p.sha), [rule.base, rule.predecessor], 'proposal-head');
+        const date = await legacyProposalDate(api, context, input, bot, retained, rule);
+        exactData({ head: retained.head.sha, date }, pinned.replacementSource, 'proposal-plan');
         action = 'rebuild';
       } else {
+        if (retained.open) await accountedBase(api, context, retained.open.base.sha);
         const layout = await nextLayout(api, context, input, bot, retained.head, options, { listed: retained.listed });
         if (layout.fromVersion !== input.pkg.version || layout.version !== pinned.version) fail('proposal-base-moved');
+        if (layout.releaseDate !== pinned.replacementSource?.date) fail('proposal-plan');
         if (layout.base === context.sha) {
           if (retained.head.tree.sha !== expectedTree) fail('proposal-head');
           action = retained.open ? 'no-op' : 'adopt';
@@ -1031,6 +1067,7 @@ async function proposalPreflight(api, context, payload, pinned, options) {
       }
       if (action === 'rebuild') await requireUnapproved(api, context, retained.open);
     } else {
+      if (pinned.replacementSource) fail('proposal-plan');
       const previous = await publishedPredecessor(api, context, input.view, bot, context.sha, input.pkg.version);
       if (previous.head !== retained.predecessor.head) fail('proposal-existing');
     }
