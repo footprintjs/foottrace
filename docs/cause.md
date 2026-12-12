@@ -184,6 +184,8 @@ creating a new graph instance; retain the existing authorization/cache boundary.
 
 ## Ask what a live log collected
 
+Give `createRecordGraph` one scope per `logRunId` and full `drillPath`. When two entries have the requested address, queries report `invalid-data` and `openScope` rejects, even for repeated copies of the same scope. Select one immutable recording revision before constructing the graph. Other addresses keep their own evidence.
+
 A scope passed to `createRecordGraph` may carry a native `capture` note and a
 separate `captureWitness`. Take the witness from the record itself. Supply the
 served record's full log address (`logRunId` and `drillPath`), producing leg ID,
