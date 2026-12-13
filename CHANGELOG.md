@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1 — 2026-12-13
+
+### Fixed
+
+- Report `invalid-data` for duplicate in-memory scopes at a requested log address so record order cannot change the reported cause or impact.
+
 ## 3.3.0 — 2026-11-28
 
 ### Added
