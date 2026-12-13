@@ -102,10 +102,15 @@ export function createRecordGraph(
 ): CaptureAwareRecordGraph {
   const limits = recordOptions(options);
   return createLazyRecordGraph((address) => {
+    const requested = addressKey(address);
+    let match: RecordScope | undefined;
+    // Check every bounded address before admitting a payload. Input order cannot choose the evidence.
     for (const raw of recordList(scopes, limits.maxScopes)) {
-      if (addressKey(addressOf(recordOwn(raw, 'address'))) === addressKey(address))
-        return { scope: raw as RecordScope };
+      if (addressKey(addressOf(recordOwn(raw, 'address'))) !== requested) continue;
+      if (match !== undefined) throw new RecordRefusal('invalid-data');
+      match = raw as RecordScope;
     }
-    throw new RecordRefusal('unavailable');
+    if (match === undefined) throw new RecordRefusal('unavailable');
+    return { scope: match };
   }, limits);
 }
