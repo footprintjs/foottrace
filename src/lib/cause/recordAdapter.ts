@@ -1,3 +1,4 @@
+import { partialCommitReads } from './commits/fallback.js';
 import { captureCoverage, type CaptureQuery } from './recordCapture.js';
 import type { LogAddress } from '../memory/eventPosition.js';
 import { childrenForRecordNode } from './recordChildren.js';
@@ -15,6 +16,8 @@ import type {
   RecordGraphOptions,
   RecordLoaderResult,
   RecordLoadFailure,
+  RecordScopeLoader,
+  ResolvedRecordGraphOptions,
   RecordNode,
   RecordScope,
 } from './recordTypes.js';
@@ -45,6 +48,10 @@ export function createLazyRecordGraph(
 ): CaptureAwareRecordGraph {
   const limits = recordOptions(options),
     loader = createRecordScopeLoader(load, limits);
+  return recordGraph(loader, limits);
+}
+
+function recordGraph(loader: RecordScopeLoader, limits: ResolvedRecordGraphOptions): CaptureAwareRecordGraph {
   const query = createRecordQuery(loader, limits.maxEdges, limits.maxFields);
   const linksFor = createSourceLinkProjection(limits.sourceLinkPolicy, limits.maxFields);
   return Object.freeze({
@@ -98,10 +105,15 @@ export function createLazyRecordGraph(
 /** A finished record already in memory; payload admission is lazy per requested scope. */
 export function createRecordGraph(
   scopes: readonly RecordScope[],
-  options: RecordGraphOptions = {},
+  options: RecordGraphOptions & {
+    /** Recover partial backward edges when an incomplete single snapshot exceeds the field budget. */
+    readonly partialCommitReads?: boolean;
+  } = {},
 ): CaptureAwareRecordGraph {
   const limits = recordOptions(options);
-  return createLazyRecordGraph((address) => {
+  const allowed = recordOwn(options, 'partialCommitReads');
+  if (allowed !== undefined && typeof allowed !== 'boolean') throw new TypeError('cause: invalid record configuration');
+  const loader = createRecordScopeLoader((address) => {
     const requested = addressKey(address);
     let match: RecordScope | undefined;
     // Check every bounded address before admitting a payload. Input order cannot choose the evidence.
@@ -113,4 +125,6 @@ export function createRecordGraph(
     if (match === undefined) throw new RecordRefusal('unavailable');
     return { scope: match };
   }, limits);
+  const graph = recordGraph(loader, limits);
+  return allowed && !limits.sourceLinkPolicy ? partialCommitReads(graph, loader, scopes, limits) : graph;
 }

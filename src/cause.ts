@@ -1,4 +1,4 @@
-/** Optional read-only cause and impact queries over recorded dependency graphs. */
+/** Cause and impact queries, plus optional storage for backward commit evidence. */
 export { explain, attentionList } from './lib/cause/explain.js';
 export { pathTo } from './lib/cause/walk.js';
 export { largestDrop, mostAffected } from './lib/cause/strategies.js';
@@ -95,3 +95,10 @@ export type {
 export type { SavedChartCapture, TrustedSavedChartBinding } from './lib/cause/skippedWriters/savedBinding.js';
 export type { CausalChainWithCouldHaveChanged, CouldHaveChangedEdge } from './lib/cause/skippedWriters/walk.js';
 export type { SkippedChartProjection } from './lib/cause/skippedWriters/types.js';
+
+export { createCommitRecordGraph, createStoredCommitRecordGraph } from './lib/cause/commits/graph.js';
+export type { CommitAccess, StoredCommitHost } from './lib/cause/commits/types.js';
+
+export { writeSqliteCommitIndex, deleteSqliteCommitIndex } from './lib/cause/commitIndex/write.js';
+export { openSqliteCommitIndex } from './lib/cause/commitIndex/open.js';
+export type { CommitIndexRef, SqliteCommitDatabase } from './lib/cause/commitIndex/types.js';
