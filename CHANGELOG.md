@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.0 — 2026-12-14
+
+### Added
+
+- Read selected commit and field dependencies in `foottrace/cause` using `createStoredCommitRecordGraph` for an authorized indexed store or `createCommitRecordGraph` for a finished snapshot. An opt-in `partialCommitReads` fallback preserves bounded backward edges on oversized incomplete snapshots. Partial evidence never confirms a root or complete impact.
+- Save an immutable, value-free dependency index with `writeSqliteCommitIndex` and reopen selected commits and fields with `openSqliteCommitIndex`. A host supplies SQLite, an authorized receipt, and a current read policy. Backward evidence stays partial. `deleteSqliteCommitIndex` removes the exact revision.
+
 ## 3.3.1 — 2026-12-13
 
 ### Fixed
