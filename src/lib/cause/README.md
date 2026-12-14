@@ -11,3 +11,5 @@ Existing cause behavior tests remain in `test/cause/`; new utility subjects keep
 [commits/](commits/README.md) loads value-free commit and field evidence for the backward walk.
 An indexed host supplies addressed pages. A finished array supplies a bounded header directory.
 Both readers use the normal node IDs and expose incomplete coverage.
+
+[commitIndex/](commitIndex/README.md) persists those pages and verifies a single recording revision on an injected SQLite connection.

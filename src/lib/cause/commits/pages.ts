@@ -5,10 +5,12 @@ import {
   recordList,
   recordName,
   recordOwn,
+  recordRefusalCode,
   RecordRefusal,
   spend,
   type RecordBudget,
 } from '../recordValidation.js';
+import { uncertainPosition } from './ambiguity.js';
 import { commitHeader, exactRow } from './header.js';
 import type { CommitLoader } from './loader.js';
 import type { CommitPosition, CommitRequest, CommitScope, FieldRequest, StoredCommitHost } from './types.js';
@@ -138,23 +140,38 @@ export function commitPages(session: CommitSession, scope: CommitScope, loader: 
     async writer(key: string, before: number) {
       if (before === 0) return undefined;
       const request = { ...scope, before, key };
-      const position = await loader.read(
-        request,
-        () => host.loadWriter(request, context),
-        (page) => {
-          const row = recordOwn(page, 'writer');
-          return row === null ? undefined : positionOf(row, before);
-        },
-      );
+      let uncertain = false;
+      const position = await loader
+        .read(
+          request,
+          () => host.loadWriter(request, context),
+          (page) => {
+            const row = recordOwn(page, 'writer');
+            return row === null ? undefined : positionOf(row, before);
+          },
+        )
+        .catch((error: unknown) => {
+          uncertain = true;
+          return uncertainPosition(error, request);
+        });
       if (!position) return undefined;
       const target = { ...scope, ...position, key };
       loader.permit(target);
       const parent = await commit(position);
-      exactRow(parent.bundle, key);
+      if (parent.bundle.redactedPaths.length) throw new RecordRefusal('redacted');
       if (parent.first !== position.commitIdx) {
         const original = await commit({ commitIdx: parent.first, runtimeStageId: position.runtimeStageId });
         if (original.bundle.redactedPaths.length) throw new RecordRefusal('redacted');
       }
+      // Only an overlap in the admitted header is a per-key gap. Denial, a stale
+      // lookup, an invalid position or a host throwing 'ambiguous' still fail closed.
+      try {
+        exactRow(parent.bundle, key);
+      } catch (error) {
+        if (recordRefusalCode(error) === 'ambiguous') return 'ambiguous' as const;
+        throw error;
+      }
+      if (uncertain) throw new RecordRefusal('stale');
       return target;
     },
   };

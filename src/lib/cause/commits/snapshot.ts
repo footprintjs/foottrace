@@ -15,7 +15,7 @@ export function snapshotHost(
   limits: ResolvedRecordGraphOptions,
   budget: RecordBudget,
   requested: LogAddress,
-): StoredCommitHost {
+) {
   const address = addressOf(recordOwn(scope, 'address'));
   if (addressKey(requested) !== addressKey(address)) throw new RecordRefusal('unavailable');
   // An exact read-occurrence inventory supersedes window-based attribution.
@@ -67,5 +67,5 @@ export function snapshotHost(
       const at = lastBefore(writers.get(rootOf(request.key)) ?? [], request.before);
       return { ...request, writer: at < 0 ? null : position(at) };
     },
-  };
+  } satisfies StoredCommitHost;
 }

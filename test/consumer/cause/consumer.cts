@@ -130,3 +130,23 @@ void legacy;
 createStoredCommitRecordGraph({ ...commitHost, permit: undefined });
 // @ts-expect-error The fallback cannot be enabled with truthy data.
 createRecordGraph([sourceScope], { partialCommitReads: 'true' });
+
+import {
+  writeSqliteCommitIndex,
+  openSqliteCommitIndex,
+  deleteSqliteCommitIndex,
+  type CommitIndexRef,
+  type SqliteCommitDatabase,
+} from 'foottrace/cause';
+declare const db: SqliteCommitDatabase;
+declare const ref: CommitIndexRef;
+const saving: Promise<CommitIndexRef> = writeSqliteCommitIndex(db, sourceScope, 'revision');
+const restored: StoredCommitHost = openSqliteCommitIndex(db, ref, commitHost.permit);
+const removed: boolean = deleteSqliteCommitIndex(db, ref);
+void saving;
+void restored;
+void removed;
+// @ts-expect-error A receipt carries no ambient read privilege.
+openSqliteCommitIndex(db, ref);
+// @ts-expect-error One cannot change the count on an immutable receipt.
+ref.commits = 2;

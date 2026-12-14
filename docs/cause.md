@@ -249,6 +249,68 @@ read-occurrence sources and cross-scope links cannot be resolved here.
 Stage-level attribution is conservative. Use the full graph for control,
 attention, impact, source links and capture coverage.
 
+## Persist commit evidence in SQLite
+
+Call `writeSqliteCommitIndex` once for an immutable scope. It visits the
+commit metadata at save time and indexes each write's recorded read names.
+The database holds stage IDs, field names, stamps and relationships. It never
+stores the initial state, written values or source-link payloads. Protect the
+database as recording metadata. The host supplies a synchronous SQLite
+connection, WebCrypto and a fresh revision per recording. No SQLite driver
+is imported by Foottrace.
+
+```ts
+import {
+  createStoredCommitRecordGraph, deleteSqliteCommitIndex, explain,
+  openSqliteCommitIndex, writeSqliteCommitIndex,
+  type CommitIndexRef, type RecordScope, type SqliteCommitDatabase, type StoredCommitHost,
+} from 'foottrace/cause';
+
+async function save(db: SqliteCommitDatabase, scope: RecordScope, revision: string) {
+  return writeSqliteCommitIndex(db, scope, revision, { maxCommits: 4096, maxFields: 200_000 });
+}
+
+async function inspect(
+  db: SqliteCommitDatabase, ref: CommitIndexRef, permit: StoredCommitHost['permit'],
+) {
+  const host = openSqliteCommitIndex(db, ref, permit);
+  const graph = createStoredCommitRecordGraph(host, { maxCommits: 4096 });
+  const id = graph.nodeId(ref.address, { commitIdx: 3, runtimeStageId: 'sum#3', key: 'total' });
+  return explain(graph, id, { includeBackward: true });
+}
+
+function retire(db: SqliteCommitDatabase, ref: CommitIndexRef) {
+  return deleteSqliteCommitIndex(db, ref);
+}
+```
+
+Keep the returned `CommitIndexRef` in the authorized recording, independently
+of the index. It binds the address, revision, commit count and a SHA-256
+digest. Retrieve it only after authorizing the current reader. Never accept
+a reference supplied by the questioner. The synchronous `permit` policy
+must cover the whole requested page, including all names in a header or a
+read prefix. Keep it current throughout the query. Revoke the grant and
+retire the reference when deleting the recording. Only the exact reference
+can delete its rows. Writes and deletions use a savepoint so they can share
+a host recording transaction. The host owns the connection and should bound
+its lock wait.
+
+Opening the index reads nothing. Supply an exact `commitIdx` and
+`runtimeStageId` as this adapter has no whole-scope listing. A writer
+lookup at `before: ref.commits` finds the last writer in this recording.
+Only a recorded interval proving absence yields `writer: null`. A deleted,
+redacted or unverified latest writer cannot expose an earlier writer. Each
+requested page carries a bounded membership proof and is read again after
+verification to catch retirement while waiting. An independently checked
+overlap yields an `ambiguous` gap for that dependency. Other authorized
+edges can still be displayed with incomplete coverage.
+
+The producer applies the ordinary commit and field limits, plus at most
+65,536 pages, 1 MiB per page body and 32 MiB of encoded bodies and field
+names before proofs. It refuses exact read-source inventories and duplicate
+address/revision pairs. Use the full graph when read occurrences, source
+links or complete causality are required.
+
 ## Ask what a live log collected
 
 Give `createRecordGraph` one scope per `logRunId` and full `drillPath`. When two entries have the requested address, queries report `invalid-data` and `openScope` rejects, even for repeated copies of the same scope. Select one immutable recording revision before constructing the graph. Other addresses keep their own evidence.

@@ -26,6 +26,7 @@ export async function commitParents(
     // Nested writes can depend on a container operand. This index never reconstructs values.
     if (rootOf(key) !== key) return addGap('unsupported');
     const writer = await pages.writer(key, end);
+    if (writer === 'ambiguous') return addGap('ambiguous');
     if (!writer) return addGap('untracked-input');
     if (writer.commitIdx >= start) return addGap('ambiguous');
     const nodeId = nodeIdFor(writer.address, writer);
