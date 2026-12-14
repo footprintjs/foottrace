@@ -111,3 +111,22 @@ const evaluated: EvaluateSkippedPathsResult = evaluateSkippedPaths([], 'total', 
 });
 // @ts-expect-error The shared evaluator cannot issue an authority label.
 evaluated.candidates[0]?.binding;
+
+import {
+  createCommitRecordGraph,
+  createRecordGraph,
+  createStoredCommitRecordGraph,
+  type StoredCommitHost,
+} from 'foottrace/cause';
+
+declare const commitHost: StoredCommitHost;
+const addressed = createStoredCommitRecordGraph(commitHost, { maxCommits: 4096 });
+const partial = createCommitRecordGraph(sourceScope);
+const legacy = createRecordGraph([sourceScope], { partialCommitReads: true });
+void explain(addressed, 'source', { includeBackward: true });
+void explain(partial, 'source', { includeBackward: true });
+void legacy;
+// @ts-expect-error An addressed reader requires an explicit host policy.
+createStoredCommitRecordGraph({ ...commitHost, permit: undefined });
+// @ts-expect-error The fallback cannot be enabled with truthy data.
+createRecordGraph([sourceScope], { partialCommitReads: 'true' });

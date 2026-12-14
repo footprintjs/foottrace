@@ -95,3 +95,6 @@ export type {
 export type { SavedChartCapture, TrustedSavedChartBinding } from './lib/cause/skippedWriters/savedBinding.js';
 export type { CausalChainWithCouldHaveChanged, CouldHaveChangedEdge } from './lib/cause/skippedWriters/walk.js';
 export type { SkippedChartProjection } from './lib/cause/skippedWriters/types.js';
+
+export { createCommitRecordGraph, createStoredCommitRecordGraph } from './lib/cause/commits/graph.js';
+export type { CommitAccess, StoredCommitHost } from './lib/cause/commits/types.js';

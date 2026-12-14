@@ -182,6 +182,73 @@ inventories, unavailable scopes and forward-only limits make impact incomplete
 without disqualifying independently supported backward evidence. Refresh by
 creating a new graph instance; retain the existing authorization/cache boundary.
 
+## Read individual commits and fields
+
+For a large immutable recording, use `createStoredCommitRecordGraph` with a
+`StoredCommitHost` from `foottrace/cause`. Supply the absolute commit position
+and runtime stage ID to avoid discovery. The reader loads only addressed
+commit headers, field provenance and writer positions. A field's recorded
+empty prefix (`[]`) means zero tracked reads. A missing prefix allows the
+host's optional `loadStage` to supply a conservative set of stage reads.
+
+```ts
+import { createStoredCommitRecordGraph, explain, type StoredCommitHost } from 'foottrace/cause';
+
+async function backward(host: StoredCommitHost) {
+  const graph = createStoredCommitRecordGraph(host, {
+    maxCommits: 4096, maxFields: 20_000, maxEdges: 16, loadTimeoutMs: 500,
+  });
+  const address = { logRunId: 'run', drillPath: [] };
+  const id = graph.nodeId(address, { runtimeStageId: 'sum#3', commitIdx: 3, key: 'total' });
+  return explain(graph, id, { includeBackward: true, maxDepth: 8, maxNodes: 32 });
+}
+```
+
+The host pins a single immutable `revision` and owns the user and scope
+permissions. Every response echoes the request, including the address and
+revision. Every operation receives an abort signal. Use a synchronous
+`permit(request, context)` that returns true only while the user may see
+that address, commit, field or writer lookup. It is checked before loading,
+after waiting and before returning a page. Do not share a graph across
+permissions or revisions. Return only data properties on the following pages.
+
+| Host operation | Additional response fields |
+| --- | --- |
+| `loadCommit` | `bundle` with native stage IDs, position, phase, read and view stamps, trace paths, verbs, view marks, redacted paths and untracked sources. `firstCommitIdx` names this execution's first absolute position. |
+| `loadField` | `readKeys` for precisely the requested write, if captured. |
+| `loadStage` (optional) | `reads` for the execution's first commit, if captured. |
+| `loadWriter` | `writer: { runtimeStageId, commitIdx }` for the latest write of this key strictly before `before`, or `writer: null` for proven absence. |
+| `listCommits` (optional) | `positions` in contiguous absolute order. Needed for `openScope` or an ID without `commitIdx`. |
+
+The host must maintain a complete writer index for the authorized revision.
+A missing partition, hidden write or ambiguous update must refuse the lookup.
+Skipping a hidden write would falsely identify an older one. The reader checks
+the returned writer's identity and exact trace path, and rejects mismatched
+coordinates. It cannot independently audit the host index without scanning
+the entire record. Timed-out work occupies a slot until it settles.
+
+For an immutable snapshot already in memory, `createCommitRecordGraph(scope,
+limits)` builds a bounded index of contiguous commit headers once per query.
+It does not copy initial values or state operands. Ask with an exact field to
+avoid collecting sibling prefixes. An unqualified stage question can read all
+of the selected commit's prefixes. The commit limit still applies to the
+absolute address and the field allowance covers admitted metadata and reads.
+
+To prefer ordinary full coverage when possible, opt in to
+`createRecordGraph([scope], { partialCommitReads: true })`. Only a single
+explicitly incomplete snapshot (`complete: false`) refused with `node-limit`
+can switch to partial reads. Initial-state, exact read-source, subflow,
+source-link and capture channels or an installed source-link policy exclude
+the switch. The default graph and existing stored-log adapter remain unchanged.
+
+The partial readers report `not-collected` and preserve `node-limit` on
+fallback. They never certify a root or impact completeness. They follow
+exact top-level writes, including append/merge predecessors and marked
+view bases. Overlapping writers, nested changes requiring value replay,
+read-occurrence sources and cross-scope links cannot be resolved here.
+Stage-level attribution is conservative. Use the full graph for control,
+attention, impact, source links and capture coverage.
+
 ## Ask what a live log collected
 
 Give `createRecordGraph` one scope per `logRunId` and full `drillPath`. When two entries have the requested address, queries report `invalid-data` and `openScope` rejects, even for repeated copies of the same scope. Select one immutable recording revision before constructing the graph. Other addresses keep their own evidence.
