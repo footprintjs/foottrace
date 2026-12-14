@@ -8,7 +8,7 @@ import {
   type RecordBudget,
 } from '../recordValidation.js';
 import type { GraphContext, MaybePromise } from '../types.js';
-import type { CommitAccess, StoredCommitHost } from './types.js';
+import type { CommitAccess, CommitScope, StoredCommitHost } from './types.js';
 
 /** Keep a host's unfinished work charged even if the caller stops waiting. */
 export function boundedLoads(maximum: number, timeoutMs: number) {
@@ -48,13 +48,26 @@ export function boundedLoads(maximum: number, timeoutMs: number) {
 }
 
 /** Recheck every permit before use and before returning evidence across an await. */
-export function commitLoader(host: StoredCommitHost, context: GraphContext, check: () => void, budget: RecordBudget) {
+export function commitLoader(
+  host: StoredCommitHost,
+  scope: CommitScope,
+  context: GraphContext,
+  check: () => void,
+  budget: RecordBudget,
+) {
   const permits: CommitAccess[] = [];
-  const verify = (request: CommitAccess) => {
+  const authorize = (request: CommitAccess) => {
     check();
     if (recordOwn(host, 'revision') !== request.revision) throw new RecordRefusal('stale');
     if (host.permit(request, context) !== true) throw new RecordRefusal('not-permitted');
     check();
+  };
+  // Keep the enclosing grant independent of the first addressed field. Both
+  // must stay live even when a page is served from the query-local cache.
+  authorize(scope);
+  const verify = (request: CommitAccess) => {
+    authorize(scope);
+    if (request !== scope) authorize(request);
   };
   const permit = (request: CommitAccess) => {
     if (permits.length) verify(permits[0]);
@@ -65,6 +78,7 @@ export function commitLoader(host: StoredCommitHost, context: GraphContext, chec
     permit,
     finish() {
       for (const request of permits) verify(request);
+      authorize(scope);
     },
     async read<T, R>(request: CommitAccess, load: () => MaybePromise<T>, project: (value: T) => R): Promise<R> {
       spend(budget, 1);

@@ -209,7 +209,11 @@ permissions. Every response echoes the request, including the address and
 revision. Every operation receives an abort signal. Use a synchronous
 `permit(request, context)` that returns true only while the user may see
 that address, commit, field or writer lookup. It is checked before loading,
-after waiting and before returning a page. Do not share a graph across
+after waiting and before returning a page. The enclosing address and
+revision need their own grant, even on a fully addressed field query.
+A multi-step walk can retain earlier pages verified before a later refusal.
+Recheck the reader's current authorization for the entire result immediately
+before delivery and withhold it if the grant has changed. Do not share a graph across
 permissions or revisions. Return only data properties on the following pages.
 
 | Host operation | Additional response fields |

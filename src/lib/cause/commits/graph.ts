@@ -49,8 +49,8 @@ function commitGraph(
         return { host, limits, budget, revision, headers: new Map(), executions: new Map() };
       };
       const session = queryMemo(context)?.remember(owner, addressKey(address), create) ?? create();
-      const loader = commitLoader(session.host, operation, check, session.budget);
-      const scope = { address, revision: session.revision };
+      const scope = Object.freeze({ address, revision: session.revision });
+      const loader = commitLoader(session.host, scope, operation, check, session.budget);
       const result = await project(commitPages(session, scope, loader, operation.signal));
       loader.finish();
       return result;

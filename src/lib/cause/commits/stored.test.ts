@@ -78,6 +78,49 @@ describe('addressed commit and field storage', () => {
     await expect(absent.graph.openScope(address, ctx())).rejects.toMatchObject({ code: 'not-collected' });
   });
 
+  it('checks the address-only grant before any specific permission or load', async () => {
+    const policy = vi.fn<StoredCommitHost['permit']>((q) => 'commitIdx' in q || 'key' in q);
+    const { graph, id, reads } = fixture({ permit: policy });
+    const page = await graph.parents(id, ctx());
+    expect(page).toMatchObject({ edges: [], complete: false, gaps: [{ code: 'not-permitted' }] });
+    expect(policy).toHaveBeenCalledOnce();
+    expect(policy.mock.calls[0][0]).toEqual({ address, revision: 'r1' });
+    expect(reads).toEqual([]);
+  });
+
+  it('stops before projecting a field if only the owning scope was revoked while waiting', async () => {
+    let scope = true;
+    const { graph, id, reads } = fixture({
+      permit: (q) => scope || 'commitIdx' in q || 'key' in q,
+      async loadField(q) {
+        await Promise.resolve();
+        scope = false;
+        return { ...q, readKeys: ['input'] };
+      },
+    });
+    const page = await graph.parents(id, ctx());
+    expect(page).toMatchObject({ edges: [], complete: false, gaps: [{ code: 'not-permitted' }] });
+    expect(reads).toEqual(['commit:4095']);
+  });
+
+  it('checks the enclosing scope last before returning each adjacency', async () => {
+    const grants: string[] = [];
+    const { graph, id } = fixture({
+      permit(q) {
+        grants.push('key' in q ? 'field' : 'commitIdx' in q ? 'commit' : 'scope');
+        return true;
+      },
+    });
+    expect((await graph.parents(id, ctx())).edges).toHaveLength(1);
+    expect(grants.at(-1)).toBe('scope');
+    let calls = 0;
+    const denied = fixture({ permit: () => ++calls !== grants.length });
+    expect(await denied.graph.parents(denied.id, ctx())).toMatchObject({
+      edges: [],
+      gaps: [{ code: 'not-permitted' }],
+    });
+  });
+
   it('checks authorization before loading and again after a pending field resolves', async () => {
     let grant = false;
     const field = vi.fn<StoredCommitHost['loadField']>(async (q) => {
