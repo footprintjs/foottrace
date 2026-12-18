@@ -26,6 +26,8 @@ export interface Gap {
   readonly evidence: readonly string[];
 }
 export interface GraphEdge {
+  /** Evaluated filter conditions at the decision. No operands or results by default. */
+  readonly comparisons?: readonly import('./comparison/edge.js').Comparison[];
   readonly nodeId: NodeId;
   readonly kind: 'data' | 'control';
   /**
@@ -96,6 +98,11 @@ export interface CauseResult extends SourceLinkPage {
   /** Selected node → candidate, following recorded dependency edges. */
   readonly path: readonly NodeId[];
   readonly alternatives: readonly NodeId[];
+  /** Evidence on the first shortest path to each root candidate. Control steps carry no operand claim. */
+  readonly candidateEvidence?: readonly {
+    readonly nodeId: NodeId;
+    readonly support: 'only-read' | 'compared' | 'recorded' | 'unknown';
+  }[];
   /** Nodes withheld by a host root policy, separately from coverage gaps. */
   readonly withheldRoots?: readonly WithheldRoot[];
   /** Included only when includeBackward is true; no extra graph traversal is performed. */

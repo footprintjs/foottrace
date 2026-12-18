@@ -122,7 +122,7 @@ function retryLoop(value: unknown, a: Admission): StoredRetryLoopDecision {
   });
 }
 
-function evidence(value: unknown, by: unknown, a: Admission): StoredDecisionEvidence {
+export function admitDecisionEvidence(value: unknown, by: unknown, a: Admission): StoredDecisionEvidence {
   plain(value);
   const { text: maxText, rules, chosen } = a.limits;
   const held = list(ownField(value, 'rules'), rules, (item) => rule(item, a), a);
@@ -227,7 +227,7 @@ export function admitDecision(data: unknown, a: Admission): RunDecisionNote {
     ...field('total', ownField(data, 'total'), count),
     ...field('fellBack', ownField(data, 'fellBack'), exactlyTrue),
     ...field('rationale', ownField(data, 'rationale'), (v) => text(v, maxText)),
-    ...field('evidence', ownField(data, 'evidence'), (v) => evidence(v, by, a)),
+    ...field('evidence', ownField(data, 'evidence'), (v) => admitDecisionEvidence(v, by, a)),
   });
 }
 

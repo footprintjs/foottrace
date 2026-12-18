@@ -39,6 +39,7 @@ export function collectScopeCoverage(
   outside: OutsideInputAdmission | undefined = scope.outsideByExecution?.get(bundle.runtimeStageId),
 ): void {
   for (const code of extraGapCodes ?? []) addGap(code);
+  if (scope.comparisonGap) addGap(scope.comparisonGap);
   if (!scope.complete || scope.control === undefined || scope.marks === undefined) addGap('not-collected');
   if (bundle.untrackedSources?.length || outside?.outsideInputs !== undefined) addGap('untracked-input');
   if (bundle.redactedPaths.length) addGap('redacted');

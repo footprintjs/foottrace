@@ -1,3 +1,4 @@
+import { comparisonFields } from './comparison/record.js';
 import { sourceChildrenCollected, sourceDataChildren } from './recordSourceEdges.js';
 import { forwardSliceForKey } from '../slice/forwardSliceForKey.js';
 import type { ForwardNode } from '../slice/types.js';
@@ -54,6 +55,7 @@ function appendReadOnlyChildren(
   let complete = true;
   for (const read of root.reads) {
     if (scope.log[read.commitIdx]?.trace.length) continue;
+    if (read.overlap) complete = false;
     if (edges.length >= maximumEdges) {
       complete = false;
       break;
@@ -64,7 +66,13 @@ function appendReadOnlyChildren(
       true,
     );
     if (!edges.some((existing) => existing.nodeId === nodeId))
-      edges.push({ nodeId, kind: 'data', attribution: 'per-write', evidence: ['commit:' + read.commitIdx] });
+      edges.push({
+        nodeId,
+        kind: 'data',
+        attribution: 'per-write',
+        evidence: ['commit:' + read.commitIdx],
+        ...(read.overlap ? {} : comparisonFields(scope, read.runtimeStageId, key)),
+      });
   }
   return complete;
 }

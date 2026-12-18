@@ -37,6 +37,32 @@ const selfAlternativeCases = new Map<string, 'explanation' | 'result' | 'root'>(
 
 function expectedBytes(testCase: PublicCase): string {
   const location = selfAlternativeCases.get(testCase.name);
+  // Pin the only new bytes against the original candidate IDs. No historical fixture is rewritten.
+  const onlyRead = [
+    'record/per-write-explain',
+    'record/step-conservative',
+    'record/readonly-data-and-control',
+    'storage/lazy-one-scope',
+  ];
+  const self = [
+    'admission/graph-id-2048',
+    'ranking/impact-permutation',
+    'ranking/impact-duplicate',
+    'graph/depth-limit',
+  ];
+  if (onlyRead.includes(testCase.name) || self.includes(testCase.name)) {
+    type Result = { nodeId: string; rootCause?: string; alternatives: string[] };
+    const value = JSON.parse(testCase.json) as Result & { explanation?: Result };
+    const result = value.explanation ?? value;
+    const ids = result.rootCause ? [result.rootCause] : result.alternatives;
+    expect(ids.length).toBeGreaterThan(0);
+    const local = self.includes(testCase.name);
+    if (local) expect(ids).toEqual([result.nodeId]);
+    Object.assign(result, {
+      candidateEvidence: ids.map((nodeId) => ({ nodeId, support: local ? 'recorded' : 'only-read' })),
+    });
+    return JSON.stringify(value);
+  }
   if (!location) return testCase.json;
   type AlternativeFields = { nodeId: string; alternatives: string[] };
   const value = JSON.parse(testCase.json) as AlternativeFields & Record<'explanation' | 'result', AlternativeFields>;

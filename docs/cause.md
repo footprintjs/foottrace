@@ -28,6 +28,27 @@ frame.commit(() => ({ stage: 'Derive', stageId: 'derive', runtimeStageId: 'deriv
 frame.release();
 ```
 
+## What did the decision compare?
+
+A checkout paused after waiting 805 ms. Did the wait exceed a 750 ms limit, or did the step just look at the clock? A plain JavaScript read cannot answer that question. Save the execution with read tracking and the control dependency recorder enabled. The reader joins the recorder to its execution in the snapshot, including inside a composite recorder. No extra control map is needed.
+
+```ts
+import { classifyEdge, createRecordGraph, explain, recordScopesFromSnapshot } from 'foottrace/cause';
+const { scopes, gaps } = recordScopesFromSnapshot(snapshot);
+const graph = createRecordGraph(scopes);
+const id = graph.nodeId(scopes[0].address, { runtimeStageId: 'late#2', commitIdx: 2, key: 'status' });
+const answer = await explain(graph, id, { includeBackward: true });
+for (const edge of answer.backward?.edges ?? []) {
+  console.log(classifyEdge(edge), edge.comparisons?.map(c => c.op));
+}
+```
+
+Follow the `control` edge to the decision. A `compared` edge names the input and the recognized operators that ran. Rule and condition indexes start at zero. A first-match decision includes earlier misses through the winning rule. Selection includes all evaluated rules. Function inputs, failed evaluations and unknown operators provide no comparison. A `read` shows only a read, including a read before a write. A `built-on` edge says a write retained earlier state. Missing evidence stays unknown. Inspect both projection and query gaps.
+
+`candidateEvidence` describes the first shortest path to each reported candidate, using the same order as `pathTo`. A single read without a recorded comparison makes the route `only-read`. Otherwise it is `compared` when it contains a comparison, or `recorded` for control or retained-state links alone. An unreachable candidate is `unknown`. A comparison alone cannot prove what caused an outside service to slow down.
+
+Only an authorized detail view should set `createRecordGraph(scopes, { includeComparisonValues: true })`. This adds the recorded summary, threshold, masking flags and result to each comparison. The default graph omits those fields. A summary is display text and a masked value stays masked. Never forward the detail view to a value-free tool. Recorded rows are evidence of what the writer reported and are not authenticated by this reader.
+
 ## A value built in steps
 
 A node is one commit's write of one key. When that write did not replace the key's value (a `merge`, an `append`, a row on a path inside the key), the value it left is made of that write and of what the write before it had left. No read is behind that dependence, so it has its own kind of edge: `attribution: 'recorded-write'`, from the node to the write just before it, read off the record's rows and commit order. It is exact. The link is by commit: when a step committed twice, its later commit's node has its earlier commit's node as parent.

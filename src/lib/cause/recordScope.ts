@@ -1,3 +1,4 @@
+import { indexDecisions } from './comparison/record.js';
 import { admitSourceLinks, type SourceLinkInventory } from './sourceLinks/admission.js';
 import { decodeRecordCapture } from './recordCapture.js';
 import { prepareReadSources } from './recordSources.js';
@@ -32,12 +33,15 @@ import {
 export function recordOptions(options: RecordGraphOptions): ResolvedRecordGraphOptions {
   try {
     const maxFields = configuredFieldLimit(options) ?? 20_000;
+    const details = recordOwn(options, 'includeComparisonValues');
+    if (details !== undefined && typeof details !== 'boolean') throw new TypeError();
     const policy = recordOwn(options, 'sourceLinkPolicy');
     if (policy !== undefined && typeof policy !== 'function') throw new TypeError();
     return Object.freeze({
       ...(policy === undefined
         ? {}
         : { sourceLinkPolicy: policy as NonNullable<RecordGraphOptions['sourceLinkPolicy']> }),
+      includeComparisonValues: details === true,
       maxCommits: boundedOption(recordOwn(options, 'maxCommits') ?? 256, readerLimits.causeCommits.maximum),
       maxFields,
       maxEdges: boundedOption(recordOwn(options, 'maxEdges') ?? 64, 256),
@@ -57,6 +61,7 @@ export function prepareRecordScope(
   maximumFields: number,
   maximumScopes = 32,
   sourceLinkPolicyIsSet = false,
+  includeComparisonValues = false,
 ): PreparedRecordScope {
   if (addressKey(addressOf(recordOwn(value, 'address'))) !== addressKey(address)) throw new RecordRefusal();
   const budget = { left: maximumFields },
@@ -151,6 +156,7 @@ export function prepareRecordScope(
     ...(sourceLinkBase ? { sourceLinkBase } : {}),
     ...(outsideByExecution.size ? { outsideByExecution } : {}),
   };
+  indexDecisions(scope, value, maximumCommits, budget, includeComparisonValues);
   if (readSources) scope.sourceCoveredExecutions = sourceCoveredExecutions(scope);
   return scope;
 }

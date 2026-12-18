@@ -1,3 +1,5 @@
+import { hasDetails, knownOperator, type Comparison } from './comparison/edge.js';
+import { RUN_EVIDENCE_LIMITS } from '../run-evidence/kinds.js';
 import { sourceLinkPageOf } from './sourceLinks/page.js';
 import type { Adjacency, Attention, Gap, GapCode, GraphEdge, NodeId } from './types.js';
 
@@ -77,10 +79,52 @@ export function gaps(value: unknown, maximum = CALLER_GAP_LIMIT): readonly Gap[]
     });
   });
 }
+/** Accept only ordered, same-key coordinates from a graph adapter. Ignore untrusted value fields. */
+function comparisonList(raw: unknown, remaining: { left: number }): readonly Comparison[] {
+  let key: string | undefined,
+    previous = -1;
+  const { rules, conditions, text } = RUN_EVIDENCE_LIMITS;
+  const parsed = graphList(
+    raw,
+    remaining.left,
+    (entry) => {
+      plain(entry);
+      const name = graphName(graphOwn(entry, 'key'), text);
+      const op = graphOwn(entry, 'op'),
+        ruleIndex = graphOwn(entry, 'ruleIndex'),
+        conditionIndex = graphOwn(entry, 'conditionIndex');
+      if (
+        !knownOperator(op) ||
+        (key !== undefined && key !== name) ||
+        typeof ruleIndex !== 'number' ||
+        !Number.isSafeInteger(ruleIndex) ||
+        ruleIndex < 0 ||
+        ruleIndex >= rules ||
+        typeof conditionIndex !== 'number' ||
+        !Number.isSafeInteger(conditionIndex) ||
+        conditionIndex < 0 ||
+        conditionIndex >= conditions
+      )
+        throw new AdmissionError();
+      const order = ruleIndex * conditions + conditionIndex;
+      if (order <= previous) throw new AdmissionError();
+      previous = order;
+      key = name;
+      return hasDetails(entry as Comparison)
+        ? (entry as Comparison)
+        : Object.freeze({ key: name, op, ruleIndex, conditionIndex });
+    },
+    'truncated',
+  );
+  if (!parsed.length) throw new AdmissionError();
+  remaining.left -= parsed.length;
+  return parsed;
+}
 export function adjacency(value: unknown, maximum: number, maximumGaps = CALLER_GAP_LIMIT): Adjacency {
   plain(value);
   const complete = graphOwn(value, 'complete');
   if (typeof complete !== 'boolean') throw new AdmissionError();
+  const comparisonBudget = { left: RUN_EVIDENCE_LIMITS.rules * RUN_EVIDENCE_LIMITS.conditions };
   const edges = graphList(
     graphOwn(value, 'edges'),
     maximum,
@@ -100,7 +144,15 @@ export function adjacency(value: unknown, maximum: number, maximumGaps = CALLER_
         (kind === 'data' && attribution === 'recorded-control')
       )
         throw new AdmissionError();
-      return Object.freeze({ nodeId, kind, attribution, evidence: refs(graphOwn(item, 'evidence')) }) as GraphEdge;
+      const raw = graphOwn(item, 'comparisons');
+      if (raw !== undefined && (kind !== 'data' || attribution === 'recorded-write')) throw new AdmissionError();
+      return Object.freeze({
+        nodeId,
+        kind,
+        attribution,
+        evidence: refs(graphOwn(item, 'evidence')),
+        ...(raw === undefined ? {} : { comparisons: comparisonList(raw, comparisonBudget) }),
+      }) as GraphEdge;
     },
     'edge-limit',
   );

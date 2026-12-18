@@ -11,7 +11,7 @@ import type {
   WithheldRoot,
 } from './types.js';
 import { Session } from './session.js';
-import { frontier, pathTo, walk } from './walk.js';
+import { candidatePaths, frontier, pathTo, walk } from './walk.js';
 import { gap, graphName, nodeIds, graphOwn, uniqueGaps } from './validation.js';
 import { sourceLinkPage } from './sourceLinks/page.js';
 import { admitRanking, admitRootRanking } from './ranking.js';
@@ -96,19 +96,22 @@ export async function explain(graph: CauseGraph, nodeId: NodeId, options: Explai
       ...sourceLinkPage(forward.sourceLinks ?? [], forward.sourceLinkGaps ?? []),
     });
     const allGaps = uniqueGaps([...missing, ...impactGaps]);
-    const alternatives = candidates.length === 0 && withheldRoots ? defaultIds : candidates;
+    const alternatives = (candidates.length === 0 && withheldRoots ? defaultIds : candidates).filter(
+      (id) => id !== nodeId,
+    );
     return Object.freeze({
       nodeId,
       attention: backward.marked.find((item) => item.nodeId === nodeId)?.attention ?? Object.freeze([]),
       ...(rootCause ? { rootCause } : {}),
       path: rootCause ? pathTo(backward.edges, nodeId, rootCause) : Object.freeze([]),
-      alternatives: Object.freeze(rootCause ? [] : alternatives.filter((candidate) => candidate !== nodeId)),
+      alternatives: Object.freeze(rootCause ? [] : alternatives),
       ...(withheldRoots ? { withheldRoots } : {}),
       ...(backwardResult ? { backward: backwardResult } : {}),
       impact,
       confidence: allGaps.length ? 'incomplete' : 'complete',
       gaps: allGaps,
       ...sourceLinkPage(backward.sourceLinks ?? [], backward.sourceLinkGaps ?? []),
+      ...candidatePaths(backward.edges, nodeId, rootCause ? [rootCause] : alternatives),
     });
   } finally {
     session.dispose();

@@ -20,6 +20,8 @@ export interface RecordScope {
   /** Optional value-free checks that cite an input to a recorded output. */
   readonly sourceLinks?: RecordSourceLinks;
   readonly reads?: Readonly<Record<string, readonly string[]>>;
+  /** Admitted filter tables by runtime execution, in this address only. */
+  readonly decisionEvidence?: Readonly<Record<string, import('../run-evidence/kinds.js').StoredDecisionEvidence>>;
   readonly controlDeps?: Readonly<Record<string, { readonly deciderId: string }>>;
   readonly attention?: Readonly<Record<string, readonly Attention[]>>;
   readonly complete?: boolean;
@@ -34,6 +36,8 @@ export interface RecordNode {
   readonly key?: string;
 }
 export interface RecordGraphOptions {
+  /** Only enable for authorized detail views. Includes served summaries, thresholds and results. */
+  readonly includeComparisonValues?: boolean;
   readonly sourceLinkPolicy?: SourceLinkPolicy;
   readonly maxCommits?: number;
   readonly maxFields?: number;
@@ -41,8 +45,10 @@ export interface RecordGraphOptions {
   readonly maxScopes?: number;
   readonly loadTimeoutMs?: number;
 }
-export type ResolvedRecordGraphOptions = Required<Omit<RecordGraphOptions, 'sourceLinkPolicy'>> &
-  Pick<RecordGraphOptions, 'sourceLinkPolicy'>;
+export type ResolvedRecordGraphOptions = Required<
+  Omit<RecordGraphOptions, 'sourceLinkPolicy' | 'includeComparisonValues'>
+> &
+  Pick<RecordGraphOptions, 'sourceLinkPolicy' | 'includeComparisonValues'>;
 export interface RecordCauseGraph extends CauseGraph {
   nodeId(address: LogAddress, node: RecordNode): NodeId;
   /** Rejects with fixed message/code on discovery failure; never reports an unavailable scope as empty. */
@@ -66,6 +72,8 @@ export interface PreparedRecordScope {
   maximumValueWork?: number;
   reads?: Map<string, string[]>;
   control?: Map<string, ControlDependency>;
+  comparisons?: ReadonlyMap<string, ReadonlyMap<string, readonly import('./comparison/edge.js').Comparison[]>>;
+  comparisonGap?: Gap['code'];
   marks?: Map<string, readonly Attention[]>;
   complete: boolean;
   capture?: CaptureObservation;
