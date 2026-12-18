@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.0 — 2026-12-18
+
+### Added
+
+- A saved decision now links its chosen branch to the values its recorded filters compared. Other reads stay distinct. Comparison values require an explicit detail view.
+
 ## 3.4.0 — 2026-12-14
 
 ### Added
