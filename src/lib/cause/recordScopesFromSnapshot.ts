@@ -2,6 +2,7 @@ import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs
 import { RECORD_ADDRESS_MAX_DEPTH, recordRefusalCode, refuseRecord, spend } from '../evidence/recordData.js';
 import type { LogAddress } from '../memory/eventPosition.js';
 import { rootCapture, rootSources } from './recordScopesFromSnapshot/capture.js';
+import { withRecordedControl } from './recordScopesFromSnapshot/control.js';
 import { admittedChildCuts } from './recordScopesFromSnapshot/coverage.js';
 import {
   field,
@@ -43,6 +44,7 @@ interface ScopeInput {
 
 interface Projection {
   readonly scopes: RecordScope[];
+  readonly executionIds: ReadonlySet<string>[];
   readonly gaps: SnapshotScopeGap[];
   readonly budget: Budget;
   readonly outsideBudget: Budget;
@@ -183,6 +185,7 @@ function visit(input: ScopeInput, state: Projection): void {
         : [];
     const controlDeps = controlMap(field(raw, 'controlDeps'), projection.ids, budget);
     const subflows = { version: 1, status: 'partial', mounts: records, collections } as const;
+    state.executionIds.push(projection.ids);
     state.scopes.push({
       address,
       commitLog: Object.freeze(log),
@@ -226,6 +229,7 @@ export function recordScopesFromSnapshot(
     if (address.drillPath.length !== 0) throw refuseRecord();
     const state = {
       scopes: [],
+      executionIds: [],
       gaps: [],
       budget,
       outsideBudget: { left: MAX_WORK },
@@ -234,7 +238,8 @@ export function recordScopesFromSnapshot(
       visited: 0,
     };
     visit({ raw: snapshot, history: field(snapshot, 'commitLog'), address }, state);
-    return { scopes: state.scopes, gaps: state.gaps };
+    const scopes = withRecordedControl(snapshot, state.scopes, state.executionIds, state.gaps);
+    return { scopes, gaps: state.gaps };
   } catch (error) {
     return { scopes: [], gaps: [{ code: recordRefusalCode(error) ?? 'invalid-data' }] };
   }

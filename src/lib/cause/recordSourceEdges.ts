@@ -1,3 +1,5 @@
+import { ATTENTION_LIMITS } from '../evidence/marks.js';
+import { comparisonFields } from './comparison/record.js';
 import { sliceForKey } from '../slice/sliceForKey.js';
 import { relation } from '../memory/keyPaths.js';
 import { builtOnChildren, builtOnParents } from './recordBuiltOn.js';
@@ -20,6 +22,21 @@ function evidence(read: ExactRecordRead): string[] {
 /** An identity past the ID ceiling is invalid data, not a full list: only `'full'` stops a caller's loop. */
 function append(edges: GraphEdge[], edge: GraphEdge, maximum: number): 'added' | 'invalid' | 'full' {
   if (edge.nodeId === 'record:invalid') return 'invalid';
+  // A comparison names a key and a decision, never one of several equivalent read ordinals.
+  // Keep all supporting refs together, or refuse the attribution if they exceed the port limit.
+  if (edge.comparisons) {
+    const same = edges.findIndex((other) => other.nodeId === edge.nodeId && other.comparisons === edge.comparisons);
+    if (same >= 0) {
+      const refs = [...new Set([...edges[same].evidence, ...edge.evidence])];
+      if (refs.length > ATTENTION_LIMITS.refs) {
+        const { comparisons: _omitted, ...readOnly } = edges[same];
+        edges[same] = readOnly;
+        return 'full';
+      }
+      edges[same] = { ...edges[same], evidence: refs };
+      return 'added';
+    }
+  }
   if (edges.length >= maximum) return 'full';
   edges.push(edge);
   return 'added';
@@ -83,6 +100,9 @@ export function inspectSourceParents(
         }),
         kind: 'data',
         attribution: identity.key !== undefined && !identity.read ? 'stage' : 'recorded-read',
+        ...(identity.key === undefined || identity.read
+          ? comparisonFields(scope, identity.runtimeStageId, read.occurrence.key)
+          : {}),
         evidence: evidence(read),
       },
       maximum,
@@ -185,6 +205,7 @@ export function sourceDataChildren(
         nodeId: nodeIdFor(scope.address, { runtimeStageId: read.occurrence.runtimeStageId, commitIdx }),
         kind: 'data',
         attribution: 'recorded-read',
+        ...comparisonFields(scope, read.occurrence.runtimeStageId, read.occurrence.key),
         evidence: evidence(read),
       },
       maximum,

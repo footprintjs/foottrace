@@ -235,3 +235,36 @@ describe('a record in memory whose bundles are numbered by position', () => {
     expect(parents).toEqual([node('seed', 0, 'x')]);
   });
 });
+
+it('a possible writer cannot claim a comparison in either direction', async () => {
+  const log = run({ beganAt: 1, sawUntil: 2, trace: [], overwrite: {} });
+  const graph = createRecordGraph([
+    {
+      ...scope(log),
+      decisionEvidence: {
+        'slow#2': {
+          rules: [
+            {
+              type: 'filter',
+              matched: true,
+              branch: 'late',
+              ruleIndex: 0,
+              conditions: [{ key: 'x', op: 'gt', threshold: 0, actualSummary: '1', result: true, redacted: false }],
+            },
+          ],
+          chosen: 'late',
+          default: 'ok',
+        },
+      },
+    },
+  ]);
+  const parents = await graph.parents(graph.nodeId(address, { runtimeStageId: 'slow#2', commitIdx: 2 }), ctx());
+  expect(parents.edges).toHaveLength(2);
+  for (const parent of parents.edges) {
+    expect(parent.comparisons).toBeUndefined();
+    const children = await graph.children(parent.nodeId, ctx());
+    expect(children.edges.some((edge) => edge.attribution === 'per-write')).toBe(true);
+    expect(children.edges.every((edge) => !edge.comparisons)).toBe(true);
+    expect(children.complete).toBe(false);
+  }
+});

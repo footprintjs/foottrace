@@ -1,3 +1,5 @@
+import { classifyEdge } from './comparison/edge.js';
+import type { CauseResult } from './types.js';
 import type { Gap, MarkedNode, NodeId, SourceLinkPage, TraversedEdge } from './types.js';
 import { Session } from './session.js';
 import { sourceLinkPage } from './sourceLinks/page.js';
@@ -90,6 +92,7 @@ export async function walk(
           kind: edge.kind,
           attribution: edge.attribution,
           evidence: edge.evidence,
+          ...(edge.comparisons ? { comparisons: edge.comparisons } : {}),
         }),
       );
       if (edge.attribution === 'stage') missing.push(gap('conservative', id));
@@ -191,4 +194,34 @@ export function pathTo(edges: readonly TraversedEdge[], start: NodeId, target: N
     id = previous.get(id);
   }
   return Object.freeze(path.reverse());
+}
+
+/** The walk already emits breadth-first edges in pathTo order. The first arrival fixes the path. */
+export function candidatePaths(
+  edges: readonly TraversedEdge[],
+  start: NodeId,
+  ids: readonly NodeId[],
+): Pick<CauseResult, 'candidateEvidence'> {
+  if (!ids.length) return {};
+  type Support = NonNullable<CauseResult['candidateEvidence']>[number]['support'];
+  const paths = new Map<NodeId, Support>([[start, 'recorded']]);
+  for (const edge of edges) {
+    if (paths.has(edge.to)) continue;
+    const prior = paths.get(edge.from) ?? 'unknown',
+      kind = classifyEdge(edge);
+    const support =
+      kind === 'unknown' || prior === 'unknown'
+        ? 'unknown'
+        : kind === 'read' || prior === 'only-read'
+        ? 'only-read'
+        : kind === 'compared'
+        ? 'compared'
+        : prior;
+    paths.set(edge.to, support);
+  }
+  return {
+    candidateEvidence: Object.freeze(
+      ids.map((nodeId) => Object.freeze({ nodeId, support: paths.get(nodeId) ?? 'unknown' })),
+    ),
+  };
 }

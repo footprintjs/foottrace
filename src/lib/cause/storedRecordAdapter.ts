@@ -1,6 +1,6 @@
 import type { LogAddress } from '../memory/eventPosition.js';
 import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs.js';
-import { RUN_EVIDENCE_LIMITS } from '../run-evidence/kinds.js';
+import { RUN_EVIDENCE_LIMITS, type StoredDecisionEvidence } from '../run-evidence/kinds.js';
 import { foldRunEvidence } from '../run-evidence/read.js';
 import type { RunEvidence } from '../run-evidence/rows.js';
 import { readStoredRecord, type StoredRecord } from '../time-travel/storedRecord.js';
@@ -24,15 +24,17 @@ import {
   spend,
 } from './recordValidation.js';
 import type { Attention, Gap, GraphContext, MaybePromise } from './types.js';
-export interface StoredRecordScope extends Omit<RecordScope, 'address' | 'commitLog' | 'complete' | 'initialState'> {
+export interface StoredRecordScope
+  extends Omit<RecordScope, 'address' | 'commitLog' | 'complete' | 'initialState' | 'decisionEvidence'> {
   readonly entries: readonly unknown[];
 }
 export interface StoredRecordHost {
   loadLog(address: LogAddress, context: GraphContext): MaybePromise<StoredRecordScope>;
 }
 
-/** The three maps a scope can take from its own file, and what that file could not vouch for. */
+/** The maps a scope can take from its own file, and what that file could not vouch for. */
 interface ScopeEvidence {
+  decisionEvidence?: RecordScope['decisionEvidence'];
   reads?: Record<string, readonly string[]>;
   controlDeps?: Record<string, { readonly deciderId: string }>;
   attention?: Record<string, readonly Attention[]>;
@@ -78,6 +80,15 @@ function scopeEvidence(
     for (const row of evidence.reads.rows) reads[row.id] = row.keys;
     projected.reads = reads;
   }
+  // The fold keeps the first row on duplicate IDs but marks the channel partial. It can preserve old
+  // control links in that case without assigning either row's comparisons to a read.
+  if (evidence.decisions.status === 'collected' && evidence.stages.status === 'collected' && projected.reads) {
+    const decisions = Object.create(null) as Record<string, StoredDecisionEvidence>;
+    for (const row of evidence.decisions.rows) {
+      if (row.evidence && projected.reads[row.id]?.length) decisions[row.id] = row.evidence;
+    }
+    projected.decisionEvidence = decisions;
+  }
   return projected;
 }
 
@@ -85,7 +96,8 @@ function scopeEvidence(
  * Load one address only. The host owns auth/storage; cancellation is forwarded and waiting is independently bounded.
  *
  * A file that holds its own evidence fills `reads`, `controlDeps` and `attention` where the host omits them; a host's map
- * always wins. The commit cap counts commits, not notes: every row spends one field, so the row count stays bounded.
+ * always wins. Comparison evidence joins only the file's own reads and control map, never a host replacement.
+ * The commit cap counts commits, not notes: every row spends one field, so the row count stays bounded.
  */
 export function createStoredRecordGraph(
   host: StoredRecordHost,
@@ -216,6 +228,8 @@ export function createStoredRecordGraph(
               sourceLinks,
               reads: hostReads ?? own?.reads,
               controlDeps: hostControl ?? own?.controlDeps,
+              decisionEvidence:
+                hostReads === undefined && hostControl === undefined ? own?.decisionEvidence : undefined,
               attention: hostMarks ?? own?.attention,
               complete: log.complete,
             },

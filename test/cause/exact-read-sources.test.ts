@@ -411,3 +411,72 @@ describe('authorized exact root source evidence', () => {
     );
   });
 });
+
+describe('filter conditions and exact recorded reads', () => {
+  const condition = { key: 'n', op: 'gt', threshold: 0, actualSummary: '1', result: true, redacted: false };
+  const decisionEvidence = {
+    'reader#2': {
+      rules: [{ type: 'filter' as const, branch: 'late', ruleIndex: 0, matched: true, conditions: [condition] }],
+      chosen: 'late',
+      default: 'ok',
+    },
+  };
+  it('identifies the earlier source in both directions without inferring a write expression', async () => {
+    const g = createRecordGraph([{ ...scope(), decisionEvidence }]);
+    const { first, reader, output } = ids(g);
+    expect((await g.parents(reader, context())).edges[0]).toMatchObject({
+      nodeId: first,
+      attribution: 'recorded-read',
+      comparisons: [{ op: 'gt' }],
+    });
+    expect((await g.children(first, context())).edges[0]).toMatchObject({
+      nodeId: reader,
+      comparisons: [{ op: 'gt' }],
+    });
+    expect((await g.parents(output, context())).edges.some((e) => e.comparisons)).toBe(false);
+  });
+  it('one same-source comparison covers both read ordinals without picking one', async () => {
+    const record = book();
+    const g = createRecordGraph(
+      [
+        {
+          ...scope(
+            sourceEvidence({
+              ...record,
+              occurrences: [...record.occurrences, { ...record.occurrences[0], ordinal: 2 }],
+            }),
+          ),
+          decisionEvidence,
+        },
+      ],
+      { maxEdges: 1 },
+    );
+    const { reader, first } = ids(g);
+    for (const page of [await g.parents(reader, context()), await g.children(first, context())]) {
+      expect(page.edges).toHaveLength(1);
+      expect(page.edges[0].evidence).toEqual(expect.arrayContaining(['read:1', 'read:2']));
+      expect(page.edges[0].comparisons).toHaveLength(1);
+    }
+  });
+  it('cannot assign a condition to either of two distinct versions of the same key', async () => {
+    const record = book();
+    const g = createRecordGraph([
+      {
+        ...scope(
+          sourceEvidence({
+            ...record,
+            occurrences: [
+              ...record.occurrences,
+              { ...record.occurrences[0], ordinal: 2, frame: 2, source: { kind: 'committed', commitIdx: 1 } },
+            ],
+          }),
+        ),
+        decisionEvidence,
+      },
+    ]);
+    const { reader } = ids(g);
+    const rows = (await g.parents(reader, context())).edges;
+    expect(rows).toHaveLength(2);
+    expect(rows.every((e) => !e.comparisons)).toBe(true);
+  });
+});

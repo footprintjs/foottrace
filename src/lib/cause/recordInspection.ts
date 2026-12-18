@@ -1,3 +1,4 @@
+import { comparisonFields } from './comparison/record.js';
 import { inspectSourceParents } from './recordSourceEdges.js';
 import { causalChain, type CausalEdge } from '../memory/backtrack.js';
 import { lastWriterPosition } from '../memory/commitLogUtils.js';
@@ -47,6 +48,7 @@ function projectParentEdges(
   parentEdges: readonly CausalEdge[],
   firstCommitIndex: number,
   precise: boolean,
+  decisionRead: boolean,
   maximumEdges: number,
   addGap: AddRecordGap,
 ): ProjectedParents {
@@ -84,6 +86,9 @@ function projectParentEdges(
         kind: edge.kind,
         attribution: edge.kind === 'control' ? 'recorded-control' : precise ? 'per-write' : 'stage',
         evidence: ['commit:' + writerIndex],
+        ...(decisionRead && edge.kind === 'data' && !edge.overlap && !edge.basis && positions.length === 1
+          ? comparisonFields(scope, scope.log[firstCommitIndex].runtimeStageId, edge.key)
+          : {}),
       });
       if (edge.kind === 'data') (edge.overlap ? possible : certain).add(nodeId);
     }
@@ -210,6 +215,7 @@ export function inspectRecordNode(
     (root?.parentEdges ?? []).filter((edge) => edge.builtOn === undefined),
     firstCommitIndex,
     precise,
+    identity.key === undefined || identity.read === true,
     maximumEdges,
     coverage.addGap,
   );
