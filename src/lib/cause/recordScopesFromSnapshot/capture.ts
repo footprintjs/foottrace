@@ -1,6 +1,6 @@
 import { legacyChannels } from '../../evidence/recordCapture/legacy.js';
 import type { LogAddress } from '../../memory/eventPosition.js';
-import { field, sameAddress, snapshotAddress, type Budget } from './read.js';
+import { field, list, sameAddress, snapshotAddress, type Budget } from './read.js';
 
 function bound(raw: unknown, address: LogAddress, length: number, budget: Budget): boolean {
   const rawAddress = field(raw, 'logAddress');
@@ -28,6 +28,59 @@ export function rootCapture(raw: unknown, address: LogAddress, length: number, b
     return undefined;
   const channels = legacyChannels(note, version);
   return channels && { channels, completed: field(field(note, 'boundary'), 'status') === 'completed' };
+}
+
+/** Native computation evidence also needs the enclosing observation's permissions.
+ * Direct host-authorized scopes have no engine envelope and are validated separately. */
+export function computationBoundary(
+  raw: unknown,
+  address: LogAddress,
+  log: readonly unknown[],
+  budget: Budget,
+  resumed: boolean,
+): boolean {
+  const modes = field(field(raw, 'capture'), 'modes');
+  if (modes !== undefined) {
+    if (field(modes, 'writeProvenance') !== 'reads-prefix') return false;
+    if (
+      field(modes, 'readTracking') !== 'full' &&
+      log.some((item) => {
+        const rows = field(item, 'trace');
+        return (
+          Array.isArray(rows) &&
+          rows.some((row) => {
+            const proof = field(row, 'derivation');
+            return (
+              field(field(proof, 'left'), 'value') !== undefined || field(field(proof, 'right'), 'value') !== undefined
+            );
+          })
+        );
+      })
+    )
+      return false;
+  }
+  if (resumed) return true; // Each leg must pass its own stricter, contiguous-cut checks.
+  if (field(raw, 'runId') !== address.logRunId) return false;
+  const sources = field(raw, 'readSources');
+  if (sources === undefined) return true; // A local rule can exist without any occurrence handles.
+  const owner = field(sources, 'ownership');
+  const limitations = list(field(sources, 'limitations'), budget, 16);
+  if (
+    limitations.some(
+      (x) => x !== 'untracked-read' && x !== 'sink-source-unsupported' && x !== 'source-history-not-included',
+    )
+  )
+    return false;
+  if (list(field(owner, 'limitations'), budget, 16).length) return false;
+  const first = new Map<string, number>();
+  log.forEach((item, index) => {
+    const id = field(item, 'runtimeStageId');
+    if (typeof id === 'string' && !first.has(id)) first.set(id, index);
+  });
+  return list(field(owner, 'executions'), budget, log.length).every((entry) => {
+    const id = field(entry, 'runtimeStageId');
+    return typeof id === 'string' && first.has(id) && field(entry, 'firstCommit') === first.get(id);
+  });
 }
 
 export function rootSources(raw: unknown, address: LogAddress, length: number, budget: Budget) {

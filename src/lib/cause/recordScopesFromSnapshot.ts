@@ -1,7 +1,7 @@
 import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs.js';
 import { RECORD_ADDRESS_MAX_DEPTH, recordRefusalCode, refuseRecord, spend } from '../evidence/recordData.js';
 import type { LogAddress } from '../memory/eventPosition.js';
-import { rootCapture, rootSources } from './recordScopesFromSnapshot/capture.js';
+import { computationBoundary, rootCapture, rootSources } from './recordScopesFromSnapshot/capture.js';
 import { withRecordedControl } from './recordScopesFromSnapshot/control.js';
 import { admittedChildCuts } from './recordScopesFromSnapshot/coverage.js';
 import {
@@ -179,7 +179,7 @@ function visit(input: ScopeInput, state: Projection): void {
     const initialState = dataCopy(field(raw, 'initialState'), budget, {
       allowShared: true,
     }) as RecordScope['initialState'];
-    const readSources = dataCopy(rootSources(raw, address, log.length, budget), budget, {
+    let readSources = dataCopy(rootSources(raw, address, log.length, budget), budget, {
       allowShared: true,
     }) as RecordScope['readSources'];
     let derivationSources: unknown;
@@ -193,6 +193,8 @@ function visit(input: ScopeInput, state: Projection): void {
       try {
         const witness = field(raw, 'readSources');
         const resumed = field(raw, 'derivationSources');
+        if (!depth && !computationBoundary(raw, address, log, budget, resumed !== undefined))
+          throw refuseRecord('unavailable');
         if (depth && witness !== undefined) {
           if (!input.mountBound) throw refuseRecord('scope-boundary');
           derivationSources = dataCopy({ runId: address.logRunId, legs: [witness] }, budget, { allowShared: true });
@@ -212,6 +214,7 @@ function visit(input: ScopeInput, state: Projection): void {
           );
         }
       } catch (error) {
+        readSources = undefined;
         state.gaps.push({ code: recordRefusalCode(error) ?? 'invalid-data', address, channel: 'readSources' });
       }
     }
