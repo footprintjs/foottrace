@@ -1,7 +1,7 @@
 import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs.js';
 import { RECORD_ADDRESS_MAX_DEPTH, recordRefusalCode, refuseRecord, spend } from '../evidence/recordData.js';
 import type { LogAddress } from '../memory/eventPosition.js';
-import { computationBoundary, rootCapture, rootSources } from './recordScopesFromSnapshot/capture.js';
+import { computationBoundary, rootCapture, rootSources, withheldExport } from './recordScopesFromSnapshot/capture.js';
 import { withRecordedControl } from './recordScopesFromSnapshot/control.js';
 import { admittedChildCuts } from './recordScopesFromSnapshot/coverage.js';
 import {
@@ -41,6 +41,7 @@ interface ScopeInput {
   readonly address: LogAddress;
   readonly coveredUntil?: number;
   readonly mountBound?: boolean;
+  readonly withheld?: boolean;
 }
 
 interface Projection {
@@ -149,6 +150,7 @@ function visit(input: ScopeInput, state: Projection): void {
   if (depth > MAX_DISCOVERY_DEPTH) return;
   const projection = snapshotTree(field(raw, depth ? 'stageContexts' : 'executionTree'), budget);
   const { children, records } = nextScopes(state, address, projection.mounts, depth < RECORD_ADDRESS_MAX_DEPTH);
+  const withheld = input.withheld || withheldExport(raw, budget);
   const mounts = new Map<string, number>();
   let cuts: ReadonlyMap<string, number> | undefined;
   if (depth <= RECORD_ADDRESS_MAX_DEPTH) {
@@ -191,6 +193,7 @@ function visit(input: ScopeInput, state: Projection): void {
       )
     ) {
       try {
+        if (withheld) throw refuseRecord('redacted');
         const witness = field(raw, 'readSources');
         const resumed = field(raw, 'derivationSources');
         if (!depth && !computationBoundary(raw, address, log, budget, resumed !== undefined))
@@ -252,6 +255,7 @@ function visit(input: ScopeInput, state: Projection): void {
     visit(
       {
         ...child,
+        withheld,
         mountBound: input.mountBound !== false && mounts.get(child.address.drillPath[depth]) === 1,
         coveredUntil: cuts?.get(child.address.drillPath[depth]),
       },

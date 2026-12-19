@@ -180,54 +180,62 @@ describe('recorded computations', () => {
 });
 
 describe('native snapshot permissions', () => {
-  it.each(['good', 'redacted', 'owner', 'different-run', 'missing-boundary', 'summary', 'off', 'limited'])(
-    'validates %s before binding named operands',
-    async (mode) => {
-      const { log, sources, open } = fixture();
-      const envelope = { runId: address.logRunId, logAddress: address, commits: { from: 0, to: 3 } };
-      const ownership = {
-        ...envelope,
-        version: 1,
-        segment: 1,
-        status: 'captured',
-        limitations: mode === 'owner' ? ['redacted-export'] : [],
-        executions: sources.executions.map((item) =>
-          mode === 'missing-boundary' ? item : { ...item, firstCommit: 2 },
-        ),
-      };
-      const readSources = {
-        ...envelope,
-        version: 2,
-        status: mode === 'limited' ? 'partial' : 'captured',
-        persistence: 'memory-only',
-        record: sources.record,
-        ownership,
-        limitations: mode === 'redacted' ? ['redacted-source-export'] : mode === 'limited' ? ['untracked-read'] : [],
-      };
-      const snapshot = {
-        ...envelope,
-        runId: mode === 'different-run' ? 'crossed' : envelope.runId,
-        commitLog: log,
-        readSources,
-        capture: {
-          modes: { readTracking: ['off', 'summary'].includes(mode) ? mode : 'full', writeProvenance: 'reads-prefix' },
-        },
-      };
-      const { scopes, gaps } = recordScopesFromSnapshot(JSON.parse(JSON.stringify(snapshot)));
-      const { keys } = open();
-      expect(scopes).toHaveLength(1);
-      const result = (
-        await explain(createRecordGraph(scopes, { includeComparisonValues: true }), keys[2], { includeBackward: true })
-      ).backward!;
-      if (mode === 'good' || mode === 'limited') {
-        expect(result.edges.map(classifyEdge)).toEqual(['derived', 'compared', 'compared']);
-      } else {
-        expect(gaps.some((g) => g.channel === 'readSources')).toBe(true);
-        expect(result.edges.map(classifyEdge)).not.toContain('compared');
-        expect(JSON.stringify(result)).not.toMatch(/805|750/);
-      }
-    },
-  );
+  it.each([
+    'good',
+    'export',
+    'channel',
+    'redacted',
+    'owner',
+    'different-run',
+    'missing-boundary',
+    'summary',
+    'off',
+    'limited',
+  ])('validates %s before binding named operands', async (mode) => {
+    const { log, sources, open } = fixture();
+    const envelope = { runId: address.logRunId, logAddress: address, commits: { from: 0, to: 3 } };
+    const ownership = {
+      ...envelope,
+      version: 1,
+      segment: 1,
+      status: 'captured',
+      limitations: mode === 'owner' ? ['redacted-export'] : [],
+      executions: sources.executions.map((item) => (mode === 'missing-boundary' ? item : { ...item, firstCommit: 2 })),
+    };
+    const readSources = {
+      ...envelope,
+      version: 2,
+      status: mode === 'limited' ? 'partial' : 'captured',
+      persistence: 'memory-only',
+      record: sources.record,
+      ownership,
+      limitations: mode === 'redacted' ? ['redacted-source-export'] : mode === 'limited' ? ['untracked-read'] : [],
+    };
+    const snapshot = {
+      ...envelope,
+      runId: mode === 'different-run' ? 'crossed' : envelope.runId,
+      commitLog: log,
+      readSources,
+      capture: {
+        limitations: mode === 'export' ? ['redacted-export'] : [],
+        channels: { readSources: mode === 'channel' ? 'failed' : 'captured' },
+        modes: { readTracking: ['off', 'summary'].includes(mode) ? mode : 'full', writeProvenance: 'reads-prefix' },
+      },
+    };
+    const { scopes, gaps } = recordScopesFromSnapshot(JSON.parse(JSON.stringify(snapshot)));
+    const { keys } = open();
+    expect(scopes).toHaveLength(1);
+    const result = (
+      await explain(createRecordGraph(scopes, { includeComparisonValues: true }), keys[2], { includeBackward: true })
+    ).backward!;
+    if (mode === 'good' || mode === 'limited') {
+      expect(result.edges.map(classifyEdge)).toEqual(['derived', 'compared', 'compared']);
+    } else {
+      expect(gaps.some((g) => g.channel === 'readSources')).toBe(true);
+      expect(result.edges.map(classifyEdge)).not.toContain('compared');
+      expect(JSON.stringify(result)).not.toMatch(/805|750/);
+    }
+  });
 });
 describe('consistency checks at graph admission', () => {
   it.each([

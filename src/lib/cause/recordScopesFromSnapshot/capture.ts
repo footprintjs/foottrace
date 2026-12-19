@@ -30,6 +30,24 @@ export function rootCapture(raw: unknown, address: LogAddress, length: number, b
   return channels && { channels, completed: field(field(note, 'boundary'), 'status') === 'completed' };
 }
 
+/** Sharing applies to the entire exported tree, even when only a child calculated a value. */
+export function withheldExport(raw: unknown, budget: Budget): boolean {
+  const sources = field(raw, 'readSources');
+  const marked = (packet: unknown, marker: string) => {
+    const flags = field(packet, 'limitations');
+    return flags !== undefined && list(flags, budget, 64).includes(marker);
+  };
+  try {
+    return (
+      marked(field(raw, 'capture'), 'redacted-export') ||
+      marked(sources, 'redacted-source-export') ||
+      marked(field(sources, 'ownership'), 'redacted-export')
+    );
+  } catch {
+    return true;
+  }
+}
+
 /** Native computation evidence also needs the enclosing observation's permissions.
  * Direct host-authorized scopes have no engine envelope and are validated separately. */
 export function computationBoundary(
@@ -39,7 +57,10 @@ export function computationBoundary(
   budget: Budget,
   resumed: boolean,
 ): boolean {
-  const modes = field(field(raw, 'capture'), 'modes');
+  const capture = field(raw, 'capture');
+  const sourceMode = field(field(capture, 'channels'), 'readSources');
+  if (sourceMode === 'disabled' || sourceMode === 'failed') return false;
+  const modes = field(capture, 'modes');
   if (modes !== undefined) {
     if (field(modes, 'writeProvenance') !== 'reads-prefix') return false;
     if (
