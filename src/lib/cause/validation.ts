@@ -110,9 +110,12 @@ function comparisonList(raw: unknown, remaining: { left: number }): readonly Com
       if (order <= previous) throw new AdmissionError();
       previous = order;
       key = name;
+      const operand = graphOwn(entry, 'operand');
+      if (operand !== undefined && operand !== 'left' && operand !== 'right' && operand !== 'both')
+        throw new AdmissionError();
       return hasDetails(entry as Comparison)
         ? (entry as Comparison)
-        : Object.freeze({ key: name, op, ruleIndex, conditionIndex });
+        : Object.freeze({ key: name, op, ruleIndex, conditionIndex, ...(operand && { operand }) });
     },
     'truncated',
   );
@@ -139,13 +142,18 @@ export function adjacency(value: unknown, maximum: number, maximumGaps = CALLER_
           attribution !== 'stage' &&
           attribution !== 'recorded-control' &&
           attribution !== 'recorded-read' &&
-          attribution !== 'recorded-write') ||
+          attribution !== 'recorded-write' &&
+          attribution !== 'recorded-derivation') ||
         (kind === 'control' && attribution !== 'recorded-control') ||
         (kind === 'data' && attribution === 'recorded-control')
       )
         throw new AdmissionError();
       const raw = graphOwn(item, 'comparisons');
-      if (raw !== undefined && (kind !== 'data' || attribution === 'recorded-write')) throw new AdmissionError();
+      if (
+        raw !== undefined &&
+        (kind !== 'data' || attribution === 'recorded-write' || attribution === 'recorded-derivation')
+      )
+        throw new AdmissionError();
       return Object.freeze({
         nodeId,
         kind,

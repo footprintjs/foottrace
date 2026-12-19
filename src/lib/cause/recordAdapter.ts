@@ -1,3 +1,4 @@
+import { ruleChild } from './derivations/edges.js';
 import { partialCommitReads } from './commits/fallback.js';
 import { captureCoverage, type CaptureQuery } from './recordCapture.js';
 import type { LogAddress } from '../memory/eventPosition.js';
@@ -64,7 +65,9 @@ function recordGraph(loader: RecordScopeLoader, limits: ResolvedRecordGraphOptio
         await query.resolve(nodeId, context),
         async (node) => {
           const { adjacency } = await query.parents(node, context);
-          return adjacency.gaps ? adjacency : withSourceLinkPage(adjacency, linksFor(node, context, 'parents'));
+          return adjacency.gaps || node.identity.derivationRow !== undefined
+            ? adjacency
+            : withSourceLinkPage(adjacency, linksFor(node, context, 'parents'));
         },
         async (failure) => unavailableAdjacency(failure),
       );
@@ -83,6 +86,7 @@ function recordGraph(loader: RecordScopeLoader, limits: ResolvedRecordGraphOptio
       return whenResolved(
         await query.resolve(nodeId, context),
         async (node) => {
+          if (node.identity.derivationRow !== undefined) return { edges: [ruleChild(node)], complete: true };
           const inspection = query.inspect(node, context);
           if (inspection.adjacency.gaps) return inspection.adjacency;
           const local = withRecordValueFallback(

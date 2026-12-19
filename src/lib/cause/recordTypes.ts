@@ -15,6 +15,8 @@ export interface RecordScope {
   readonly commitLog: readonly unknown[];
   readonly initialState?: Record<string, unknown>;
   readonly readSources?: RecordReadSources;
+  /** Separately bounded child or contiguous resume witnesses. Never evidence of overall completeness. */
+  readonly derivationSources?: unknown;
   /** Explicit, value-free crossings. Native snapshot inventories remain partial. */
   readonly subflows?: RecordSubflows;
   /** Optional value-free checks that cite an input to a recorded output. */
@@ -65,11 +67,14 @@ export interface RecordLoaderResult {
 export interface RecordIdentity extends RecordNode {
   readonly address: LogAddress;
   readonly read?: true;
+  /** A reader-only node naming the rule on this exact set row. */
+  readonly derivationRow?: number;
 }
 export interface PreparedRecordScope {
   address: LogAddress;
   log: CommitBundle[];
   maximumValueWork?: number;
+  derivations?: import('./derivations/index.js').DerivationIndex;
   reads?: Map<string, string[]>;
   control?: Map<string, ControlDependency>;
   comparisons?: ReadonlyMap<string, ReadonlyMap<string, readonly import('./comparison/edge.js').Comparison[]>>;

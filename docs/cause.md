@@ -2,6 +2,16 @@
 
 `foottrace/cause` reads recorded dependencies; it never reruns business code, calls a model, or accesses storage by itself. An application supplies a graph or a stored-record host. `explain(graph, nodeId)` walks the selected node's recorded data and control dependencies, identifies the earliest marked ancestors in that dependency order, and walks forward to report impact. Independent candidates remain `alternatives`; timestamps and ID order never break a causal tie. A missing or cut backward dependency withholds `rootCause`; missing evidence in either direction returns `confidence: 'incomplete'` with fixed gap codes. Confidence describes evidence coverage, not proof of a provider's internal failure.
 
+## Follow a computed value
+
+A surviving `set` may carry one versioned numeric comparison. From its output, follow the **derived** edge to a virtual rule, then **compared** edges to the recorded writers of its inputs. The rule adds no stage or commit. The same connections explain impact from each writer. A separate **control** edge is required to explain the branch. Ordinary JavaScript reads carry no proof of computation.
+
+A role is `left`, `right` or `both` for one shared read. A literal introduces no writer. A missing or invalid input gives a null result and no successful comparison. A missing source stops that side of the walk. Child mounts and resumed segments need their own matching execution and commit boundaries. A discarded attempt, an overwritten set or a nearby equal value cannot replace the original read.
+
+The default graph omits values. Set `includeComparisonValues` only in an authorized detail view. It requires served operands and complete input bindings to show the comparison. Even a fully linked calculation can be part of an incomplete walk. Record consistency alone cannot authenticate the author.
+
+**Exhaustive consumers** should handle the new `derived` classification and `recorded-derivation` data attribution. Treat unsupported evidence as unknown.
+
 ## Module compatibility
 
 **Module compatibility:** `/cause` provides typed `import` and `require` export conditions, matching the existing root, `/write` and `/paths` doors. ESM consumers can use `import { explain } from 'foottrace/cause'`; CommonJS consumers can use `const { explain } = require('foottrace/cause')`. Native `import('foottrace/cause')` remains available for lazy loading from either format. Use one module format consistently in an application: CommonJS and ESM have separate module instances and do not share module-local state.

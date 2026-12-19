@@ -23,7 +23,18 @@ export function readNodeIdentity(nodeId: string): RecordIdentity {
     runtimeStageId = recordName(recordOwn(fields, 'runtimeStageId')),
     commitIndex = recordOwn(fields, 'commitIdx'),
     key = recordOwn(fields, 'key'),
-    read = recordOwn(fields, 'read');
+    read = recordOwn(fields, 'read'),
+    derivationRow = recordOwn(fields, 'derivationRow');
+  if (
+    derivationRow !== undefined &&
+    (typeof derivationRow !== 'number' ||
+      !Number.isSafeInteger(derivationRow) ||
+      derivationRow < 0 ||
+      read !== undefined ||
+      commitIndex === undefined ||
+      key === undefined)
+  )
+    throw new RecordRefusal();
   if (commitIndex !== undefined && (!Number.isSafeInteger(commitIndex) || (commitIndex as number) < 0))
     throw new RecordRefusal();
   if ((read !== undefined && read !== true) || (read === true && key === undefined)) throw new RecordRefusal();
@@ -32,12 +43,13 @@ export function readNodeIdentity(nodeId: string): RecordIdentity {
     runtimeStageId,
     ...(commitIndex === undefined ? {} : { commitIdx: commitIndex as number }),
     ...(key === undefined ? {} : { key: recordName(key, true) }),
+    ...(derivationRow !== undefined ? { derivationRow } : {}),
     ...(read === true ? { read: true as const } : {}),
   };
 }
 
 /** Stable field order preserves existing address/execution/key IDs across storage and memory readers. */
-export function nodeIdFor(addressInput: LogAddress, node: RecordNode, read?: true): NodeId {
+export function nodeIdFor(addressInput: LogAddress, node: RecordNode, read?: true, derivationRow?: number): NodeId {
   try {
     const address = addressOf(addressInput),
       runtimeStageId = recordName(recordOwn(node, 'runtimeStageId')),
@@ -53,6 +65,7 @@ export function nodeIdFor(addressInput: LogAddress, node: RecordNode, read?: tru
         ...(commitIndex === undefined ? {} : { commitIdx: commitIndex }),
         ...(key === undefined ? {} : { key: recordName(key, true) }),
         ...(read ? { read: true } : {}),
+        ...(derivationRow !== undefined ? { derivationRow } : {}),
       });
     return nodeId.length <= 2048 ? nodeId : 'record:invalid';
   } catch {
@@ -83,6 +96,11 @@ export async function resolveRecordNode(
     if (
       identity.read &&
       (identity.key === undefined || !readKeysForStage(scope, identity.runtimeStageId).includes(identity.key))
+    )
+      throw new RecordRefusal();
+    if (
+      identity.derivationRow !== undefined &&
+      scope.derivations?.outputs.get(commitIndex)?.get(identity.key!)?.row !== identity.derivationRow
     )
       throw new RecordRefusal();
     return { scope, identity, commitIndex };

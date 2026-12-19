@@ -1,9 +1,9 @@
 # RecordFrame internals
 
-Step 1 moves the existing type units and absolute-path utility whole; the shared
-tracked/source read owners remove facade business logic before adding the new
-paired-read wiring. The facade is 598 lines, down from 646. TransactionBuffer's
-existing 708-line ratchet is untouched; its broader cleanup is not this feature.
+The first split moved the existing type units and absolute-path utility whole.
+The shared tracked/source read owners reduced the original 646-line facade to
+598 lines. Moving located reads here makes room for derived writes. The
+facade is now 598 lines and the transaction buffer is down from 708 to 596.
 
 The parent `RecordFrame.ts` facade owns the frame's first-touch view, staging,
 read selection and lifetime. This sealed folder holds the units that do not
@@ -19,6 +19,19 @@ legacy notifications and the ordinary read callback when metadata is absent.
   the owner, touch the frame, read once, retain any canonical prefix, select
   source evidence, evaluate the existing privacy verdict once, then retain
   the occurrence. Its `finally` accounts for omission and finishes the ordinal.
+- `locatedRead.ts` owns the located read and its ordinary fallback. Both use
+  the same single traversal as before.
+
+`sourceSegment()` returns the live segment for this heap and log so a caller
+can pair its number with the ordinal of an actual source read. `writeDerived()`
+stages the answer through the same set path as any ordinary write. Its optional
+evidence follows the [buffer admission rules](../README.md#derived-writes).
+A true return value means the writer admitted the descriptor for staging.
+A false return means the served answer is protected. Both keep the live
+calculation. Neither says a commit has happened.
+Before committing, `hiddenDerivedOutputs()` returns canonical output paths
+covered by the frame's current operand marks. The list is advisory until
+commit. A later ordinary replacement removes the winning computation.
 
 The source transaction receives fixed library-owned ports, not caller-supplied
 observers. Selection and retention still belong to their existing owners. Its

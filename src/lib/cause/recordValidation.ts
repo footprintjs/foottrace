@@ -1,3 +1,4 @@
+import { decodeDerivation } from '../memory/derivation.js';
 import { viewStampFits } from '../memory/builtOn.js';
 import { admitStamps, placedAt } from '../memory/readWindow.js';
 import { readAttemptWindow } from '../evidence/readAttempts.js';
@@ -139,6 +140,9 @@ export function bundleOf(
       path = recordName(recordOwn(t, 'path'), true),
       verb = recordOwn(t, 'verb');
     if (!['set', 'merge', 'append', 'delete'].includes(verb as string)) throw new RecordRefusal();
+    const rawProof = recordOwn(t, 'invalidDerivation') === true ? null : recordOwn(t, 'derivation');
+    const derivation = rawProof === undefined ? undefined : decodeDerivation(rawProof);
+    if (rawProof !== undefined) spend(budget, 16);
     const readKeys = recordOwn(t, 'readKeys'),
       rawAttempts = recordOwn(t, 'readAttempts');
     const window = readAttemptWindow(t, rawAttempts, recordOwn, refuseRecord);
@@ -153,6 +157,8 @@ export function bundleOf(
     return {
       path,
       verb: verb as 'set',
+      ...(derivation ? { derivation } : {}),
+      ...(rawProof !== undefined && !derivation ? { invalidDerivation: true } : {}),
       ...(readKeys === undefined ? {} : { readKeys: names(readKeys, 128, true) }),
       ...(readAttempts?.length ? { readAttempts } : {}),
       ...(readAttemptsOmitted === undefined ? {} : { readAttemptsOmitted }),

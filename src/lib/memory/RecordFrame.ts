@@ -34,14 +34,16 @@ import { captureFor } from '../read-sources/bindings.js';
  *      the names, and hands both to `recordCommit`. `release` drops the buffer and the base; a frame
  *      touched again re-anchors on the state as it stands then. The readKeys list survives a release,
  *      and goes with `discard` (a failed attempt never happened).
- *   7. WRITE. `write(path, value, verb, scrub?)` is the one way to stage: `set`, `merge` or `delete`
+ *   7. WRITE. `write` and `writeDerived` share one staging path: `set`, `merge` or `delete`
  *      at an absolute path (the address already joined — `at`), with the bytes of a redaction
  *      verdict. `whole` → the log and the mirror carry `LOG_PLACEHOLDER` at the path; `fields` → at
  *      each field inside the value (a literal key and, when dotted, the nested path) — wherever it
- *      holds a value at commit (`scrub.ts`). No scrub → the value as it is. The frame never decides
- *      a scrub, and nothing outside it reaches its buffer.
+ *      holds a value at commit (`scrub.ts`). Derived sets also inherit protected inputs. A malformed
+ *      rule withholds the served answer. Nothing outside this frame reaches its buffer.
  */
 
+import { forDerivedSet, type Derivation } from './derivation.js';
+import { locatedRead } from './RecordFrame/locatedRead.js';
 import { isViewRow } from './builtOn.js';
 import type { EventLog } from './EventLog.js';
 import { nativeGet, type NativeReadObservation } from './pathOps.js';
@@ -57,13 +59,7 @@ import { readSource, type SourceReadPort } from './RecordFrame/sourceRead.js';
 import { trackedRead, type TrackedReadPort } from './RecordFrame/trackedRead.js';
 import { absolutePath } from './RecordFrame/absolutePath.js';
 import { observeFrameCommit, type CommitAttempt, type CommitObservation } from './commitObservation.js';
-import {
-  beginLocatedRead,
-  endLocatedRead,
-  resetLocationCandidate,
-  takeLocation,
-  type LocatedRead,
-} from './readLocation.js';
+import { resetLocationCandidate, type LocatedRead } from './readLocation.js';
 
 export class RecordFrame {
   /** Live committed state — the heap every frame of the run shares. */
@@ -286,11 +282,35 @@ export class RecordFrame {
    * filter drops goes with it.
    */
   write(path: (string | number)[], value: unknown, verb: WriteVerb, scrub?: WriteScrub): void {
+    this.#stage(path, value, verb, scrub);
+  }
+
+  /** True admits the descriptor for staging. False masks the served set. Neither claims a commit. */
+  writeDerived(path: (string | number)[], value: boolean | null, derivation: Derivation, scrub?: WriteScrub): boolean {
+    const verdict = scrub && { whole: scrub.whole, fields: scrub.fields };
+    const proof = verdict?.whole || verdict?.fields?.length ? undefined : forDerivedSet(value, derivation);
+    // Without an admitted descriptor, later operand marks cannot be checked safely.
+    this.#stage(path, value, 'set', proof ? verdict : { whole: true }, proof);
+    return proof !== undefined;
+  }
+
+  /** Canonical outputs covered by current input marks. Does not read state or finalize the frame. */
+  hiddenDerivedOutputs(): readonly string[] {
+    return this.buffer?.hiddenDerivedOutputs() ?? [];
+  }
+
+  /** Segment of this frame's bound native log. An absent or retired capture has no live coordinates. */
+  sourceSegment(): number | undefined {
+    const bound = captureFor(this.state);
+    return bound && !bound.retired && bound === captureFor(this.log) ? bound.segment : undefined;
+  }
+
+  #stage(path: (string | number)[], value: unknown, verb: WriteVerb, scrub?: WriteScrub, proof?: Derivation): void {
     const buffer = this.getTransactionBuffer();
     const whole = scrub?.whole === true;
     if (verb === 'merge') buffer.merge(path, value, whole);
     else if (verb === 'delete') buffer.delete(path, whole);
-    else buffer.set(path, value, whole);
+    else buffer.set(path, value, whole, proof);
     if (scrub?.fields !== undefined) buffer.markRedactedFields(path, scrub.fields);
   }
 
@@ -360,28 +380,7 @@ export class RecordFrame {
     owner?: ReadSourceOwner,
     privacy: 'visible' | 'redacted' | (() => 'visible' | 'redacted') = 'visible',
   ): LocatedRead {
-    const observation = beginLocatedRead();
-    try {
-      const result =
-        arguments.length >= 3
-          ? readSource(
-              this.#sourcePort(path, key as string),
-              path,
-              key as string,
-              owner as ReadSourceOwner,
-              privacy,
-              observation,
-            )
-          : { value: trackedRead(this.#sourcePort(path, key), key, observation), occurrence: undefined, visible: true };
-      const location = takeLocation(observation, key, result.value, result.visible);
-      return Object.freeze({
-        value: result.value,
-        occurrence: result.occurrence,
-        ...(location === undefined ? {} : { location }),
-      });
-    } finally {
-      endLocatedRead(observation);
-    }
+    return locatedRead(this.#sourcePort(path, key), path, key, arguments.length >= 3, owner, privacy);
   }
 
   #sourcePort(path: string[], key?: string): SourceReadPort & TrackedReadPort {

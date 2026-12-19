@@ -28,6 +28,13 @@ function appendFedChildren(
       complete = false;
       continue;
     }
+    if (
+      scope.derivations?.outputs.get(child.commitIdx)?.has(child.key) ||
+      scope.derivations?.gaps.get(child.commitIdx)?.has(child.key)
+    ) {
+      complete = false;
+      continue;
+    }
     if (edges.length >= maximumEdges) {
       complete = false;
       break;

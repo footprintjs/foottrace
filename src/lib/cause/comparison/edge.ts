@@ -13,13 +13,16 @@ export interface Comparison extends Partial<Omit<StoredFilterCondition, 'key' | 
   readonly op: Operator;
   readonly ruleIndex: number;
   readonly conditionIndex: number;
+  /** A derived comparison preserves operand order in either walk direction. */
+  readonly operand?: 'left' | 'right' | 'both';
 }
 
-/** Derived is reserved for a future computation record. A read prefix is never a derivation. */
-export type EdgeClass = 'read' | 'compared' | 'control' | 'built-on' | 'unknown';
+/** A read prefix is never a derivation. */
+export type EdgeClass = 'read' | 'compared' | 'derived' | 'control' | 'built-on' | 'unknown';
 export function classifyEdge(edge: Pick<GraphEdge | TraversedEdge, 'kind' | 'attribution' | 'comparisons'>): EdgeClass {
   if (edge.kind === 'control') return edge.attribution === 'recorded-control' ? 'control' : 'unknown';
   if (edge.kind !== 'data') return 'unknown';
+  if (edge.attribution === 'recorded-derivation') return 'derived';
   if (edge.attribution === 'recorded-write') return 'built-on';
   if (edge.attribution !== 'stage' && edge.attribution !== 'per-write' && edge.attribution !== 'recorded-read')
     return 'unknown';
@@ -30,6 +33,24 @@ export function classifyEdge(edge: Pick<GraphEdge | TraversedEdge, 'kind' | 'att
 // A custom adapter can supply coordinates. Copying in a payload cannot opt a consumer into values.
 const detailed = new WeakSet<Comparison>();
 export const hasDetails = (item: Comparison): boolean => detailed.has(item);
+/** A single ordered expression, with its original orientation on each input edge. */
+export function operandComparison(
+  key: string,
+  operand: NonNullable<Comparison['operand']>,
+  op: Operator,
+  values?: { actualSummary: string; threshold: number; result: boolean },
+): Comparison {
+  const item = Object.freeze({
+    key,
+    operand,
+    op,
+    ruleIndex: 0,
+    conditionIndex: 0,
+    ...(values && { ...values, redacted: false }),
+  });
+  if (values) detailed.add(item);
+  return item;
+}
 export function comparison(
   row: StoredFilterCondition,
   ruleIndex: number,

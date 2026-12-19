@@ -1,3 +1,4 @@
+import { projectOutput, ruleParents } from './derivations/edges.js';
 import { queryMemo } from './queryMemo.js';
 import { resolveRecordNode } from './recordIdentity.js';
 import { inspectRecordNode } from './recordInspection.js';
@@ -17,7 +18,13 @@ export function createRecordQuery(loader: RecordScopeLoader, maximumEdges: numbe
       withRecordValueFallback(
         () =>
           withRecordValueReads(node.scope.log, maximumFields, () =>
-            inspectRecordNode(node, maximumEdges, loader.extraGapCodes(node.scope)),
+            node.identity.derivationRow !== undefined
+              ? ruleParents(node, maximumEdges)
+              : projectOutput(
+                  node,
+                  inspectRecordNode(node, maximumEdges, loader.extraGapCodes(node.scope)),
+                  maximumEdges,
+                ),
           ),
         truncatedRecordRead,
       );
@@ -34,7 +41,7 @@ export function createRecordQuery(loader: RecordScopeLoader, maximumEdges: numbe
     parents(node: ResolvedRecordNode, context: GraphContext) {
       const inspect = async () => {
         const local = inspectLocal(node, context);
-        if (local.adjacency.gaps) return local;
+        if (local.adjacency.gaps || node.identity.derivationRow !== undefined) return local;
         const cross = await subflowParents(node, context, loader, maximumEdges);
         const coverage = recordGapEvidence();
         for (const gap of local.gaps) coverage.addGap(gap);

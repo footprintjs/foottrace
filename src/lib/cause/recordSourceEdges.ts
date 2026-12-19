@@ -1,3 +1,4 @@
+import { usesOf } from './derivations/edges.js';
 import { ATTENTION_LIMITS } from '../evidence/marks.js';
 import { comparisonFields } from './comparison/record.js';
 import { sliceForKey } from '../slice/sliceForKey.js';
@@ -77,6 +78,7 @@ export function inspectSourceParents(
       : [...new Set(rows.flatMap((row) => row.readKeys ?? readKeysForStage(scope, identity.runtimeStageId)))];
   const reads = (sources.byOwner.get(identity.runtimeStageId) ?? []).filter(
     (read) =>
+      (read.occurrence.disposition !== 'discarded' || identity.key === undefined || identity.read) &&
       read.occurrence.runtimeStageId === identity.runtimeStageId &&
       (identity.key === undefined || keys.includes(read.path) || keys.includes(read.occurrence.key)),
   );
@@ -100,7 +102,7 @@ export function inspectSourceParents(
         }),
         kind: 'data',
         attribution: identity.key !== undefined && !identity.read ? 'stage' : 'recorded-read',
-        ...(identity.key === undefined || identity.read
+        ...(read.occurrence.disposition !== 'discarded' && (identity.key === undefined || identity.read)
           ? comparisonFields(scope, identity.runtimeStageId, read.occurrence.key)
           : {}),
         evidence: evidence(read),
@@ -198,6 +200,25 @@ export function sourceDataChildren(
       })
     )
       continue;
+    const uses = usesOf(scope, read);
+    if (uses) {
+      for (const edge of uses) {
+        const added = append(edges, edge, maximum);
+        if (added === 'invalid') invalid = true;
+        if (added === 'full') return { edges, complete: false, invalid };
+      }
+      const reader = scope.log[read.readerCommitIdx];
+      // Keep the independently recorded stage read when it also precedes an ordinary output.
+      if (
+        !scope.comparisons?.has(reader.runtimeStageId) &&
+        !reader.trace.some(
+          (t) =>
+            !t.derivation &&
+            (!t.readKeys || t.readKeys.includes(read.path) || t.readKeys.includes(read.occurrence.key)),
+        )
+      )
+        continue;
+    }
     const commitIdx = read.readerCommitIdx;
     const added = append(
       edges,
@@ -205,7 +226,8 @@ export function sourceDataChildren(
         nodeId: nodeIdFor(scope.address, { runtimeStageId: read.occurrence.runtimeStageId, commitIdx }),
         kind: 'data',
         attribution: 'recorded-read',
-        ...comparisonFields(scope, read.occurrence.runtimeStageId, read.occurrence.key),
+        ...(read.occurrence.disposition !== 'discarded' &&
+          comparisonFields(scope, read.occurrence.runtimeStageId, read.occurrence.key)),
         evidence: evidence(read),
       },
       maximum,

@@ -7,6 +7,7 @@
  * `frameTypes.ts`. The closed record graph is enforced by scripts/check-layering.mjs.
  */
 
+import type { Derivation } from './derivation.js';
 import type { Attention } from '../cause/types.js';
 import type { OutsideInputs } from '../evidence/outsideInputs.js';
 
@@ -34,6 +35,8 @@ export interface TraceEntry {
    * "depended on no tracked reads" is information, not absence.
    */
   readKeys?: string[];
+  /** Numeric rule for the final surviving set. No result or attempt log is duplicated here. */
+  derivation?: Derivation;
   /** Up to 32 most-recent distinct delivered canonical call IDs, oldest retained to newest.
    * A conservative may-have-used window, not proof of semantic use or complete ancestry.
    * Whole IDs are retained; membership is bounded, arbitrary identity bytes are not.

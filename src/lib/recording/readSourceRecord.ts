@@ -21,6 +21,8 @@ export interface ReadSourceRecord {
   snapshot(): ReadSourceSnapshot;
   /** End source ownership without deleting history or changing the native log's outcome. */
   retire(): void;
+  /** Start a fresh observation segment on this same retired heap/log cut once, or withhold. */
+  continueSegment?(): ReadSourceRecord | undefined;
 }
 
 /** Admit only own data; the same EventLog still validates and versions the declaration. */
@@ -71,5 +73,41 @@ export function createReadSourceRecord(
   log.bindAddress(address.logRunId, address.drillPath);
   if (state.getState() !== before) capture.poison(); // clone/opened-sink reentrancy is not an exact base.
   bindCapture(log, capture);
-  return Object.freeze({ log, snapshot: () => capture.snapshot(), retire: () => capture.retire() });
+  return sourceRecord(new WeakRef(state), log, capture);
+}
+
+/** The book must never keep a heap or any of its generations alive. */
+function sourceRecord(heap: WeakRef<SharedMemory>, log: EventLog, capture: ReadSourceCapture): ReadSourceRecord {
+  let through: number | undefined;
+  return Object.freeze({
+    log,
+    snapshot: () => capture.snapshot(),
+    retire() {
+      if (capture.retired) return;
+      through = log.length;
+      capture.retire();
+    },
+    continueSegment(): ReadSourceRecord | undefined {
+      const state = heap.deref();
+      if (
+        !state ||
+        !log.address ||
+        through !== log.length ||
+        captureFor(state) !== capture ||
+        captureFor(log) !== capture
+      )
+        return undefined;
+      // No callbacks, sink calls, state enumeration or prefix reconstruction between
+      // the native binding check and transfer. A fresh book cannot claim this log.
+      try {
+        const next = capture.continuation();
+        if (!next || nextSourceSegment(state) !== next.segment) return undefined;
+        bindCapture(state, next);
+        bindCapture(log, next);
+        return sourceRecord(heap, log, next);
+      } catch {
+        return undefined;
+      }
+    },
+  });
 }

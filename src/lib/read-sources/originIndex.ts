@@ -41,6 +41,20 @@ export class OriginIndex {
       this.loss = reason;
     }
   }
+  /**
+   * Hand a successor the latest metadata only. The old capture has no live
+   * views. No log scan, heap keys, selected values or new seed are involved.
+   * Keep the old clock and descendant barriers (including privacy). Rows are
+   * immutable. Each successor owns its version lists and pruning counters.
+   */
+  continueInto(next: OriginIndex): void {
+    next.tick = this.tick;
+    for (const namespace of this.seeded) next.seeded.add(namespace);
+    for (const [key, versions] of this.entries) next.entries.set(key, [versions[versions.length - 1]]);
+    next.retained = this.entries.size;
+    next.retainedBytes = this.retainedBytes;
+  }
+
   /** Register a native frame namespace for future writes, without trusting a cloned base. */
   register(address: readonly string[]): boolean {
     if (this.lost) return false;
@@ -183,7 +197,12 @@ export class OriginIndex {
             !(latest.at === 0 && latest.source.kind === 'unavailable' && candidate.source.kind === 'base')))
       )
         latest = candidate;
-      if (depth === path.length && candidate && candidate === latest) return candidate.source;
+      if (depth === path.length && candidate && candidate === latest) {
+        // Only an untouched seed can still resolve to the same log's base.
+        return candidate.source.kind === 'base' && candidate.source.base !== this.base
+          ? { kind: 'base', base: this.base }
+          : candidate.source;
+      }
     }
     // A missing index entry is NEVER silently interpreted as a base value.
     return latest?.source.kind === 'unavailable'

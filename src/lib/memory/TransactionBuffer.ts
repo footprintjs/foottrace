@@ -20,8 +20,7 @@
  * The patch trees hold REFERENCES until commit (9.23.0). A `set` stores the
  * caller's own value in `overwritePatch` exactly as it always did in
  * `workingCopy`; the copy the record needs is taken ONCE per surviving path
- * when the payload leaves the buffer (`toChangeOnlyPayload` /
- * `toDeltaPayload`, whose rows are laid out in `fullRows.ts` / `deltaRows.ts`
+ * when the payload leaves the buffer (`encodeStaged`, whose rows are laid out in `fullRows.ts` / `deltaRows.ts`
  * — every value they emit passes through `structuredClone` there). The law
  * "the record never aliases a caller's object" is kept at
  * the commit boundary instead of at every write, which is what makes N
@@ -54,7 +53,7 @@
  * Both encoders commit the value the stage read: a compact row — a `merge`
  * delta, an `append` tail — is kept where it provably folds back; a family of
  * rows that does not is recorded as `set` rows of the values the stage read
- * ({@link admit}). Before 9.30.0 the one accumulated merge delta per path was
+ * ({@link encodeStaged}). Before 9.30.0 the one accumulated merge delta per path was
  * replayed at every `merge` row of that path, which lied across a hard write
  * (`$update(k,{x}); k = {y}; $update(k,{z})` committed `{y, x, z}` for a
  * read-back of `{y, z}`), an `[]` clear, a kind change or an array union
@@ -72,10 +71,11 @@
  */
 
 import { putOwn } from '../capture/ownData.js';
-import { type Lossy, type Rows, addressDepthOf, lossyFamilies } from './admission.js';
-import { deltaRows } from './deltaRows.js';
+import { addressDepthOf } from './admission.js';
+import { type Encoded, encodeStaged } from './encodeStaged.js';
 import type { OpVerb } from './deltaEncoding.js';
-import { changeOnlyRows, fullRowsValue } from './fullRows.js';
+import type { Derivation } from './derivation.js';
+import { hiddenDerivedOutputs } from './derivedWrites.js';
 import { hardWriteCovers } from './hardWriteCoverage.js';
 import { relation } from './keyPaths.js';
 import {
@@ -89,7 +89,7 @@ import {
   ownSpine,
   shallowCopy,
 } from './pathOps.js';
-import { type BufferOp, type Staged, survivingRedactedPaths } from './staged.js';
+import type { BufferOp, Staged } from './staged.js';
 import type { CommitValuesMode, MemoryPatch, TraceEntry } from './types.js';
 import type { NativeReadObservation } from './pathOps.js';
 import type { SourceStaging } from '../read-sources/staging.js';
@@ -108,6 +108,8 @@ export class TransactionBuffer {
   private overwritePatch: MemoryPatch = {};
   private updatePatch: MemoryPatch = {};
   private opTrace: BufferOp[] = [];
+  /** Optional proofs belong to the staged set. Any later op on the path supersedes its proof. */
+  private declare derivations?: Map<string, Derivation>;
   private redactedPaths = new Set<string>();
   private hardWriteKeys = new Set<string>();
   /**
@@ -177,9 +179,9 @@ export class TransactionBuffer {
    */
   private readonly address: readonly string[];
 
-  /** `merge` ops staged since the last commit — see {@link admit}. */
+  /** `merge` ops staged since the last commit — see {@link encodeStaged}. */
   private stagedMerges = 0;
-  /** Ops staged deeper than one key below the stage's address — see {@link admit}. */
+  /** Ops staged deeper than one key below the stage's address — see {@link encodeStaged}. */
   private nestedOps = 0;
   private declare sourceStaging?: SourceStaging;
 
@@ -217,12 +219,14 @@ export class TransactionBuffer {
     return op;
   }
 
-  /** Stage an op into `opTrace`, counting what decides whether {@link admit} must fold. */
-  private stage(path: (string | number)[], key: string, verb: OpVerb): void {
+  /** Stage an op into `opTrace`, counting what decides whether {@link encodeStaged} must fold. */
+  private stage(path: (string | number)[], key: string, verb: OpVerb, proof?: Derivation): void {
     if (verb === 'merge') this.stagedMerges++;
     if (path.length - addressDepthOf(path, this.address) > 1) this.nestedOps++;
     this.sourceStaging?.write(path, verb, this.redactedPaths.has(key));
     this.opTrace.push(this.stampReadKeys({ path: key, verb }));
+    if (proof) (this.derivations ??= new Map()).set(key, proof);
+    else this.derivations?.delete(key);
     if (verb === 'set' || verb === 'delete') this.hardWriteKeys.add(key);
   }
 
@@ -230,7 +234,7 @@ export class TransactionBuffer {
    * Hard overwrite at the specified path. Stores the REFERENCE in both trees
    * (9.23.0) — the record's copy is taken once, at commit; see the header.
    */
-  set(path: (string | number)[], value: any, shouldRedact = false): void {
+  set(path: (string | number)[], value: any, shouldRedact = false, proof?: Derivation): void {
     const source = this.sourceStaging;
     source?.beginMutation();
     let succeeded = false;
@@ -249,7 +253,7 @@ export class TransactionBuffer {
       if (shouldRedact) {
         this.redactedPaths.add(key);
       }
-      this.stage(path, key, 'set');
+      this.stage(path, key, 'set', proof);
       succeeded = true;
     } finally {
       source?.endMutation(succeeded);
@@ -362,7 +366,7 @@ export class TransactionBuffer {
    * registered as a literal key AND, when dotted, as the nested path it
    * names — whichever exists in the patch is the one `scrubPatch` finds.
    * Marked paths survive commit only while the op path they sit under does
-   * (see {@link survivingRedactedPaths}).
+   * (see `staged.ts · survivingRedactedPaths`).
    */
   markRedactedFields(path: (string | number)[], fields: readonly string[]): void {
     if (fields.length) this.sourceStaging?.redact(path);
@@ -545,78 +549,19 @@ export class TransactionBuffer {
     return false;
   }
 
-  /**
-   * Flush all staged mutations and return the commit bundle — recording the
-   * stage's NET CHANGE, not its raw write log.
-   *
-   * ── WHY (the defect this fixes) ─────────────────────────────────────────
-   * Previously every `set`/`merge` was recorded verbatim, so the commit bundle
-   * was a log of *operations* rather than *changes*. Two operations produce no
-   * net change yet were still committed as "mutations":
-   *
-   *   1. No-op write   — writing a key the value it already holds (e.g. an
-   *                      agent context slot re-emitting identical content every
-   *                      turn). base K=1, stage writes K=1.
-   *   2. Write-revert  — changing then restoring a key within one stage.
-   *                      base K=1, stage writes K=2 then K=1.
-   *
-   * Recording these as mutations (a) bloated causal slicing / backtracking with
-   * spurious dependencies on intermediate values that never reach final state,
-   * and (b) made downstream "what changed here?" consumers light up stages that
-   * changed nothing — most visibly the lens highlight flagging every slot.
-   *
-   * ── HOW ─────────────────────────────────────────────────────────────────
-   * At commit we hold BOTH `baseSnapshot` (state when the stage began) and
-   * `workingCopy` (state after all its writes). For each path the stage touched
-   * we keep it in the bundle ONLY if its final value differs from the base
-   * value (`deepEqual`, asked by `staged.ts · changedSinceBase`). No-op AND write-revert paths drop out, because
-   * both compare equal to base. This is a single net-delta diff at commit time
-   * — one deep compare per touched path, O(changed state), paid once per stage
-   * (NOT per write). A naive per-write deep-equal skip would be more expensive
-   * and would still miss write-revert (the intermediate write differs from the
-   * value present at the moment of writing).
-   *
-   * ── TWO HONEST TIERS (by design — do not "unify" them) ──────────────────
-   *   • commit (here)   = CHANGE-level — truthful net delta. Feeds the commit
-   *                       log, causal chain, narrative, and the lens highlight.
-   *   • `onWrite` event = OP-level — fires on EVERY write attempt regardless of
-   *                       net change. Feeds metrics / behavioural observability
-   *                       (a debugger wants to see "wrote 2, then reverted").
-   * `onWrite` is unchanged by this method; only the COMMIT becomes change-only.
-   *
-   * ── EMPTY COMMITS ARE INTENTIONAL ───────────────────────────────────────
-   * A stage that nets no change commits an EMPTY patch — NOT nothing.
-   * {@link StageContext.commit} still records the bundle unconditionally, so
-   * every executed stage remains a time-travel cursor stop (its `runtimeStageId`
-   * marker is preserved); only its PATCH is empty. This is what keeps the
-   * commit-indexed slider stable while making the highlight truthful.
-   *
-   * ── KNOWN LIMITATIONS / FUTURE ──────────────────────────────────────────
-   *   • Explicit key DELETION under the default 'full' mode is still
-   *     flattened to set-of-`undefined` (a removed key cannot be expressed
-   *     in MemoryPatch alone). CLOSED under `commitValues: 'delta'` (#13c-B):
-   *     {@link delete} stages a distinct op and the bundle carries a real
-   *     `delete` trace verb whose replay removes the key.
-   *   • Array-merge dedup in {@link deepSmartMerge} still uses reference equality
-   *     (`new Set`), so deep-equal *objects* in a merged array are not deduped.
-   *     Orthogonal to this change; tracked separately.
-   *
-   * Resets the buffer to empty state after commit.
-   */
-  commit(): {
-    overwrite: MemoryPatch;
-    updates: MemoryPatch;
-    redactedPaths: Set<string>;
-    trace: TraceEntry[];
-  } {
-    const rows = this.commitValues === 'delta' ? this.toDeltaPayload() : this.toChangeOnlyPayload();
-    const redactedPaths = survivingRedactedPaths(this.redactedPaths, new Set(rows.trace.map((t) => t.path)));
-    // The bundle's key order is `recordCommit`'s; a direct caller keeps this same order.
-    const payload = { overwrite: rows.overwrite, updates: rows.updates, redactedPaths, trace: rows.trace };
+  /** The same effective output marks used by the commit, including when provenance is off. */
+  hiddenDerivedOutputs(): readonly string[] {
+    return hiddenDerivedOutputs(this.derivations, this.redactedPaths);
+  }
+
+  /** Encode and admit the net change (see encodeStaged), then release all staging. */
+  commit(): Encoded {
+    const payload = encodeStaged(this.atCommit(), this.commitValues, this.address, this.derivations);
 
     this.overwritePatch = {};
     this.updatePatch = {};
     this.opTrace.length = 0;
+    this.derivations?.clear();
     this.hardWriteKeys.clear();
     this.redactedPaths.clear();
     this.heldRefs.clear();
@@ -647,62 +592,5 @@ export class TransactionBuffer {
       redactedPaths: this.redactedPaths,
       needsFold: this.stagedMerges !== 0 || this.nestedOps !== 0,
     };
-  }
-
-  /**
-   * The DEFAULT (`commitValues: 'full'`) payload: the stage's net change, one row per surviving op,
-   * ADMITTED ({@link admit}). The layout is `fullRows.ts · changeOnlyRows`.
-   */
-  private toChangeOnlyPayload(): Rows {
-    const staged = this.atCommit();
-    return this.admit((lossy) => changeOnlyRows(staged, lossy));
-  }
-
-  /**
-   * The delta-encoded payload (`commitValues: 'delta'`, #13c-B): one row per surviving path, its verb
-   * chosen per path, ADMITTED ({@link admit}) like the 'full' payload. The layout is
-   * `deltaRows.ts · deltaRows`; the values it encodes come from the one replay of the stage's 'full'
-   * rows (`fullRows.ts · fullRowsValue`), taken once and shared by both layouts of an admission.
-   */
-  private toDeltaPayload(): Rows {
-    const staged = this.atCommit();
-    const fullValueAt = fullRowsValue(staged);
-    return this.admit((lossy) => deltaRows(staged, lossy, fullValueAt));
-  }
-
-  // ── The admitted record (9.30.0) ───────────────────────────────────────
-
-  /**
-   * THE ADMISSION — a commit is admitted only if its bundle folds back to the
-   * stage's read-your-writes view at every path the stage touched. `build`
-   * lays the rows out (one encoder: `'full'` or `'delta'`); the candidate is
-   * checked ({@link lossyFamilies}), and when some family's rows do not fold
-   * back the rows are laid out again with those families written as what the
-   * stage read (`readBack.ts · emitReadBack`) — every other family's bytes
-   * exactly as the first layout made them.
-   */
-  private admit(build: (lossy: Lossy | undefined) => Rows): Rows {
-    const candidate = build(undefined);
-    const lossy = this.lossyFamilies(candidate);
-    return lossy === undefined ? candidate : build(lossy);
-  }
-
-  /**
-   * The families whose rows do not fold back to what the stage read —
-   * `undefined` when there are none (`admission.ts · lossyFamilies`: the
-   * candidate replayed onto the diff base by `dryFold`, every family of
-   * touched paths compared with the working copy at its root and on the way
-   * down to it).
-   *
-   * Without a fold, when the stage staged no `merge` and no nested op: its
-   * rows are `set` / `delete` of keys directly under its address, each
-   * writing the SAME value into `workingCopy` and `overwritePatch` — the
-   * record is the read-back by construction (the property's ROOT-ONLY arm
-   * pins this). That keeps the commit of the typed scope's root-key writes
-   * exactly as cheap as it was.
-   */
-  private lossyFamilies(candidate: Rows): Lossy | undefined {
-    if (this.stagedMerges === 0 && this.nestedOps === 0) return undefined;
-    return lossyFamilies(candidate, this.baseSnapshot, this.workingCopy, this.opTrace, this.address);
   }
 }
