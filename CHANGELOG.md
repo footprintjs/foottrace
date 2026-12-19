@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.0 — 2026-12-19
+
+### Added
+
+- Follow recorded numeric computations backward to their exact inputs and forward to affected writes. Update exhaustive graph switches for `derived` and `recorded-derivation`. Missing evidence remains incomplete and operands stay hidden by default.
+
 ## 3.5.0 — 2026-12-18
 
 ### Added
