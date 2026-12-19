@@ -35,7 +35,13 @@ export interface GraphEdge {
    * child's write did not replace the value, so it was folded onto what the parent had written
    * (`memory/builtOn.ts`). That edge is exact.
    */
-  readonly attribution: 'per-write' | 'stage' | 'recorded-control' | 'recorded-read' | 'recorded-write';
+  readonly attribution:
+    | 'per-write'
+    | 'stage'
+    | 'recorded-control'
+    | 'recorded-read'
+    | 'recorded-write'
+    | 'recorded-derivation';
   readonly evidence: readonly string[];
 }
 export interface SourceLinkPage {

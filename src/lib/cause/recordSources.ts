@@ -35,6 +35,9 @@ export interface RecordReadSources {
 }
 export interface ExactRecordRead {
   readonly occurrence: ReadSourceOccurrence;
+  readonly segment: number;
+  readonly winner: boolean;
+  readonly numeric?: number;
   readonly path: string;
   readonly commitIdx?: number;
   readonly rowIdx?: number;
@@ -68,6 +71,7 @@ export function prepareReadSources(
   log: CommitBundle[],
   initialState: unknown,
   budget: { left: number },
+  span?: { from: number; to: number; segment: number },
 ): PreparedReadSources | undefined {
   if (value === undefined) return undefined;
   const gaps: GapCode[] = [],
@@ -81,15 +85,15 @@ export function prepareReadSources(
     spend(budget, occurrences.length * 12 + 1);
     const record = decodeReadSourceSnapshot(rawRecord);
     if (!record || addressKey(record.address) !== addressKey(address)) throw new RecordRefusal();
-    if (address.drillPath.length) throw new RecordRefusal('scope-boundary');
-    if (record.segment !== 1) throw new RecordRefusal('unsupported');
+    if (address.drillPath.length && !span) throw new RecordRefusal('scope-boundary');
+    if (record.segment !== (span?.segment ?? 1)) throw new RecordRefusal('unsupported');
     const base = initialState === undefined ? undefined : dataCopy(initialState, budget);
     const firstCommits = new Map<string, number>();
     spend(budget, log.length);
     log.forEach((bundle, index) => {
       if (!firstCommits.has(bundle.runtimeStageId)) firstCommits.set(bundle.runtimeStageId, index);
     });
-    const bindings = new Map<string, { stateAddress: string[]; attempts: Set<string> }>();
+    const bindings = new Map<string, { stateAddress: string[]; attempts: Set<string>; winner?: string }>();
     for (const raw of recordList(recordOwn(value, 'executions'), log.length)) {
       const id = recordName(recordOwn(raw, 'runtimeStageId'));
       if (!nativeExecution(id) || bindings.has(id) || !firstCommits.has(id)) throw new RecordRefusal();
@@ -102,10 +106,19 @@ export function prepareReadSources(
         attempts.some((idValue) => parseAttemptId(idValue)?.runtimeStageId !== id)
       )
         throw new RecordRefusal();
-      bindings.set(id, { stateAddress, attempts: new Set(attempts) });
+      const first = recordOwn(raw, 'firstCommit');
+      if (
+        span &&
+        (first !== firstCommits.get(id) || typeof first !== 'number' || first < span.from || first >= span.to)
+      )
+        throw new RecordRefusal();
+      const ordered = attempts.every((item, index) => item === id + '@' + (index + 1));
+      const winner =
+        ordered && (first === undefined || first === firstCommits.get(id)) ? attempts[attempts.length - 1] : undefined;
+      bindings.set(id, { stateAddress, attempts: new Set(attempts), winner });
     }
     const observations: ExactRecordRead[] = [],
-      confirmed = new Map<string, boolean>();
+      confirmed = new Map<string, { numeric?: number } | false>();
     const privacy = new Map<string, boolean>();
     const redactions = log.flatMap((bundle) => bundle.redactedPaths);
     const privacyCost = redactions.reduce((n, path) => n + path.length + 1, 1);
@@ -115,75 +128,101 @@ export function prepareReadSources(
         cost + 1 + bundle.trace.reduce((n, row) => n + (row.path.length + 1) * pathSegments(row.path).length, 0),
       1,
     );
-    for (const occurrence of record.occurrences) {
-      spend(budget, occurrence.stateAddress.length + occurrence.key.length + 1);
-      const readerCommitIdx = firstCommits.get(occurrence.runtimeStageId)!;
-      const binding = bindings.get(occurrence.runtimeStageId);
-      if (
-        !binding ||
-        !samePath(binding.stateAddress, occurrence.stateAddress) ||
-        !occurrence.attemptId ||
-        !binding.attempts.has(occurrence.attemptId)
-      )
-        throw new RecordRefusal();
-      const parts = [...occurrence.stateAddress, occurrence.key],
-        path = normaliseStateKey(parts);
-      if (!samePath(pathSegments(path), parts)) {
-        addGap('unsupported');
-        continue;
-      }
-      let hidden = privacy.get(path);
-      if (hidden === undefined) {
-        spend(budget, privacyCost + path.length * Math.max(1, redactions.length));
-        hidden = redactions.some((mark) => relation(mark, path) !== undefined);
-        privacy.set(path, hidden);
-      }
-      if (hidden) {
-        addGap('redacted');
-        continue;
-      }
-      const source = occurrence.source;
-      if (source.kind === 'unavailable') {
-        addGap(sourceGapCodes[source.reason]);
-        continue;
-      }
-      if (source.kind === 'staged') {
-        addGap('unsupported');
-        continue;
-      }
-      if (source.kind === 'base') {
-        if (!base || typeof base !== 'object' || !nativeHas(base, parts) || !scalar(nativeGet(base, parts))) {
-          addGap('unavailable');
+    withRecordValueReads(log, budget.left, () => {
+      for (const occurrence of record.occurrences) {
+        spend(budget, occurrence.stateAddress.length + occurrence.key.length + 1);
+        const readerCommitIdx = firstCommits.get(occurrence.runtimeStageId)!;
+        const binding = bindings.get(occurrence.runtimeStageId);
+        if (
+          !binding ||
+          !samePath(binding.stateAddress, occurrence.stateAddress) ||
+          !occurrence.attemptId ||
+          !binding.attempts.has(occurrence.attemptId)
+        )
+          throw new RecordRefusal();
+
+        const winner =
+          (record.status === 'captured' || record.status === 'partial') &&
+          occurrence.disposition === 'released' &&
+          occurrence.frame !== undefined &&
+          binding.winner === occurrence.attemptId;
+        const segment = record.segment;
+        const parts = [...occurrence.stateAddress, occurrence.key],
+          path = normaliseStateKey(parts);
+        if (!samePath(pathSegments(path), parts)) {
+          addGap('unsupported');
           continue;
         }
-        observations.push({ occurrence, path, readerCommitIdx });
-        continue;
-      }
-      const index = source.commitIdx,
-        bundle = log[index],
-        first = firstCommits.get(occurrence.runtimeStageId);
-      if (!bundle || first === undefined || index >= first) throw new RecordRefusal();
-      let rowIdx = -1;
-      for (let index = 0; index < bundle.trace.length; index++) if (bundle.trace[index].path === path) rowIdx = index;
-      if (rowIdx < 0) throw new RecordRefusal();
-      const cacheKey = JSON.stringify([index, path]);
-      let exact = confirmed.get(cacheKey);
-      if (exact === undefined) {
-        spend(budget, queryCost + path.length + 1);
-        const result = withRecordValueReads(log, budget.left, () =>
-          commitValueAtWithBasis(log, index, path, {
+        let hidden = privacy.get(path);
+        if (hidden === undefined) {
+          spend(budget, privacyCost + path.length * Math.max(1, redactions.length));
+          hidden = redactions.some((mark) => relation(mark, path) !== undefined);
+          privacy.set(path, hidden);
+        }
+        if (hidden) {
+          addGap('redacted');
+          continue;
+        }
+        const source = occurrence.source;
+        if (source.kind === 'unavailable') {
+          addGap(sourceGapCodes[source.reason]);
+          continue;
+        }
+        if (source.kind === 'staged') {
+          addGap('unsupported');
+          continue;
+        }
+        if (source.kind === 'base') {
+          if (!base || typeof base !== 'object' || !nativeHas(base, parts) || !scalar(nativeGet(base, parts))) {
+            addGap('unavailable');
+            continue;
+          }
+          const actual = nativeGet(base, parts);
+          observations.push({
+            occurrence,
+            path,
+            readerCommitIdx,
+            segment,
+            winner,
+            ...(typeof actual === 'number' ? { numeric: actual } : {}),
+          });
+          continue;
+        }
+        const index = source.commitIdx,
+          bundle = log[index],
+          first = firstCommits.get(occurrence.runtimeStageId);
+        if (!bundle || first === undefined || index >= first) {
+          addGap('invalid-data');
+          continue;
+        }
+        let rowIdx = -1;
+        for (let index = 0; index < bundle.trace.length; index++) if (bundle.trace[index].path === path) rowIdx = index;
+        if (rowIdx < 0) {
+          addGap('invalid-data');
+          continue;
+        }
+        const cacheKey = JSON.stringify([index, path]);
+        let exact = confirmed.get(cacheKey);
+        if (exact === undefined) {
+          spend(budget, queryCost + path.length + 1);
+          const result = commitValueAtWithBasis(log, index, path, {
             initialState: base as Record<string, unknown> | undefined,
-          }),
-        );
-        exact = scalar(result.value) && !result.basis.includes('redacted');
-        confirmed.set(cacheKey, exact);
+          });
+          exact =
+            scalar(result.value) && !result.basis.includes('redacted')
+              ? typeof result.value === 'number'
+                ? { numeric: result.value }
+                : {}
+              : false;
+          confirmed.set(cacheKey, exact);
+        }
+        if (!exact) {
+          addGap('unsupported');
+          continue;
+        }
+        observations.push({ occurrence, path, commitIdx: index, rowIdx, readerCommitIdx, segment, winner, ...exact });
       }
-      if (!exact) {
-        addGap('unsupported');
-        continue;
-      }
-      observations.push({ occurrence, path, commitIdx: index, rowIdx, readerCommitIdx });
-    }
+    });
     for (const gap of record.gaps) addGap(sourceGapCodes[gap.reason]);
     if (record.status === 'failed' || record.status === 'retired') addGap('unavailable');
     if (record.status !== 'captured' || record.gaps.length) addGap('not-collected');

@@ -14,6 +14,24 @@ This directory owns the record, not the engine that produces it. It was extracte
 
 Dependency ranks are explicit in `scripts/layers.json`. The checker rejects unranked source, upward runtime edges, cycles, external imports and unresolved or opaque imports. This package loads no engine, scope, runner, provider or Node API.
 
+## Derived writes
+
+`derivation.ts` checks the small numeric rule shape and copies its own data
+fields. Only a write using the read-prefix policy can carry that proof.
+`TransactionBuffer.ts` tracks the final candidate for each canonical output
+and removes it on replacement or discard. `encodeStaged.ts` selects the full
+or delta layout and admits the rows as before. `derivedWrites.ts` attaches a
+surviving proof to the last admitted set for that path, before the sink sees
+the commit. No-op writes, overlaps, repaired families and protected paths
+withhold it. The answer lives only in the ordinary write. The cause reader
+checks the claimed origins and timing against the saved record.
+
+Operand marks apply even when provenance is off. A same-frame mark acquired
+after a comparison also protects its winning output, including when the
+marked input write makes no net change. A malformed descriptor withholds
+the answer. The live value remains intact. The mirror and commit sink receive
+the usual scrubbed patch. No later mark can revoke copies already delivered.
+
 ## Public boundary
 
 `foottrace` owns record types, queries, IDs and honesty codes. `foottrace/write` owns the public writer classes, their types and writer-owned freezing. `foottrace/paths` owns record paths, nested access and safe diagnostic writes. Consumers do not import private files or copy record rules.

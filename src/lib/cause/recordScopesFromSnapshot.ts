@@ -1,7 +1,7 @@
 import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs.js';
 import { RECORD_ADDRESS_MAX_DEPTH, recordRefusalCode, refuseRecord, spend } from '../evidence/recordData.js';
 import type { LogAddress } from '../memory/eventPosition.js';
-import { rootCapture, rootSources } from './recordScopesFromSnapshot/capture.js';
+import { computationBoundary, rootCapture, rootSources, withheldExport } from './recordScopesFromSnapshot/capture.js';
 import { withRecordedControl } from './recordScopesFromSnapshot/control.js';
 import { admittedChildCuts } from './recordScopesFromSnapshot/coverage.js';
 import {
@@ -40,6 +40,8 @@ interface ScopeInput {
   readonly history: unknown;
   readonly address: LogAddress;
   readonly coveredUntil?: number;
+  readonly mountBound?: boolean;
+  readonly withheld?: boolean;
 }
 
 interface Projection {
@@ -148,9 +150,16 @@ function visit(input: ScopeInput, state: Projection): void {
   if (depth > MAX_DISCOVERY_DEPTH) return;
   const projection = snapshotTree(field(raw, depth ? 'stageContexts' : 'executionTree'), budget);
   const { children, records } = nextScopes(state, address, projection.mounts, depth < RECORD_ADDRESS_MAX_DEPTH);
+  const withheld = input.withheld || withheldExport(raw, budget);
+  const mounts = new Map<string, number>();
   let cuts: ReadonlyMap<string, number> | undefined;
   if (depth <= RECORD_ADDRESS_MAX_DEPTH) {
     const log = snapshotLog(input.history, state);
+    if (children.length)
+      for (const item of log) {
+        const id = field(item, 'runtimeStageId');
+        if (typeof id === 'string' && field(item, 'phase') === undefined) mounts.set(id, 1 + (mounts.get(id) ?? 0));
+      }
     const capture = rootCapture(raw, address, log.length, budget);
     for (const channel of ['reads', 'writes', 'readSources'] as const) {
       const observed = capture?.channels[channel];
@@ -172,9 +181,46 @@ function visit(input: ScopeInput, state: Projection): void {
     const initialState = dataCopy(field(raw, 'initialState'), budget, {
       allowShared: true,
     }) as RecordScope['initialState'];
-    const readSources = dataCopy(rootSources(raw, address, log.length, budget), budget, {
+    let readSources = dataCopy(rootSources(raw, address, log.length, budget), budget, {
       allowShared: true,
     }) as RecordScope['readSources'];
+    let derivationSources: unknown;
+    if (
+      log.some(
+        (bundle) =>
+          Array.isArray(field(bundle, 'trace')) &&
+          (field(bundle, 'trace') as unknown[]).some((t) => field(t, 'derivation') !== undefined),
+      )
+    ) {
+      try {
+        if (withheld) throw refuseRecord('redacted');
+        const witness = field(raw, 'readSources');
+        const resumed = field(raw, 'derivationSources');
+        if (!depth && !computationBoundary(raw, address, log, budget, resumed !== undefined))
+          throw refuseRecord('unavailable');
+        if (depth && witness !== undefined) {
+          if (!input.mountBound) throw refuseRecord('scope-boundary');
+          derivationSources = dataCopy({ runId: address.logRunId, legs: [witness] }, budget, { allowShared: true });
+        } else if (!depth && resumed !== undefined) {
+          if (
+            field(witness, 'version') !== 1 ||
+            field(witness, 'status') !== 'unknown' ||
+            field(witness, 'runId') !== field(raw, 'runId') ||
+            field(witness, 'persistence') !== 'memory-only' ||
+            !list(field(witness, 'limitations'), budget, 1).includes('resumed-source-ownership')
+          )
+            throw refuseRecord();
+          derivationSources = dataCopy(
+            { runId: field(raw, 'runId'), legs: resumed, tail: field(witness, 'commits') },
+            budget,
+            { allowShared: true },
+          );
+        }
+      } catch (error) {
+        readSources = undefined;
+        state.gaps.push({ code: recordRefusalCode(error) ?? 'invalid-data', address, channel: 'readSources' });
+      }
+    }
     const inventory = field(raw, 'fanoutCollections'),
       status = field(inventory, 'status');
     const collections =
@@ -194,6 +240,7 @@ function visit(input: ScopeInput, state: Projection): void {
       complete,
       subflows,
       ...(readSources === undefined ? {} : { readSources }),
+      ...(derivationSources === undefined ? {} : { derivationSources }),
       ...(controlDeps === undefined ? {} : { controlDeps }),
     });
     const admission = admittedChildCuts(subflows, address, log, budget, state.payloadBudget);
@@ -205,7 +252,15 @@ function visit(input: ScopeInput, state: Projection): void {
     }
   }
   for (const child of children) {
-    visit({ ...child, coveredUntil: cuts?.get(child.address.drillPath[depth]) }, state);
+    visit(
+      {
+        ...child,
+        withheld,
+        mountBound: input.mountBound !== false && mounts.get(child.address.drillPath[depth]) === 1,
+        coveredUntil: cuts?.get(child.address.drillPath[depth]),
+      },
+      state,
+    );
   }
 }
 

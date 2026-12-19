@@ -80,6 +80,7 @@ export type {
 export { RUN_EVIDENCE_LIMITS } from './lib/run-evidence/kinds.js';
 
 // One step's frame, and what it takes: the dials, the verbs, a verdict's bytes, the names on its bundle.
+export type { Derivation, DerivationKey, DerivationOperand } from './lib/memory/derivation.js';
 export type { CommitStamp } from './lib/memory/recordCommit.js';
 export type { CommitLanding, CommitObservation } from './lib/memory/commitObservation.js';
 export type { RecordEncoding, WriteScrub, WriteVerb } from './lib/memory/RecordFrame.js';

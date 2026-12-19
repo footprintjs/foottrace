@@ -83,6 +83,7 @@ export function indexDecisions(
       if (scope.readSources) {
         const versions = new Map<string, number | undefined>();
         for (const read of scope.readSources.byOwner.get(id) ?? []) {
+          if (read.occurrence.disposition === 'discarded') continue;
           const key = read.occurrence.key;
           if (versions.has(key) && versions.get(key) !== read.commitIdx) keys.delete(key);
           versions.set(key, read.commitIdx);

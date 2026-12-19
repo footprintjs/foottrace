@@ -27,6 +27,7 @@ export function gapForRecordFailure(code: Gap['code']): readonly Gap[] {
 /** Return captured mark references without treating an omitted attention map as collected evidence. */
 export function attentionForRecordNode(node: ResolvedRecordNode): readonly Attention[] {
   // An omitted map stays unknown coverage; it is never replaced by an affirmative empty map.
+  if (node.identity.derivationRow !== undefined) return [];
   return node.scope.marks?.get(node.identity.runtimeStageId) ?? [];
 }
 

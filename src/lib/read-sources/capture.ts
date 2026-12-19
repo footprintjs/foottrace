@@ -44,6 +44,7 @@ export class ReadSourceCapture {
   private failed = false;
   private discardedAttemptsIncomplete = false;
   private stopped = false;
+  private resumable = false;
   constructor(readonly address: LogAddress, readonly segment: number, readonly limits: ReadSourceLimits) {
     this.index = createOriginIndex(limits.maxOrigins, segment, limits.maxBytes);
     this.bytes = sourceBytes({ version: 1, address, segment, status: 'captured', occurrences: [], gaps: [], limits });
@@ -65,7 +66,10 @@ export class ReadSourceCapture {
     if (reason === 'capture-failed') this.failed = true;
   }
   frame(address: readonly string[]): SourceFrame | undefined {
-    if (this.stopped) return undefined;
+    if (this.stopped) {
+      this.resumable = false;
+      return undefined;
+    }
     if (this.active.size >= this.limits.maxOrigins || this.frames === Number.MAX_SAFE_INTEGER) {
       // Without a frame witness, later discard/reuse cannot be reconstructed safely.
       this.discardedAttemptsIncomplete = true;
@@ -110,8 +114,26 @@ export class ReadSourceCapture {
     }
   }
   retire(): void {
+    if (this.stopped) return;
+    this.resumable =
+      !this.failed &&
+      !this.index.lost &&
+      this.active.size === 0 &&
+      this.pending === 0 &&
+      !this.discardedAttemptsIncomplete &&
+      this.abandoned.size <= this.limits.maxOccurrences;
     this.stopped = true;
     this.index.fail('scope-retired');
+  }
+
+  /** Consume the retired segment once. The composition layer checks both native bindings first. */
+  continuation(): ReadSourceCapture | undefined {
+    if (!this.resumable || this.failed || this.segment >= Number.MAX_SAFE_INTEGER) return undefined;
+    this.resumable = false;
+    const next = new ReadSourceCapture(this.address, this.segment + 1, this.limits);
+    this.index.continueInto(next.index);
+    for (const attempt of this.abandoned) next.abandoned.add(attempt);
+    return next;
   }
   poison(): void {
     this.failed = true;
@@ -119,6 +141,7 @@ export class ReadSourceCapture {
     this.gap('capture-failed', false);
   }
   invalidate(path: readonly (string | number)[]): void {
+    if (this.stopped) this.resumable = false;
     try {
       if (path.length > 64) {
         this.index.fail('budget-exhausted');
@@ -134,6 +157,7 @@ export class ReadSourceCapture {
     }
   }
   invalidateRows(trace: readonly TraceEntry[]): void {
+    if (this.stopped) this.resumable = false;
     invalidateOrigins(this.index, trace, this.limits.maxOrigins);
   }
   confirm(clock: number, commitIdx: number, trace: readonly TraceEntry[], redacted: ReadonlySet<string>): void {
@@ -167,6 +191,7 @@ export class ReadSourceCapture {
   }
   /** Reserve before the actual read: accessors may start another read synchronously. */
   begin(clock = this.clock): number | undefined {
+    if (this.stopped) this.resumable = false;
     if (this.ordinal === Number.MAX_SAFE_INTEGER || this.pins.size >= this.limits.maxOrigins) {
       this.gap('budget-exhausted', false);
       return undefined;

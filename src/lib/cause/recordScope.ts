@@ -1,3 +1,5 @@
+import { segmentSources } from './derivations/segments.js';
+import { indexDerivations } from './derivations/index.js';
 import { indexDecisions } from './comparison/record.js';
 import { admitSourceLinks, type SourceLinkInventory } from './sourceLinks/admission.js';
 import { decodeRecordCapture } from './recordCapture.js';
@@ -106,13 +108,17 @@ export function prepareRecordScope(
     budget,
   );
   const sources = recordOwn(value, 'readSources');
-  const readSources = prepareReadSources(
-    sources,
-    address,
-    log,
-    sources === undefined ? undefined : recordOwn(value, 'initialState'),
-    budget,
-  );
+  const segments = recordOwn(value, 'derivationSources');
+  const readSources =
+    segments !== undefined && log.some((c) => c.trace.some((t) => t.derivation))
+      ? segmentSources(segments, address, log, recordOwn(value, 'initialState'), budget)
+      : prepareReadSources(
+          sources,
+          address,
+          log,
+          sources === undefined ? undefined : recordOwn(value, 'initialState'),
+          budget,
+        );
   let subflows: PreparedRecordSubflows;
   try {
     subflows = prepareRecordSubflows(recordOwn(value, 'subflows'), address, log, budget, maximumScopes);
@@ -157,6 +163,7 @@ export function prepareRecordScope(
     ...(outsideByExecution.size ? { outsideByExecution } : {}),
   };
   indexDecisions(scope, value, maximumCommits, budget, includeComparisonValues);
+  indexDerivations(scope, budget, includeComparisonValues);
   if (readSources) scope.sourceCoveredExecutions = sourceCoveredExecutions(scope);
   return scope;
 }

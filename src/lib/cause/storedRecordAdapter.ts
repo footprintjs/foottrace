@@ -224,6 +224,7 @@ export function createStoredRecordGraph(
               commitLog: log.commitLog,
               initialState: log.initialState,
               readSources: recordOwn(loaded, 'readSources') as RecordScope['readSources'],
+              derivationSources: recordOwn(loaded, 'derivationSources'),
               subflows,
               sourceLinks,
               reads: hostReads ?? own?.reads,
