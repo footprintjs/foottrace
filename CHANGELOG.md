@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.1 — 2026-12-20
+
+### Fixed
+
+- Keep the verified input read visible when a recorded numeric rule cannot run because its other input is missing. The outcome remains unknown and the walk stays incomplete.
+
 ## 4.1.0 — 2026-12-20
 
 ### Added
