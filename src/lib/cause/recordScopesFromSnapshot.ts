@@ -188,8 +188,9 @@ function visit(input: ScopeInput, state: Projection): void {
     if (
       log.some(
         (bundle) =>
-          Array.isArray(field(bundle, 'trace')) &&
-          (field(bundle, 'trace') as unknown[]).some((t) => field(t, 'derivation') !== undefined),
+          field(bundle, 'unchangedSets') !== undefined ||
+          (Array.isArray(field(bundle, 'trace')) &&
+            (field(bundle, 'trace') as unknown[]).some((t) => field(t, 'derivation') !== undefined)),
       )
     ) {
       try {

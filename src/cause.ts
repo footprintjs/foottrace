@@ -2,6 +2,11 @@
 export { explain, attentionList } from './lib/cause/explain.js';
 export { classifyEdge } from './lib/cause/comparison/edge.js';
 export type { Comparison, EdgeClass } from './lib/cause/comparison/edge.js';
+export {
+  recordEvaluations,
+  type RecordedEvaluation,
+  type EvaluationReader,
+} from './lib/cause/derivations/evaluations.js';
 export { pathTo } from './lib/cause/walk.js';
 export { largestDrop, mostAffected } from './lib/cause/strategies.js';
 export { recordScopesFromSnapshot } from './lib/cause/recordScopesFromSnapshot.js';

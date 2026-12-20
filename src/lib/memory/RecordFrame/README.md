@@ -1,9 +1,8 @@
 # RecordFrame internals
 
 The first split moved the existing type units and absolute-path utility whole.
-The shared tracked/source read owners reduced the original 646-line facade to
-598 lines. Moving located reads here makes room for derived writes. The
-facade is now 598 lines and the transaction buffer is down from 708 to 596.
+The shared tracked and source read owners moved the per-read operations
+here, making room in the facade for derived writes.
 
 The parent `RecordFrame.ts` facade owns the frame's first-touch view, staging,
 read selection and lifetime. This sealed folder holds the units that do not
@@ -32,6 +31,12 @@ calculation. Neither says a commit has happened.
 Before committing, `hiddenDerivedOutputs()` returns canonical output paths
 covered by the frame's current operand marks. The list is advisory until
 commit. A later ordinary replacement removes the winning computation.
+
+`RecordFrame.supportsEvaluations` lets a host check support before a run.
+`useEncoding()` accepts explicit data properties for evaluation capture
+and read-prefix provenance. An enabled frame records coverage even if the
+step staged no writes. Equality is relative to the pinned view, so a
+concurrent commit invalidates an otherwise reportable unchanged set.
 
 The source transaction receives fixed library-owned ports, not caller-supplied
 observers. Selection and retention still belong to their existing owners. Its

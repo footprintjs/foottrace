@@ -75,7 +75,7 @@ import { addressDepthOf } from './admission.js';
 import { type Encoded, encodeStaged } from './encodeStaged.js';
 import type { OpVerb } from './deltaEncoding.js';
 import type { Derivation } from './derivation.js';
-import { hiddenDerivedOutputs } from './derivedWrites.js';
+import { hiddenDerivedOutputs, type StagedDerivation } from './derivedWrites.js';
 import { hardWriteCovers } from './hardWriteCoverage.js';
 import { relation } from './keyPaths.js';
 import {
@@ -93,15 +93,10 @@ import type { BufferOp, Staged } from './staged.js';
 import type { CommitValuesMode, MemoryPatch, TraceEntry } from './types.js';
 import type { NativeReadObservation } from './pathOps.js';
 import type { SourceStaging } from '../read-sources/staging.js';
-import { deepSmartMerge, normalisePath } from './utils.js';
+import { deepSmartMerge, DELIM, normalisePath } from './utils.js';
 
 export class TransactionBuffer {
-  /**
-   * The net-change diff base: the committed generation the stage first
-   * touched, by reference — except where {@link detachBase} replaced a path
-   * of it with a private copy (its root and the containers on the way are
-   * then copies too, owned by {@link baseOwned}).
-   */
+  /** First-touch generation, by reference except along paths copied by {@link detachBase}. */
   private baseSnapshot: any;
   private workingCopy: any;
 
@@ -109,7 +104,7 @@ export class TransactionBuffer {
   private updatePatch: MemoryPatch = {};
   private opTrace: BufferOp[] = [];
   /** Optional proofs belong to the staged set. Any later op on the path supersedes its proof. */
-  private declare derivations?: Map<string, Derivation>;
+  private declare derivations?: Map<string, StagedDerivation>;
   private redactedPaths = new Set<string>();
   private hardWriteKeys = new Set<string>();
   /**
@@ -184,6 +179,7 @@ export class TransactionBuffer {
   /** Ops staged deeper than one key below the stage's address — see {@link encodeStaged}. */
   private nestedOps = 0;
   private declare sourceStaging?: SourceStaging;
+  private ambiguousPath = false;
 
   constructor(
     base: any,
@@ -192,6 +188,7 @@ export class TransactionBuffer {
     address: readonly string[] = [],
     sourceStaging?: SourceStaging,
     private readonly readAttemptsProvider?: () => Pick<TraceEntry, 'readAttempts' | 'readAttemptsOmitted'> | undefined,
+    private readonly evaluations = false,
   ) {
     // `base` is the committed generation the stage first touched —
     // immutable-after-swap, the invariant the first-touch view already rests
@@ -220,9 +217,12 @@ export class TransactionBuffer {
   }
 
   /** Stage an op into `opTrace`, counting what decides whether {@link encodeStaged} must fold. */
-  private stage(path: (string | number)[], key: string, verb: OpVerb, proof?: Derivation): void {
+  private stage(path: (string | number)[], key: string, verb: OpVerb, proof?: StagedDerivation): void {
     if (verb === 'merge') this.stagedMerges++;
-    if (path.length - addressDepthOf(path, this.address) > 1) this.nestedOps++;
+    const depth = path.length;
+    if (depth - addressDepthOf(path, this.address) > 1) this.nestedOps++;
+    // An embedded separator would otherwise identify a different, nested assignment.
+    if (this.evaluations && key.split(DELIM).length !== depth) this.ambiguousPath = true;
     this.sourceStaging?.write(path, verb, this.redactedPaths.has(key));
     this.opTrace.push(this.stampReadKeys({ path: key, verb }));
     if (proof) (this.derivations ??= new Map()).set(key, proof);
@@ -253,7 +253,7 @@ export class TransactionBuffer {
       if (shouldRedact) {
         this.redactedPaths.add(key);
       }
-      this.stage(path, key, 'set', proof);
+      this.stage(path, key, 'set', proof && { derivation: proof, result: value });
       succeeded = true;
     } finally {
       source?.endMutation(succeeded);
@@ -556,7 +556,9 @@ export class TransactionBuffer {
 
   /** Encode and admit the net change (see encodeStaged), then release all staging. */
   commit(): Encoded {
-    const payload = encodeStaged(this.atCommit(), this.commitValues, this.address, this.derivations);
+    const payload = encodeStaged(this.atCommit(), this.commitValues, this.address, this.derivations, this.evaluations);
+    if (this.ambiguousPath) payload.unchangedSets = null;
+    this.ambiguousPath = false;
 
     this.overwritePatch = {};
     this.updatePatch = {};

@@ -83,6 +83,8 @@
   "src/lib/cause/types.ts": 0,
   "src/lib/cause/comparison/edge.ts": 0,
   "src/lib/cause/derivations/index.ts": 3,
+  "src/lib/cause/derivations/evaluations.ts": 3,
+  "src/lib/cause/derivations/unchanged.ts": 3,
   "src/lib/cause/derivations/segments.ts": 3,
   "src/lib/cause/derivations/edges.ts": 3,
   "src/lib/cause/comparison/record.ts": 3,
