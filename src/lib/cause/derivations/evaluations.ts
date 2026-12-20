@@ -21,7 +21,7 @@ import {
 } from '../recordValidation.js';
 import type { GapCode, NodeId } from '../types.js';
 import { eligibleReads, ruleFor, type Rule } from './index.js';
-import { admitUnchanged, checkClaims, equalTouches } from './unchanged.js';
+import { admitUnchanged, checkClaims, assignmentTouches } from './unchanged.js';
 
 /** A comparison evaluated by a committed stage. It need not have changed the value. */
 export type RecordedEvaluation =
@@ -94,7 +94,7 @@ function admitted(
   if (!readSources || readSources.gaps.length) throw new RecordRefusal(readSources?.gaps[0] ?? 'unavailable');
   checkClaims(log, equal, budget);
   const reads = eligibleReads(scope);
-  const touches = equalTouches(budget);
+  const touches = assignmentTouches(budget);
   const unavailable = Symbol();
   const model = logModel(log);
   const window = windowsOf(log);
@@ -158,6 +158,8 @@ function admitted(
       if (occurrence.attemptId) entry.allowed.add(occurrence.attemptId);
     }
     for (const { path: key, derivation } of bundle.trace) {
+      // A whole-object replacement may preserve the leaf's value but not its explanation.
+      touches.observe(key, commit);
       observations.delete(key);
       if (!derivation || !sequential) continue;
       const rule = scope.derivations?.outputs.get(commit)?.get(key);

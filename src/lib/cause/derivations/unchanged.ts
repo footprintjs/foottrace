@@ -72,8 +72,8 @@ export function checkClaims(log: CommitBundle[], equal: UnchangedSet[][], budget
   });
 }
 
-/** Track equal assignments to a path, ancestor or descendant without invalidating siblings. */
-export function equalTouches(budget: RecordBudget) {
+/** Track assignments in either channel to a path, ancestor or descendant without invalidating siblings. */
+export function assignmentTouches(budget: RecordBudget) {
   const exact = new Map<string, number>(),
     descendants = new Map<string, number>();
   return {

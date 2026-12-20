@@ -219,6 +219,18 @@ describe('evaluation observations are separate from state changes', () => {
     expect(recordEvaluations(scope).latest(at('wait')).status).toBe('evaluated');
     commitLog[4].unchangedSets = [{ path: 'ns', readKeys: [] }];
     expect(recordEvaluations(scope).latest(at('wait')).status).toBe('unknown');
+    Object.assign(commitLog[4], {
+      unchangedSets: [],
+      trace: [{ path: at('other'), verb: 'set', readKeys: [] }],
+      overwrite: { ns: { other: 1 } },
+    });
+    expect(recordEvaluations(scope).latest(at('wait')).status).toBe('evaluated');
+    // A changed object can carry the previous boolean without computing it.
+    Object.assign(commitLog[4], {
+      trace: [{ path: 'ns', verb: 'set', readKeys: [] }],
+      overwrite: { ns: { latency: 805, limit: 750, wait: true, other: 1 } },
+    });
+    expect(recordEvaluations(scope).latest(at('wait')).status).toBe('unknown');
   });
   it('does not accept an earlier set when a merge supersedes it', () => {
     const { scope, commitLog } = saved();
