@@ -11,7 +11,7 @@ export interface DerivationKey {
 
 export type DerivationOperand = DerivationKey | { readonly literal: true; readonly value?: number };
 
-/** One numeric rule. The committed set holds the sole result, a boolean or null. */
+/** One numeric rule. Its changed or unchanged assignment carries the boolean or null result. */
 export interface Derivation {
   readonly version: 1;
   readonly op: 'gt' | 'gte' | 'lt' | 'lte';

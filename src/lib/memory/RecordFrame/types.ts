@@ -2,14 +2,16 @@ import type { OpVerb } from '../deltaEncoding.js';
 import type { CommitValuesMode, WriteProvenanceMode } from '../types.js';
 
 /**
- * The two dials that shape a frame's bytes: the log's value encoding and the per-row read prefix.
- * Held by reference and swapped whole (`useEncoding`), never edited — the engine hands the run's
- * frozen policy itself. The nested-read mode is captured by `useEncoding` so a retained alias
- * cannot change the selected name encoding. Absent: `'full'` values and no read prefix.
+ * Encoding policy held by reference and swapped whole (`useEncoding`).
+ * The engine hands the run's frozen policy itself. The frame captures
+ * nested-read mode and evaluation capture when the policy is selected.
+ * Defaults to full values with neither read prefixes nor evaluation capture.
  */
 export interface RecordEncoding {
   readonly commitValues: CommitValuesMode;
   readonly writeProvenance: WriteProvenanceMode;
+  /** With reads-prefix, retain final unchanged assignments beside each commit's trace. Default false. */
+  readonly captureEvaluations?: boolean;
   /**
    * Canonical, addressed read prefixes from `readTracked` / `readWithSource`.
    * Default false keeps historical user-level dotted `noteRead` keys. Silent

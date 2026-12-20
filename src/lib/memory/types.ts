@@ -101,6 +101,18 @@ export interface TraceEntry {
  */
 export type UntrackedSource = 'args' | 'env' | 'silent';
 
+/**
+ * Final set whose result matched the frame's pinned value. A plain assignment
+ * carries only a path and an empty prefix. It supersedes any earlier explanation
+ * without asserting any dependency. A comparison retains its own result and rule.
+ */
+export interface UnchangedSet {
+  readonly path: string;
+  readonly readKeys: readonly string[];
+  readonly result?: boolean | null;
+  readonly derivation?: Derivation;
+}
+
 /** The atomic bundle produced by TransactionBuffer.commit(). */
 export interface CommitBundle {
   /** Auto-assigned step index (set by EventLog.record). */
@@ -113,6 +125,12 @@ export interface CommitBundle {
   runtimeStageId: string;
   /** Chronological write log for deterministic replay. */
   trace: TraceEntry[];
+  /**
+   * Opt-in evidence beside the change rows. An empty list covers a commit
+   * without equal assignments. Null withholds unsafe or incomplete evidence.
+   * Absence gives no coverage. Replay and change queries use only the trace.
+   */
+  unchangedSets?: readonly UnchangedSet[] | null;
   /** Paths that should be redacted in UI (sensitive data). */
   redactedPaths: string[];
   /** Hard overwrite patches. */

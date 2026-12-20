@@ -1,10 +1,10 @@
 import { windowsOf } from '../../memory/windowPlacement.js';
 import { logModel } from '../../memory/logModel.js';
-import { relation } from '../../memory/keyPaths.js';
+import { ancestorNodes, relation, type WriterIndex } from '../../memory/keyPaths.js';
 import { nativeGet } from '../../memory/pathOps.js';
 import { pathSegments } from '../../record-paths/codec.js';
 import type { Derivation, DerivationKey } from '../../memory/derivation.js';
-import type { TraceEntry } from '../../memory/types.js';
+import type { TraceEntry, UnchangedSet } from '../../memory/types.js';
 import type { ExactRecordRead } from '../recordSources.js';
 import type { PreparedRecordScope } from '../recordTypes.js';
 import { spend, type RecordBudget } from '../recordValidation.js';
@@ -56,7 +56,7 @@ function bind(operand: DerivationKey, commit: number, reads: Map<string, ExactRe
   return read;
 }
 
-function ruleFor(
+export function ruleFor(
   scope: PreparedRecordScope,
   commit: number,
   row: number,
@@ -65,21 +65,21 @@ function ruleFor(
   hidden: string[],
   details: boolean,
   budget: RecordBudget,
+  unchanged?: UnchangedSet,
 ): Rule | GapCode {
   const bundle = scope.log[commit],
-    entry = bundle.trace[row],
+    entry = unchanged ?? bundle.trace[row],
     key = entry.path;
   const { left, right } = proof;
   const operands = 'key' in right ? [left, right] : [left];
   spend(budget, bundle.trace.length + hidden.length * 3 + key.length + operands.reduce((n, o) => n + o.key.length, 0));
   if (
     bundle.phase !== undefined ||
-    entry.verb !== 'set' ||
-    entry.builtOnView ||
+    (!unchanged && (bundle.trace[row].verb !== 'set' || bundle.trace[row].builtOnView)) ||
     !entry.readKeys ||
     bundle.trace.some((other, i) =>
       other.path === key
-        ? i > row || (i !== row && (other.derivation !== undefined || 'invalidDerivation' in other))
+        ? !!unchanged || i > row || (i !== row && (other.derivation !== undefined || 'invalidDerivation' in other))
         : relation(other.path, key) !== undefined,
     )
   )
@@ -99,7 +99,7 @@ function ruleFor(
     })
   )
     return 'invalid-data';
-  const answer = nativeGet(bundle.overwrite, output);
+  const answer = unchanged ? unchanged.result : nativeGet(bundle.overwrite, output);
   if (proof.outcome === 'unknown') return answer === null ? 'unavailable' : 'invalid-data';
   if (
     typeof answer !== 'boolean' ||
@@ -139,12 +139,18 @@ function ruleFor(
   return { commit, row, key, inputs, gap };
 }
 
-/** Bounded per-scope join. Only explicit positions can select a read. */
-export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudget, details: boolean): void {
-  if (!scope.log.some((c) => c.trace.some((t) => t.derivation !== undefined || 'invalidDerivation' in t))) return;
-  const index: DerivationIndex = { outputs: new Map(), uses: new Map(), gaps: new Map() };
+/**
+ * The writer model folds the log without its initial state. A parent replacement
+ * can remove a base-only leaf while that fold sees two absent values. Refuse a
+ * base explanation across such an assignment. Sibling writes remain independent.
+ */
+export function baseObscured(index: WriterIndex, key: string, before: number) {
+  return ancestorNodes(index, key).some((node) => node.positions.length > 0 && node.positions[0] < before);
+}
+
+/** Shared by change rows and distinct evaluation evidence. */
+export function eligibleReads(scope: PreparedRecordScope) {
   const reads = new Map<string, ExactRecordRead>();
-  const hidden = scope.log.flatMap((c) => c.redactedPaths);
   const model = logModel(scope.log),
     window = windowsOf(scope.log);
   for (const read of scope.readSources?.observations ?? []) {
@@ -152,9 +158,19 @@ export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudge
     // A coordinate cannot name an overwritten value or a commit outside the stage view.
     const { start, end } = window(read.readerCommitIdx);
     const origin = read.commitIdx ?? -1;
+    if (origin < 0 && baseObscured(model.index, read.path, start)) continue;
     if (origin >= end || (origin < start && model.lastWriterBefore(read.path, start) !== origin)) continue;
     reads.set(position(read.segment, read.occurrence.ordinal), read);
   }
+  return reads;
+}
+
+/** Bounded per-scope join. Only explicit positions can select a read. */
+export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudget, details: boolean): void {
+  if (!scope.log.some((c) => c.trace.some((t) => t.derivation !== undefined || 'invalidDerivation' in t))) return;
+  const index: DerivationIndex = { outputs: new Map(), uses: new Map(), gaps: new Map() };
+  const reads = eligibleReads(scope);
+  const hidden = scope.log.flatMap((c) => c.redactedPaths);
   const allowance = { left: budget.left };
   const claims = new Map<ExactRecordRead, Rule>();
   const ambiguous = new Set<Rule>();

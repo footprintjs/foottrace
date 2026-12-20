@@ -18,7 +18,8 @@ import { captureFor } from '../read-sources/bindings.js';
  *      names are names: no redaction reads them, and no encoding (`commitValues`) changes them.
  *      Last come `beganAt` and `sawUntil`, what the frame saw of the log ({@link seenOf}), and
  *      `viewAt`, when its view was pinned ({@link viewOf}), each only when it says something: the
- *      frame knows them, the engine does not supply them.
+ *      frame knows them, the engine does not supply them. Opted-in frames then append
+ *      `unchangedSets`, independently of all change and replay fields.
  *   4. `about` goes to the log BESIDE the bundle, read with the names; it is never in the bundle, so
  *      it moves no byte of the log, the mirror or live state.
  *
@@ -57,6 +58,8 @@ export interface CommitTargets {
   state: SharedMemory;
   mirror?: SharedMemory;
   log?: EventLog;
+  /** Pinned log length when retaining unchanged assignments. Absent when disabled. */
+  evaluationAt?: number;
 }
 
 type Names = Pick<
@@ -83,7 +86,10 @@ export function recordCommit(
   const about = stamp.about;
   const seen = seenOf(into.log?.length, beganAt, sawUntil);
   if (payload === undefined) {
-    into.log?.record(bundleOf({}, {}, [], [], names, seen, undefined), about);
+    if (!into.log) return;
+    const bundle = bundleOf({}, {}, [], [], names, seen, undefined);
+    if (into.evaluationAt !== undefined) bundle.unchangedSets = [];
+    into.log.record(bundle, about);
     return;
   }
   const { redactedPaths, trace } = payload;
@@ -96,6 +102,12 @@ export function recordCommit(
   into.mirror?.applyPatch(overwrite, updates, trace);
   if (!into.log) return;
   const bundle = bundleOf(overwrite, updates, [...redactedPaths], trace, names, seen, viewOf(into.log.length, viewAt));
+  if (into.evaluationAt !== undefined) {
+    // The net-change comparison used the pinned view. A sibling could have
+    // changed a dropped assignment's value before this commit landed.
+    const equal = payload.unchangedSets ?? null;
+    bundle.unchangedSets = equal?.length && into.evaluationAt !== into.log.length ? null : equal;
+  }
   into.log.record(bundle, about);
   if (capture && capture === captureFor(into.log) && sourceClock !== undefined && bundle.idx !== undefined) {
     capture.confirm(sourceClock, bundle.idx, trace, redactedPaths);

@@ -1,12 +1,11 @@
 import { type Lossy, type Rows, lossyFamilies } from './admission.js';
 import { deltaRows } from './deltaRows.js';
-import type { Derivation } from './derivation.js';
-import { attachDerivations, hiddenDerivedOutputs } from './derivedWrites.js';
+import { attachDerivations, hiddenDerivedOutputs, type StagedDerivation } from './derivedWrites.js';
 import { changeOnlyRows, fullRowsValue } from './fullRows.js';
 import { type Staged, survivingRedactedPaths } from './staged.js';
-import type { CommitValuesMode } from './types.js';
+import type { CommitBundle, CommitValuesMode } from './types.js';
 
-export type Encoded = Rows & { redactedPaths: Set<string> };
+export type Encoded = Rows & { redactedPaths: Set<string> } & Pick<CommitBundle, 'unchangedSets'>;
 
 type Layout = (lossy: Lossy | undefined) => Rows;
 
@@ -103,7 +102,8 @@ export function encodeStaged(
   staged: Staged,
   mode: CommitValuesMode,
   address: readonly string[],
-  proofs?: ReadonlyMap<string, Derivation>,
+  proofs?: ReadonlyMap<string, StagedDerivation>,
+  captureEvaluations = false,
 ): Encoded {
   const count = staged.ops.length;
   const build = mode === 'delta' ? delta(staged) : full(staged);
@@ -112,11 +112,18 @@ export function encodeStaged(
   const rows = lossy === undefined ? candidate : build(lossy);
   const hidden = hiddenDerivedOutputs(proofs, staged.redactedPaths);
   const marks = hidden.length ? new Set([...staged.redactedPaths, ...hidden]) : staged.redactedPaths;
-  // Encoding can invoke a getter. Withhold attribution if it changed the input ops.
-  if (proofs?.size && count === staged.ops.length) attachDerivations(staged, proofs, marks, rows.trace, lossy);
   const redactedPaths = survivingRedactedPaths(marks, new Set(rows.trace.map((t) => t.path)));
   // The bundle's key order is `recordCommit`'s. A direct caller keeps this same order.
-  return { overwrite: rows.overwrite, updates: rows.updates, redactedPaths, trace: rows.trace };
+  const encoded: Encoded = { overwrite: rows.overwrite, updates: rows.updates, redactedPaths, trace: rows.trace };
+  // Encoding can invoke a getter. Withhold attribution if it changed the input ops.
+  if (proofs?.size || captureEvaluations) {
+    const equal =
+      count === staged.ops.length
+        ? attachDerivations(staged, proofs, marks, rows.trace, lossy, captureEvaluations)
+        : null;
+    if (captureEvaluations) encoded.unchangedSets = equal;
+  }
+  return encoded;
 }
 
 /**

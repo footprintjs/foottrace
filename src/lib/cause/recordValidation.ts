@@ -39,9 +39,9 @@ export interface RecordBudget {
 export function dataCopy(
   value: unknown,
   budget: RecordBudget,
-  options: { separatelyReadKey?: string; allowShared?: boolean; operandBudget?: RecordBudget } = {},
+  options: { separatelyReadKeys?: readonly string[]; allowShared?: boolean; operandBudget?: RecordBudget } = {},
 ): unknown {
-  const { separatelyReadKey, allowShared } = options;
+  const { separatelyReadKeys, allowShared } = options;
   const leaf = (v: unknown): boolean => v === null || typeof v !== 'object';
   const check = (v: unknown, allowance: RecordBudget): void => {
     spend(allowance, 1);
@@ -88,11 +88,11 @@ export function dataCopy(
     try {
       // The optional evidence's descriptor is read by its own admission, even when it throws.
       keys =
-        from === value && separatelyReadKey !== undefined
+        from === value && separatelyReadKeys !== undefined
           ? Reflect.ownKeys(from).filter(
               (key): key is string =>
                 typeof key === 'string' &&
-                key !== separatelyReadKey &&
+                !separatelyReadKeys.includes(key) &&
                 Object.prototype.propertyIsEnumerable.call(from, key),
             )
           : Object.keys(from);

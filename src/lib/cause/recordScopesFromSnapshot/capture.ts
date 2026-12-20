@@ -66,16 +66,19 @@ export function computationBoundary(
     if (
       field(modes, 'readTracking') !== 'full' &&
       log.some((item) => {
-        const rows = field(item, 'trace');
-        return (
-          Array.isArray(rows) &&
-          rows.some((row) => {
-            const proof = field(row, 'derivation');
-            return (
-              field(field(proof, 'left'), 'value') !== undefined || field(field(proof, 'right'), 'value') !== undefined
-            );
-          })
-        );
+        return ['trace', 'unchangedSets'].some((channel) => {
+          const rows = field(item, channel);
+          return (
+            Array.isArray(rows) &&
+            rows.some((row) => {
+              const proof = field(row, 'derivation');
+              return (
+                field(field(proof, 'left'), 'value') !== undefined ||
+                field(field(proof, 'right'), 'value') !== undefined
+              );
+            })
+          );
+        });
       })
     )
       return false;

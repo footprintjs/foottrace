@@ -62,6 +62,8 @@ import { observeFrameCommit, type CommitAttempt, type CommitObservation } from '
 import { resetLocationCandidate, type LocatedRead } from './readLocation.js';
 
 export class RecordFrame {
+  static readonly supportsEvaluations = true;
+  #captureEvaluations = false;
   /** Live committed state — the heap every frame of the run shares. */
   readonly state: SharedMemory;
   /** The log the frame's commits land on, when the run keeps one. */
@@ -70,7 +72,7 @@ export class RecordFrame {
   private _mirror?: SharedMemory;
   /** Where the frame reads and writes (law 1). */
   private _address: readonly string[];
-  /** The two dials (law 4, 5); absent → the record's defaults. */
+  /** Encoding policy (laws 4 and 5). */
   private encoding?: RecordEncoding;
   /** Selected name encoding, owned separately from the producer's policy reference. */
   private nestedReadTracking = false;
@@ -136,6 +138,8 @@ export class RecordFrame {
     const nestedReadTracking = encoding.nestedReadTracking === true;
     if (this.readKeysCanonical !== undefined && this.readKeysCanonical !== nestedReadTracking)
       throw new TypeError('Read-key encoding cannot change after prefix capture');
+    const own = (name: keyof RecordEncoding) => Object.getOwnPropertyDescriptor(encoding, name)?.value;
+    this.#captureEvaluations = own('captureEvaluations') === true && own('writeProvenance') === 'reads-prefix';
     this.encoding = encoding;
     this.nestedReadTracking = nestedReadTracking;
   }
@@ -223,19 +227,13 @@ export class RecordFrame {
    * Private since C4: every write goes through {@link write}, so the scrub travels with the op.
    */
   private getTransactionBuffer(): TransactionBuffer {
-    // A write after a commit starts a new round. The round the commit ended is released first, so
-    // the new buffer is built on committed state as it stands now. Kept, the emptied buffer would
-    // diff against the base from BEFORE that commit: a write that restored the old value compared
-    // equal to it and was dropped. (The engine releases after every commit; this is for a writer
-    // that did not.)
+    // Start a fresh round even if the caller skipped release. Reusing the old diff base
+    // could drop a write that restores the value from before the previous commit.
     if (this.#committed) this.release();
     if (!this.buffer) {
-      // Per-write provenance (#P1): hand the buffer a live view of this frame's read prefix —
-      // evaluated AT EACH WRITE, so each staged op captures exactly the reads that preceded it.
+      // Each staged op captures the read prefix as it stood at that write.
       const readKeysProvider =
         this.encoding?.writeProvenance === 'reads-prefix' ? () => [...(this.readKeys ?? [])] : undefined;
-      // The frame's address (9.30.0: the admitted record reads the containers there as where the
-      // stage writes, never as a value it read).
       const base = this.firstTouch();
       const source = this.#sourceFrame?.staging;
       source?.beginMutation();
@@ -256,6 +254,7 @@ export class RecordFrame {
                     }
                   : undefined
             : undefined,
+          this.#captureEvaluations,
         );
         // A getter may have constructed another buffer which this native assignment abandons.
         if (this.buffer || this.#sourceFrame?.staging !== source) {
@@ -541,10 +540,11 @@ export class RecordFrame {
   }
 
   #commit(stampOf: () => CommitStamp, attempt?: CommitAttempt): void {
+    const evaluationAt = this.#captureEvaluations ? this.#pinnedAt ?? this.log?.length : undefined;
     const payload = this.buffer?.commit();
     // View dating is independent of the step's reads. See RecordFrame/README.md.
     const viewAt = payload?.trace.some(isViewRow) ? this.#pinnedAt : undefined;
-    const into = { state: this.state, mirror: this._mirror, log: this.log };
+    const into = { state: this.state, mirror: this._mirror, log: this.log, evaluationAt };
     recordCommit(payload, stampOf(), into, this.#beganAt, this.#sawUntil, viewAt, attempt);
     this.#committed = true;
   }

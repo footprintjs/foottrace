@@ -22,9 +22,25 @@ fields. Only a write using the read-prefix policy can carry that proof.
 and removes it on replacement or discard. `encodeStaged.ts` selects the full
 or delta layout and admits the rows as before. `derivedWrites.ts` attaches a
 surviving proof to the last admitted set for that path, before the sink sees
-the commit. No-op writes, overlaps, repaired families and protected paths
-withhold it. The answer lives only in the ordinary write. The cause reader
-checks the claimed origins and timing against the saved record.
+the commit. Overlaps, repaired families and protected paths withhold it.
+For a changed result the answer lives only in the ordinary write. The cause
+reader checks the claimed origins and timing against the saved record.
+
+With `captureEvaluations: true` and `writeProvenance: 'reads-prefix'`, each
+commit also carries `unchangedSets`. A repeated comparison can produce the
+same answer from different inputs. The final assignment for each unchanged
+path carries its result, detached rule and prefix at that write. A plain
+replacement carries the path and an empty prefix, so no earlier comparison
+can explain it. These entries never enter replay, change queries or patches.
+The writer uses the staged scalar and existing change verdict without
+reading state or the caller's values again.
+
+An empty list covers a commit without unchanged assignments, including a
+read-only step. A missing field gives no coverage. A null field withholds
+the whole list when a dropped write is unsafe to report. Examples include
+privacy marks, overlapping paths, unsupported verbs, a stale pinned view
+or a getter staging another write during encoding. This prevents a reader
+from falling back to an earlier answer when the latest write is uncertain.
 
 Operand marks apply even when provenance is off. A same-frame mark acquired
 after a comparison also protects its winning output, including when the

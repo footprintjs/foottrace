@@ -64,6 +64,7 @@ export function prepareRecordScope(
   maximumScopes = 32,
   sourceLinkPolicyIsSet = false,
   includeComparisonValues = false,
+  onBundle?: (raw: unknown) => void,
 ): PreparedRecordScope {
   if (addressKey(addressOf(recordOwn(value, 'address'))) !== addressKey(address)) throw new RecordRefusal();
   const budget = { left: maximumFields },
@@ -71,6 +72,7 @@ export function prepareRecordScope(
   const firstExecutions = new Set<string>();
   const outsideByExecution = new Map<string, OutsideInputAdmission>();
   const log = prepareRecordLog(recordOwn(value, 'commitLog'), maximumCommits, budget, (raw, bundle) => {
+    onBundle?.(raw);
     if (!firstExecutions.has(bundle.runtimeStageId)) {
       firstExecutions.add(bundle.runtimeStageId);
       if (bundle.phase === undefined) {
@@ -110,7 +112,7 @@ export function prepareRecordScope(
   const sources = recordOwn(value, 'readSources');
   const segments = recordOwn(value, 'derivationSources');
   const readSources =
-    segments !== undefined && log.some((c) => c.trace.some((t) => t.derivation))
+    segments !== undefined && (onBundle !== undefined || log.some((c) => c.trace.some((t) => t.derivation)))
       ? segmentSources(segments, address, log, recordOwn(value, 'initialState'), budget)
       : prepareReadSources(
           sources,
