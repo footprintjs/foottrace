@@ -346,6 +346,31 @@ describe('unknown computation with one surviving input', () => {
     return { ...f, graph, key };
   }
 
+  it.each(['stale', 'outside', 'pinned'])('checks the surviving source against its %s read window', async (mode) => {
+    const { graph, key, log } = partial();
+    log[1].trace.push({ path: 'queuedMs', verb: 'set', readKeys: [] });
+    log[1].overwrite.queuedMs = 502;
+    if (mode === 'pinned') Object.assign(log[2], { beganAt: 1 });
+    if (mode === 'outside') Object.assign(log[2], { beganAt: 0 });
+    const result = await graph().parents(key(2), ctx);
+    expect(result.complete).toBe(false);
+    expect(result.edges.map((e) => e.nodeId)).toEqual(mode === 'pinned' ? [key(0)] : []);
+  });
+
+  it.each(['missing', 'available'])('does not manufacture a writer for a %s base input', async (mode) => {
+    const { graph, key, log, scope, occurrences: o } = partial();
+    const i = mode === 'missing' ? 1 : 0;
+    const field = i ? 'waitLimitMs' : 'queuedMs';
+    scope.initialState = { [field]: i ? null : 805 };
+    log[i].trace = log[i].trace.filter((t) => t.path !== field);
+    delete log[i].overwrite[field];
+    Object.assign(o[i + 1], { source: { kind: 'base', base: 1 } });
+    if (i) Object.assign(scope.readSources.record, { status: 'captured', gaps: [] });
+    const result = await graph().parents(key(2), ctx);
+    expect(result.complete).toBe(false);
+    expect(result.edges.map((e) => e.nodeId)).toEqual(i ? [key(0)] : []);
+  });
+
   for (const side of ['left', 'right'] as const)
     for (const explicitNull of [true, false]) {
       it('retains the exact read but no comparison for ' + side + ' missing, null=' + explicitNull, async () => {
