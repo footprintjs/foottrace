@@ -267,6 +267,8 @@ Enable `writeProvenance: 'reads-prefix'` in the producer for precise per-write q
 
 The `/cause` door provides typed ESM and CommonJS exports. Use `import { explain } from 'foottrace/cause'` in ESM or `const { explain } = require('foottrace/cause')` in CommonJS. Native `import('foottrace/cause')` remains available for lazy loading.
 
+For a public Boolean decision, [check which rule selected the branch](src/lib/cause/recordScopesFromSnapshot/decision/README.md) with an authorized policy. A rule position and known rule order together reveal the Boolean. Conflicting rule labels or native invocation counts leave the selection unknown. The optional receipt omits labels. Keep ordinary scope data private because it can include labels and values.
+
 For recordings with capture-time chart binding and native decision evidence, [inspect possible writers on skipped paths](src/lib/cause/skippedWriters/README.md).
 
 ```ts
