@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.0 — 2026-12-20
+
+### Added
+
+- Opt in to a matching rule and direct branch for a saved root Boolean decision by supplying a public decision policy. Unsupported, missing and conflicting evidence leaves the match unknown. Default output is unchanged.
+
 ## 4.1.1 — 2026-12-20
 
 ### Fixed
