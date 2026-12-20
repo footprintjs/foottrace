@@ -1,4 +1,5 @@
 import { recordName, recordOwn } from '../../../evidence/recordData.js';
+import type { ReadSourceOccurrence } from '../../../read-sources/types.js';
 import { nativeExecution } from '../../../ids/nativeExecution.js';
 import { logModel } from '../../../memory/logModel.js';
 import { windowsOf } from '../../../memory/windowPlacement.js';
@@ -37,6 +38,9 @@ export interface DecisionQuery {
   parent?: unknown;
   child?: unknown;
   displayName?: string;
+  event?: unknown;
+  recordedDeps?: unknown;
+  snapshot?: unknown;
   withheld?: boolean;
 }
 
@@ -65,7 +69,14 @@ export function decisionQuery(options: unknown): DecisionQuery | undefined {
 
 // Support only the evaluated prefix of a complementary two-rule table. Missing
 // suffixes say nothing about the unevaluated rules. Do not infer a winner from order.
-function winner(scope: RecordScope, policy: BooleanDecisionPolicy, chosen: string, actual: boolean) {
+function winner(
+  scope: RecordScope,
+  policy: BooleanDecisionPolicy,
+  chosen: string,
+  actual: boolean,
+  q: DecisionQuery,
+  entryId: string,
+) {
   const decision = recordOwn(scope.decisionEvidence, policy.runtimeStageId) as
     | import('../../../run-evidence/kinds.js').StoredDecisionEvidence
     | undefined;
@@ -89,22 +100,39 @@ function winner(scope: RecordScope, policy: BooleanDecisionPolicy, chosen: strin
       rule.matched !== (i === rules.length - 1)
     )
       return;
-    if (rule.matched && rule.branch === chosen) return i === 0 ? 0 : 1;
+    if (rule.matched && rule.branch === chosen) {
+      // The recorder copies the winning label onto the event and control edge.
+      // Those private strings can veto a match but cannot prove one.
+      if (field(q.event, 'ruleLabel') !== rule.label || field(field(q.recordedDeps, entryId), 'label') !== rule.label)
+        return;
+      const legacyLabel = field(field(field(q.snapshot, 'controlDeps'), entryId), 'label');
+      if (legacyLabel !== undefined && legacyLabel !== rule.label) return;
+      return i === 0 ? 0 : 1;
+    }
   }
   return;
 }
 
-function consistentCounts(parent: unknown, n: number): boolean {
-  const calls = field(parent, 'readSourceInvocations');
-  if (calls !== undefined && calls !== 1) return false;
-  const counts = field(parent, 'readSourceCounts');
+// One admitted owner, one attempt. Retained counters are optional cross-checks.
+// A source can itself read base values. Only the deciding reads must be committed.
+function consistentCounts(node: unknown, id: string, occurrences: readonly ReadSourceOccurrence[]): boolean {
+  for (const key of ['nativeInvocations', 'readSourceInvocations']) {
+    if (plain(node) && Object.hasOwn(node, key) && field(node, key) !== 1) return false;
+  }
+  const counts = field(node, 'readSourceCounts');
   if (counts === undefined) return true;
   const kinds = field(counts, 'kinds');
+  const byKind = { base: 0, committed: 0, staged: 0, unavailable: 0 };
+  let n = 0;
+  for (const read of occurrences)
+    if (read.runtimeStageId === id) {
+      n++;
+      byKind[read.source.kind]++;
+    }
   return (
     field(counts, 'observed') === n &&
     field(counts, 'retained') === n &&
-    field(kinds, 'committed') === n &&
-    ['base', 'staged', 'unavailable'].every((k) => field(kinds, k) === 0)
+    Object.entries(byKind).every(([kind, count]) => field(kinds, kind) === count)
   );
 }
 
@@ -137,7 +165,7 @@ export function matchDecision(q: DecisionQuery, scope: RecordScope | undefined, 
     )
       return unknownMatch;
     const reads = readSources.byOwner.get(deciderId);
-    if (!reads?.length || reads.length > 2 || !consistentCounts(q.parent, reads.length)) return unknownMatch;
+    if (!reads?.length || reads.length > 2) return unknownMatch;
     const { readerCommitIdx: deciderCommitIdx, commitIdx: sourceCommitIdx, occurrence } = reads[0];
     const entryCommitIdx = log.findIndex((b) => b.runtimeStageId === entryId);
     if (sourceCommitIdx === undefined || sourceCommitIdx >= deciderCommitIdx || entryCommitIdx <= deciderCommitIdx)
@@ -162,12 +190,13 @@ export function matchDecision(q: DecisionQuery, scope: RecordScope | undefined, 
       return unknownMatch;
     const window = windowsOf(log);
     let previousExecution = -1;
-    const executions = scope.readSources?.executions;
-    if (!executions) return unknownMatch;
+    if (!scope.readSources) return unknownMatch;
+    const { executions, record } = scope.readSources;
     for (const index of [sourceCommitIdx, deciderCommitIdx, entryCommitIdx]) {
       const { stageId, runtimeStageId } = log[index];
       const execution = nativeExecution(runtimeStageId);
       const node = q.tree?.get(runtimeStageId);
+      if (!consistentCounts(node, runtimeStageId, record.occurrences)) return unknownMatch;
       const label = field(scope.commitLog[index], 'stage');
       if (label !== undefined && label !== field(node, 'name')) return unknownMatch;
       if (
@@ -225,7 +254,7 @@ export function matchDecision(q: DecisionQuery, scope: RecordScope | undefined, 
       field(field(q.parent, 'stageReads'), key) !== actual
     )
       return unknownMatch;
-    const i = winner(scope, q.policy, entry.stageId, actual);
+    const i = winner(scope, q.policy, entry.stageId, actual, q, entryId);
     if (
       i === undefined ||
       reads.length !== i + 1 ||
