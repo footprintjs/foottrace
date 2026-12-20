@@ -5,7 +5,8 @@ import { nativeGet } from '../../memory/pathOps.js';
 import { pathSegments } from '../../record-paths/codec.js';
 import type { Derivation, DerivationKey } from '../../memory/derivation.js';
 import type { TraceEntry, UnchangedSet } from '../../memory/types.js';
-import type { ExactRecordRead } from '../recordSources.js';
+import { survivingRead, type PartialRead } from './missing.js';
+import type { ExactRecordRead, ReadPosition } from '../recordSources.js';
 import type { PreparedRecordScope } from '../recordTypes.js';
 import { spend, type RecordBudget } from '../recordValidation.js';
 import type { GapCode } from '../types.js';
@@ -23,6 +24,7 @@ export interface Rule {
   readonly gap?: GapCode;
 }
 export interface DerivationIndex {
+  readonly partial: Map<number, Map<string, ExactRecordRead>>;
   readonly outputs: Map<number, Map<string, Rule>>;
   readonly uses: Map<ExactRecordRead, Rule[]>;
   readonly gaps: Map<number, Map<string, GapCode>>;
@@ -168,12 +170,20 @@ export function eligibleReads(scope: PreparedRecordScope) {
 /** Bounded per-scope join. Only explicit positions can select a read. */
 export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudget, details: boolean): void {
   if (!scope.log.some((c) => c.trace.some((t) => t.derivation !== undefined || 'invalidDerivation' in t))) return;
-  const index: DerivationIndex = { outputs: new Map(), uses: new Map(), gaps: new Map() };
+  const index: DerivationIndex = { partial: new Map(), outputs: new Map(), uses: new Map(), gaps: new Map() };
   const reads = eligibleReads(scope);
   const hidden = scope.log.flatMap((c) => c.redactedPaths);
   const allowance = { left: budget.left };
-  const claims = new Map<ExactRecordRead, Rule>();
-  const ambiguous = new Set<Rule>();
+  const claims = new Map<ReadPosition, Rule | PartialRead>();
+  const ambiguous = new Set<Rule | PartialRead>();
+  const partial: PartialRead[] = [];
+  const claim = (source: ReadPosition, item: Rule | PartialRead) => {
+    const prior = claims.get(source);
+    if (prior) {
+      ambiguous.add(prior);
+      ambiguous.add(item);
+    } else claims.set(source, item);
+  };
   const candidates: Rule[] = [];
   scope.log.forEach((bundle, commit) =>
     bundle.trace.forEach((entry: TraceEntry, row) => {
@@ -188,16 +198,19 @@ export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudge
       }
       if (typeof rule === 'string') {
         put(index.gaps, commit, entry.path, rule);
+        // Only a structurally admitted null assignment can retain a read.
+        if (rule === 'unavailable' && entry.derivation?.reason === 'missing') {
+          const item = survivingRead(scope, commit, entry, reads);
+          if (item) {
+            partial.push(item);
+            claim(item.source, item);
+            claim(item.other, item);
+          }
+        }
         return;
       }
       candidates.push(rule);
-      for (const { source } of rule.inputs) {
-        const prior = claims.get(source);
-        if (prior) {
-          ambiguous.add(prior);
-          ambiguous.add(rule);
-        } else claims.set(source, rule);
-      }
+      for (const { source } of rule.inputs) claim(source, rule);
     }),
   );
   // A second call must read again. Reject both claims instead of trusting log order.
@@ -208,6 +221,10 @@ export function indexDerivations(scope: PreparedRecordScope, budget: RecordBudge
     }
     put(index.outputs, rule.commit, rule.key, rule);
     for (const { source } of rule.inputs) index.uses.set(source, [rule]);
+  }
+  for (const item of partial) {
+    if (ambiguous.has(item)) put(index.gaps, item.commit, item.key, 'invalid-data');
+    else put(index.partial, item.commit, item.key, item.source);
   }
   scope.derivations = index;
 }

@@ -305,3 +305,128 @@ describe('consistency checks at graph admission', () => {
     }
   });
 });
+
+describe('unknown computation with one surviving input', () => {
+  function partial(side: 'left' | 'right' = 'right', explicitNull = false) {
+    const f = fixture();
+    const { log, row, sources, occurrences } = f;
+    const missing = side === 'left' ? 0 : 1;
+    const reason = 'undefined-presence-unknown';
+    Object.assign(row, { outcome: 'unknown', reason: 'missing' });
+    Reflect.deleteProperty(row[side], 'value');
+    log[2].overwrite.timedOut = null;
+    if (explicitNull) log[missing].overwrite[row[side].key] = null;
+    else {
+      log[missing].trace = [];
+      log[missing].overwrite = {};
+      Object.assign(occurrences[missing], { source: { kind: 'unavailable', reason } });
+      Object.assign(sources.record, { gaps: [{ reason, count: 1, exact: true }], status: 'partial' });
+    }
+    // A real earlier lookup cannot stand in for either operand.
+    log[0].overwrite.quoteLimit = 930;
+    log[0].trace.push({ path: 'quoteLimit', verb: 'set', readKeys: [] });
+    log[2].trace[0].readKeys.unshift('quoteLimit');
+    row.left.ordinal++;
+    row.right.ordinal++;
+    occurrences.forEach((x) => x.ordinal++);
+    occurrences.unshift({
+      ...occurrences[0],
+      key: 'quoteLimit',
+      ordinal: 1,
+      source: { kind: 'committed', commitIdx: 0 },
+    });
+    const graph = () =>
+      createRecordGraph([JSON.parse(JSON.stringify(f.scope)) as RecordScope], { includeComparisonValues: true });
+    const key = (i: number) =>
+      graph().nodeId(address, {
+        runtimeStageId: log[i].runtimeStageId,
+        commitIdx: i,
+        key: ['queuedMs', 'waitLimitMs', 'timedOut'][i],
+      });
+    return { ...f, graph, key };
+  }
+
+  for (const side of ['left', 'right'] as const)
+    for (const explicitNull of [true, false]) {
+      it('retains the exact read but no comparison for ' + side + ' missing, null=' + explicitNull, async () => {
+        const { graph, key } = partial(side, explicitNull);
+        const i = side === 'left' ? 1 : 0,
+          g = graph();
+        const walk = (await explain(g, key(2), { includeBackward: true })).backward!;
+        expect(walk.confidence).toBe('incomplete');
+        expect(walk.gaps.map((g) => g.code)).toContain('unavailable');
+        expect(walk.edges.map(classifyEdge)).toEqual(['read']);
+        expect(walk.edges[0]).toMatchObject({
+          from: key(2),
+          to: key(i),
+          attribution: 'stage',
+          evidence: ['commit:' + i, 'read:' + (i + 2), 'compare#2@1'],
+        });
+        expect(JSON.stringify(walk)).not.toMatch(/805|750|930|quoteLimit|comparisons|derivationRow/);
+        const forward = await g.children(key(i), ctx);
+        expect(forward.edges.map(classifyEdge)).toEqual(['read']);
+        expect(forward.edges[0].nodeId).not.toBe(key(2));
+      });
+    }
+
+  it.each([
+    'absent',
+    'wrong-name',
+    'other-segment',
+    'old-attempt',
+    'other-frame',
+    'hidden-input',
+    'hidden-missing',
+    'hidden-output',
+    'false-detail',
+    'edited-null',
+    'bad-prefix',
+    'discard',
+    'overwritten',
+    'unknown-op',
+    'invalid',
+    'other-gap',
+    'failed',
+    'duplicate-claim',
+    'wrong-order',
+    'wrong-answer',
+    'wrong-value',
+    'missing-position',
+    'no-sources',
+  ])('does not infer a surviving operand from %s', async (mode) => {
+    const { graph, key, occurrences: o, sources, row, log, scope } = partial('right', mode === 'edited-null');
+    if (mode === 'absent') o.pop();
+    if (mode === 'wrong-name') row.left.key = 'quoteLimit';
+    if (mode === 'other-segment') row.right.segment = 2;
+    if (mode === 'old-attempt') sources.executions[0].attemptIds.push('compare#2@2');
+    if (mode === 'other-frame') o[2].frame = 2;
+    if (mode === 'hidden-input') log[0].redactedPaths = ['queuedMs'];
+    if (mode === 'hidden-missing') log[1].redactedPaths = ['waitLimitMs'];
+    if (mode === 'hidden-output') log[2].redactedPaths = ['timedOut'];
+    if (mode === 'false-detail') row.right.value = 7;
+    if (mode === 'edited-null') log[1].overwrite.waitLimitMs = 'oops';
+    if (mode === 'bad-prefix') log[2].trace[0].readKeys.pop();
+    if (mode === 'discard') o[1].disposition = 'discarded';
+    if (mode === 'overwritten') log[2].trace.push({ path: 'timedOut', verb: 'set', readKeys: [] });
+    if (mode === 'unknown-op') row.op = 'gle';
+    if (mode === 'invalid') Object.assign(row, { reason: 'invalid' });
+    if (mode === 'other-gap') Object.assign(o[2].source, { reason: 'budget-exhausted' });
+    if (mode === 'failed') sources.record.status = 'failed';
+    if (mode === 'duplicate-claim') {
+      log[2].overwrite.flag = null;
+      log[2].trace.push({ ...log[2].trace[0], path: 'flag' });
+    }
+    if (mode === 'wrong-order') {
+      [o[1], o[2]] = [o[2], o[1]];
+      o[1].ordinal = row.right.ordinal = 2;
+      o[2].ordinal = row.left.ordinal = 3;
+    }
+    if (mode === 'wrong-answer') log[2].overwrite.timedOut = false;
+    if (mode === 'wrong-value') row.left.value = 1;
+    if (mode === 'missing-position') Reflect.deleteProperty(row.right, 'ordinal');
+    if (mode === 'no-sources') Reflect.deleteProperty(scope, 'readSources');
+    const parents = await graph().parents(key(2), ctx);
+    expect(parents.edges).toEqual([]);
+    expect(parents.complete).toBe(false);
+  });
+});

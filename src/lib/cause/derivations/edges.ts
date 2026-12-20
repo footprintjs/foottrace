@@ -82,7 +82,16 @@ export function projectOutput(
   if (!rule && !gap) return inspection;
   const gaps = inspection.gaps.slice();
   if (gap && !gaps.some((g) => g.code === gap)) gaps.push({ code: gap, evidence: [] });
-  const edges = inspection.adjacency.edges.filter((e) => e.kind === 'control');
+  // Keep a bounded, already admitted stage edge. No virtual rule, values or comparison.
+  const partial = gap === 'unavailable' ? scope.derivations.partial.get(commitIndex)?.get(identity.key) : undefined;
+  const edges = inspection.adjacency.edges.filter(
+    (e) =>
+      e.kind === 'control' ||
+      (partial &&
+        e.attribution === 'stage' &&
+        e.evidence.includes('read:' + partial.occurrence.ordinal) &&
+        e.evidence.includes('commit:' + partial.commitIdx)),
+  );
   if (rule) {
     const edge = derived(scope, rule, true);
     if (edge.nodeId === 'record:invalid') gaps.push({ code: 'invalid-data', evidence: [] });
