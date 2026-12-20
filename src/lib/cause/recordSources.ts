@@ -33,17 +33,22 @@ export interface RecordReadSources {
   readonly record: ReadSourceSnapshot;
   readonly executions: readonly ReadSourceExecution[];
 }
-export interface ExactRecordRead {
+export interface ReadPosition {
   readonly occurrence: ReadSourceOccurrence;
   readonly segment: number;
   readonly winner: boolean;
-  readonly numeric?: number;
   readonly path: string;
-  readonly commitIdx?: number;
-  readonly rowIdx?: number;
   readonly readerCommitIdx: number;
 }
+export interface ExactRecordRead extends ReadPosition {
+  readonly numeric?: number;
+  readonly isNull?: true;
+  readonly commitIdx?: number;
+  readonly rowIdx?: number;
+}
 export interface PreparedReadSources {
+  /** Unavailable positions can corroborate a missing operand, never a source. */
+  readonly unavailable?: ReadonlyMap<number, ReadPosition>;
   readonly observations: readonly ExactRecordRead[];
   readonly owners: ReadonlySet<string>;
   readonly byOwner: ReadonlyMap<string, readonly ExactRecordRead[]>;
@@ -118,7 +123,8 @@ export function prepareReadSources(
       bindings.set(id, { stateAddress, attempts: new Set(attempts), winner });
     }
     const observations: ExactRecordRead[] = [],
-      confirmed = new Map<string, { numeric?: number } | false>();
+      confirmed = new Map<string, { numeric?: number; isNull?: true } | false>();
+    let unavailable: Map<number, ReadPosition> | undefined;
     const privacy = new Map<string, boolean>();
     const redactions = log.flatMap((bundle) => bundle.redactedPaths);
     const privacyCost = redactions.reduce((n, path) => n + path.length + 1, 1);
@@ -165,6 +171,9 @@ export function prepareReadSources(
         }
         const source = occurrence.source;
         if (source.kind === 'unavailable') {
+          if (winner && source.reason === 'undefined-presence-unknown') {
+            (unavailable ??= new Map()).set(occurrence.ordinal, { occurrence, path, readerCommitIdx, segment, winner });
+          }
           addGap(sourceGapCodes[source.reason]);
           continue;
         }
@@ -184,7 +193,7 @@ export function prepareReadSources(
             readerCommitIdx,
             segment,
             winner,
-            ...(typeof actual === 'number' ? { numeric: actual } : {}),
+            ...(typeof actual === 'number' ? { numeric: actual } : actual === null ? { isNull: true as const } : {}),
           });
           continue;
         }
@@ -212,6 +221,8 @@ export function prepareReadSources(
             scalar(result.value) && !result.basis.includes('redacted')
               ? typeof result.value === 'number'
                 ? { numeric: result.value }
+                : result.value === null
+                ? { isNull: true }
                 : {}
               : false;
           confirmed.set(cacheKey, exact);
@@ -240,7 +251,7 @@ export function prepareReadSources(
     }
     // An optional binding without a known authorized attempt cannot establish empty execution coverage.
     const owners = new Set([...bindings].filter(([, binding]) => binding.attempts.size > 0).map(([id]) => id));
-    return { observations, owners, byOwner, byCommit, gaps };
+    return { observations, owners, byOwner, byCommit, gaps, unavailable };
   } catch (error) {
     return {
       observations: [],
