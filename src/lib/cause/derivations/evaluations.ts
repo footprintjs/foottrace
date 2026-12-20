@@ -20,7 +20,7 @@ import {
   type RecordBudget,
 } from '../recordValidation.js';
 import type { GapCode, NodeId } from '../types.js';
-import { eligibleReads, ruleFor, type Rule } from './index.js';
+import { baseObscured, eligibleReads, ruleFor, type Rule } from './index.js';
 import { admitUnchanged, checkClaims, assignmentTouches } from './unchanged.js';
 
 /** A comparison evaluated by a committed stage. It need not have changed the value. */
@@ -105,7 +105,10 @@ function admitted(
 
   function prior(key: string, before: number) {
     const position = model.lastWriterBefore(key, before);
-    if (position < 0) return base === undefined ? unavailable : nativeGet(base, pathSegments(key));
+    if (position < 0)
+      return base === undefined || baseObscured(model.index, key, before)
+        ? unavailable
+        : nativeGet(base, pathSegments(key));
     const change = log[position];
     spend(budget, change.trace.length);
     if (

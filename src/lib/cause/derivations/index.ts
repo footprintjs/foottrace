@@ -1,6 +1,6 @@
 import { windowsOf } from '../../memory/windowPlacement.js';
 import { logModel } from '../../memory/logModel.js';
-import { relation } from '../../memory/keyPaths.js';
+import { ancestorNodes, relation, type WriterIndex } from '../../memory/keyPaths.js';
 import { nativeGet } from '../../memory/pathOps.js';
 import { pathSegments } from '../../record-paths/codec.js';
 import type { Derivation, DerivationKey } from '../../memory/derivation.js';
@@ -139,6 +139,15 @@ export function ruleFor(
   return { commit, row, key, inputs, gap };
 }
 
+/**
+ * The writer model folds the log without its initial state. A parent replacement
+ * can remove a base-only leaf while that fold sees two absent values. Refuse a
+ * base explanation across such an assignment. Sibling writes remain independent.
+ */
+export function baseObscured(index: WriterIndex, key: string, before: number) {
+  return ancestorNodes(index, key).some((node) => node.positions.length > 0 && node.positions[0] < before);
+}
+
 /** Shared by change rows and distinct evaluation evidence. */
 export function eligibleReads(scope: PreparedRecordScope) {
   const reads = new Map<string, ExactRecordRead>();
@@ -149,6 +158,7 @@ export function eligibleReads(scope: PreparedRecordScope) {
     // A coordinate cannot name an overwritten value or a commit outside the stage view.
     const { start, end } = window(read.readerCommitIdx);
     const origin = read.commitIdx ?? -1;
+    if (origin < 0 && baseObscured(model.index, read.path, start)) continue;
     if (origin >= end || (origin < start && model.lastWriterBefore(read.path, start) !== origin)) continue;
     reads.set(position(read.segment, read.occurrence.ordinal), read);
   }

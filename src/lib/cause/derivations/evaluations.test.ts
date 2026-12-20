@@ -58,6 +58,22 @@ function saved() {
   return { scope, id, commitLog, repeat, occurrences, readSources };
 }
 
+function nested() {
+  const fixture = saved();
+  const { repeat, commitLog, occurrences, readSources } = fixture;
+  const at = (k: string) => 'ns\u001f' + k;
+  for (const entry of [...occurrences, ...readSources.executions]) Object.assign(entry, { stateAddress: ['ns'] });
+  for (const bundle of commitLog.slice(0, 3)) {
+    bundle.overwrite = { ns: bundle.overwrite };
+    bundle.trace[0].path = at(bundle.trace[0].path);
+  }
+  repeat.path = at('wait');
+  repeat.derivation.left.key = at('latency');
+  repeat.derivation.right.key = at('limit');
+  repeat.readKeys = repeat.readKeys.map(at);
+  return { ...fixture, at };
+}
+
 describe('evaluation observations are separate from state changes', () => {
   it('binds the later evaluation to its exact two inputs and original unchanged read', async () => {
     const { scope, id } = saved();
@@ -203,18 +219,50 @@ describe('evaluation observations are separate from state changes', () => {
     Object.assign(commitLog[4], { phase: 'exit' });
     expect(recordEvaluations(scope).beforeRead(id(4), id(2, 'wait')).status).toBe('unknown');
   });
-  it('a matching ancestor assignment masks a nested evaluation but a sibling does not', () => {
-    const { scope, repeat, commitLog, occurrences, readSources } = saved();
-    const at = (k: string) => 'ns\u001f' + k;
-    for (const entry of [...occurrences, ...readSources.executions]) Object.assign(entry, { stateAddress: ['ns'] });
-    for (const bundle of commitLog.slice(0, 3)) {
-      bundle.overwrite = { ns: bundle.overwrite };
-      bundle.trace[0].path = at(bundle.trace[0].path);
+  describe.each(['replace', 'delete', 'sibling'])('%s before the comparison', (operation) => {
+    function fromBase() {
+      const f = nested();
+      const sibling = operation === 'sibling';
+      const remove = operation === 'delete';
+      Object.assign(f.commitLog[0], {
+        trace: [{ path: sibling ? f.at('other') : 'ns', verb: remove ? 'delete' : 'set', readKeys: [] }],
+        overwrite: remove ? {} : { ns: { other: 1 } },
+      });
+      return { ...f, status: sibling ? 'evaluated' : 'unknown' };
     }
-    repeat.path = at('wait');
-    repeat.derivation.left.key = at('latency');
-    repeat.derivation.right.key = at('limit');
-    repeat.readKeys = repeat.readKeys.map(at);
+    it('requires the initial output to survive until an equal assignment', () => {
+      const { scope, commitLog, occurrences, at, status } = fromBase();
+      Object.assign(scope, { initialState: { ns: { wait: true } } });
+      for (const [i, key] of ['latency', 'limit'].entries()) {
+        commitLog[i + 1].trace[0].path = at(key);
+        commitLog[i + 1].overwrite = { ns: { [key]: i ? 750 : 805 } };
+        occurrences[i].source.commitIdx = i + 1;
+      }
+      occurrences.pop();
+      expect(recordEvaluations(JSON.parse(JSON.stringify(scope))).latest(at('wait')).status).toBe(status);
+    });
+    it.each([true, false])('requires both inputs to survive (changed = %s)', (changed) => {
+      const { scope, commitLog, repeat, occurrences, id, at, status } = fromBase();
+      Object.assign(scope, { initialState: { ns: { latency: 805 } } });
+      Object.assign(occurrences[0], { source: { kind: 'base', base: 1 } });
+      const writer = changed ? 3 : 2;
+      if (changed) {
+        commitLog[2].overwrite = { ns: { wait: false } };
+        Object.assign(commitLog[3], {
+          trace: [{ path: repeat.path, verb: 'set', readKeys: repeat.readKeys, derivation: repeat.derivation }],
+          overwrite: { ns: { wait: true } },
+          unchangedSets: [],
+        });
+        occurrences[2].source.commitIdx = writer;
+      }
+      const reader = recordEvaluations(JSON.parse(JSON.stringify(scope)));
+      const evidence = ['commit:' + writer, 'read:3', 'read#4@1'];
+      expect(reader.latest(at('wait')).status).toBe(status);
+      expect(reader.beforeRead(id(4), id(writer, at('wait')), evidence).status).toBe(status);
+    });
+  });
+  it('a matching ancestor assignment masks a nested evaluation but a sibling does not', () => {
+    const { scope, commitLog, at } = nested();
     commitLog[4].unchangedSets = [{ path: at('other'), readKeys: [] }];
     expect(recordEvaluations(scope).latest(at('wait')).status).toBe('evaluated');
     commitLog[4].unchangedSets = [{ path: 'ns', readKeys: [] }];
