@@ -348,3 +348,96 @@ describe('explicit decision policy on saved Boolean filters', () => {
     expect(get).not.toHaveBeenCalled();
   });
 });
+
+describe('corroborating a saved branch without revealing a rule label', () => {
+  function observed() {
+    const f = fixture(false, 0);
+    const edge = f.snapshot.recorders[0].data.controlDeps['offer#2'];
+    const nodes = [f.snapshot.executionTree, f.route, f.entry];
+    f.rules.forEach((rule, index) => Object.assign(rule, { label: index === 0 ? 'private-first' : 'private-second' }));
+    Object.assign(f.decision, { ruleLabel: 'private-second' });
+    Object.assign(edge, { label: 'private-second' });
+    nodes.forEach((node, i) => {
+      const n = i === 1 ? 2 : 0;
+      Object.assign(node, {
+        nativeInvocations: 1,
+        readSourceInvocations: 1,
+        readSourceCounts: {
+          observed: n,
+          retained: n,
+          kinds: { base: 0, committed: n, staged: 0, unavailable: 0 },
+        },
+      });
+    });
+    return { ...f, nodes, edge };
+  }
+
+  function withheld(snapshot: unknown) {
+    const { decisionMatch, ...ordinary } = recordScopesFromSnapshot(snapshot, { decisionPolicy: policy });
+    expect(ordinary).toEqual(recordScopesFromSnapshot(snapshot));
+    expect(decisionMatch).toEqual({ status: 'unknown' });
+  }
+
+  it('accepts agreeing copies without leaking their text', () => {
+    const { snapshot } = observed();
+    const answer = match(JSON.parse(JSON.stringify(snapshot)));
+    expect(answer).toEqual(match(fixture().snapshot));
+    expect(answer).toMatchObject({ status: 'matched', ruleIndex: 1 });
+    expect(JSON.stringify(answer)).not.toContain('private-');
+  });
+  it('checks the legacy label only when present', () => {
+    const { edge, snapshot } = observed();
+    const copy = { ...edge, label: 'private-second' };
+    Object.assign(snapshot, { controlDeps: { 'offer#2': copy } });
+    expect(match(snapshot)).toMatchObject({ status: 'matched', ruleIndex: 1 });
+    copy.label = 'private-first';
+    withheld(snapshot);
+  });
+  it('accepts a matching label on the first rule', () => {
+    const { rules, snapshot, decision } = fixture(true);
+    Object.assign(rules[0], { label: 'first' });
+    Object.assign(decision, { ruleLabel: 'first' });
+    Object.assign(snapshot.recorders[0].data.controlDeps['offer#2'], { label: 'first' });
+    expect(match(snapshot)).toMatchObject({ status: 'matched', ruleIndex: 0 });
+  });
+  for (const key of ['event', 'entry', 'both', 'rule'])
+    it('rejects a stale label on ' + key, () => {
+      const { decision, edge, rules, snapshot } = observed();
+      if (key === 'event' || key === 'both') Object.assign(decision, { ruleLabel: 'private-first' });
+      if (key === 'entry' || key === 'both') Object.assign(edge, { label: 'private-first' });
+      if (key === 'rule') Object.assign(rules[1], { label: 'private-first' });
+      withheld(snapshot);
+    });
+  it('refuses conflicting metadata without reading accessors', () => {
+    const { decision, edge, snapshot } = observed();
+    const get = vi.fn(() => {
+      throw Error('should not execute');
+    });
+    Object.defineProperty(decision, 'ruleLabel', { get });
+    Object.defineProperty(edge, 'label', { get });
+    withheld(snapshot);
+    expect(get).not.toHaveBeenCalled();
+  });
+  for (const [i, role] of ['writer', 'decider', 'entry'].entries()) {
+    for (const field of ['nativeInvocations', 'readSourceInvocations']) {
+      for (const n of [0, 2])
+        it('rejects ' + role + ' ' + field + ' ' + n, () => {
+          const { nodes, snapshot } = observed();
+          Object.assign(nodes[i], { [field]: n });
+          withheld(snapshot);
+        });
+    }
+    it('refuses ' + role + ' doubled counts even when they agree', () => {
+      const { nodes, snapshot } = observed();
+      Object.assign(nodes[i], { nativeInvocations: 2, readSourceInvocations: 2 });
+      withheld(snapshot);
+    });
+    it('refuses ' + role + ' counts that disagree with the saved occurrences', () => {
+      const { nodes, snapshot } = observed();
+      Object.assign(nodes[i], {
+        readSourceCounts: { observed: 1, retained: 1, kinds: { base: 0, committed: 1, staged: 0, unavailable: 0 } },
+      });
+      withheld(snapshot);
+    });
+  }
+});

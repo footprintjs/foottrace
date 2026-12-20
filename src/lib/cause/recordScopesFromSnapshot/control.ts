@@ -122,6 +122,7 @@ function project(
       try {
         if (field(row, 'defaultLabel') !== undefined) query.withheld = true;
         query.displayName = note.chosen;
+        query.event = row;
       } catch {
         query.withheld = true;
       }
@@ -132,6 +133,7 @@ function project(
 
   const deps = field(data, 'controlDeps');
   if (!plain(deps)) throw refuseRecord();
+  if (query?.policy) query.recordedDeps = deps;
   const children = Object.keys(deps);
   spend(budget, children.length);
   for (const child of children) {
@@ -179,6 +181,7 @@ export function withRecordedControl(
   try {
     const row = findRecorder(snapshot, budget);
     if (!row) return scopes;
+    if (query?.policy) query.snapshot = snapshot;
     return project(recorderData(snapshot, row, address), scopes, owners(scopes, ids, budget), budget, gaps, query);
   } catch (error) {
     gaps.push({ code: evidenceRefusalCode(error) ?? 'invalid-data', address });
