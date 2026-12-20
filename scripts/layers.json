@@ -90,6 +90,7 @@
   "src/lib/cause/derivations/edges.ts": 3,
   "src/lib/cause/comparison/record.ts": 3,
   "src/lib/cause/recordScopesFromSnapshot/control.ts": 3,
+  "src/lib/cause/recordScopesFromSnapshot/decision/match.ts": 3,
   "src/lib/cause/skippedWriters/types.ts": 0,
   "src/lib/cause/skippedWriters/reach.ts": 0,
   "src/lib/cause/skippedWriters/dispatch.ts": 0,

@@ -98,6 +98,7 @@ function project(
   owner: Map<string, Owner>,
   budget: Budget,
   gaps: Gap[],
+  query?: import('./decision/match.js').DecisionQuery,
 ) {
   const decisions = new Map<string, boolean>();
   const evidence = scopes.map(() => new Map<string, StoredDecisionEvidence>());
@@ -116,6 +117,15 @@ function project(
     const where = owner.get(id);
     if (!where) throw refuseRecord('scope-boundary');
     const note = decision(row, id, budget, scopes[where.scope].address, gaps);
+    if (query?.policy && id === query.policy.runtimeStageId && where.scope === 0 && typeof note.chosen === 'string') {
+      // The outer marker denotes an actual fallback, unlike the declared default inside evidence.
+      try {
+        if (field(row, 'defaultLabel') !== undefined) query.withheld = true;
+        query.displayName = note.chosen;
+      } catch {
+        query.withheld = true;
+      }
+    }
     decisions.set(id, note.chosen.length > 0);
     if (note.evidence) evidence[where.scope].set(id, note.evidence);
   }
@@ -162,13 +172,14 @@ export function withRecordedControl(
   scopes: readonly RecordScope[],
   ids: readonly ReadonlySet<string>[],
   gaps: Gap[],
+  query?: import('./decision/match.js').DecisionQuery,
 ): readonly RecordScope[] {
   const budget = { left: MAX_WORK };
   const address = scopes[0].address;
   try {
     const row = findRecorder(snapshot, budget);
     if (!row) return scopes;
-    return project(recorderData(snapshot, row, address), scopes, owners(scopes, ids, budget), budget, gaps);
+    return project(recorderData(snapshot, row, address), scopes, owners(scopes, ids, budget), budget, gaps, query);
   } catch (error) {
     gaps.push({ code: evidenceRefusalCode(error) ?? 'invalid-data', address });
     return scopes.map(({ controlDeps: _conflicted, ...rest }) => rest);

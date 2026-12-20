@@ -17,6 +17,14 @@ import {
   snapshotAddress,
   type Budget,
 } from './recordScopesFromSnapshot/read.js';
+import {
+  decisionQuery,
+  matchDecision,
+  unknownMatch,
+  type BooleanDecisionPolicy,
+  type DecisionMatch,
+  type DecisionQuery,
+} from './recordScopesFromSnapshot/decision/match.js';
 import { snapshotTree } from './recordScopesFromSnapshot/tree.js';
 import type { RecordFanoutCollection, RecordSubflowMount } from './recordSubflows.js';
 import type { RecordScope, RecordGraphOptions } from './recordTypes.js';
@@ -32,6 +40,8 @@ export interface SnapshotScopeGap {
 }
 
 export interface SnapshotRecordScopes {
+  /** Only when a Boolean decision policy was supplied. Never interpret absence as a negative answer. */
+  readonly decisionMatch?: DecisionMatch;
   readonly scopes: readonly RecordScope[];
   readonly gaps: readonly SnapshotScopeGap[];
 }
@@ -46,6 +56,7 @@ interface ScopeInput {
 }
 
 interface Projection {
+  readonly query?: DecisionQuery;
   readonly scopes: RecordScope[];
   readonly executionIds: ReadonlySet<string>[];
   readonly gaps: SnapshotScopeGap[];
@@ -167,6 +178,37 @@ function snapshotLog(
   });
 }
 
+// Optional evidence can only narrow what is disclosed. Malformed optional
+// metadata must not remove an otherwise usable walk.
+function decisionCoverage(raw: unknown, capture: ReturnType<typeof rootCapture>, runId: string): boolean {
+  try {
+    const sources = field(raw, 'readSources');
+    if (field(raw, 'runId') !== runId || field(sources, 'status') !== 'captured') return false;
+    for (const row of [sources, field(sources, 'ownership')]) {
+      const flags = field(row, 'limitations');
+      if (!Array.isArray(flags) || flags.length) return false;
+    }
+    const note = field(raw, 'capture');
+    if (note === undefined) return true;
+    // The native envelope may leave control unverified. Only the independent
+    // recorder can supply the positive selection. An explicit failure vetoes it.
+    const marker = field(field(note, 'channels'), 'control');
+    if (marker !== 'unknown' && marker !== 'captured') return false;
+    return (
+      !!capture?.completed &&
+      (capture.channels.control.status === 'collected' ||
+        (capture.channels.control.status === 'unknown' &&
+          capture.channels.control.reasons.every((r) => r === 'unverified'))) &&
+      capture.channels.reads.mode === 'full' &&
+      capture.channels.reads.status === 'collected' &&
+      capture.channels.readSources.status === 'collected' &&
+      capture.channels.writes.status === 'collected'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function visit(input: ScopeInput, state: Projection): void {
   const { raw, address } = input,
     { budget } = state;
@@ -175,9 +217,14 @@ function visit(input: ScopeInput, state: Projection): void {
   spend(budget, 1);
   if (depth > RECORD_ADDRESS_MAX_DEPTH) state.gaps.push({ code: 'depth-limit', address, depth });
   if (depth > MAX_DISCOVERY_DEPTH) return;
-  const projection = snapshotTree(field(raw, depth ? 'stageContexts' : 'executionTree'), budget);
+  const projection = snapshotTree(
+    field(raw, depth ? 'stageContexts' : 'executionTree'),
+    budget,
+    depth ? undefined : state.query,
+  );
   const { children, records } = nextScopes(state, address, projection.mounts, depth < RECORD_ADDRESS_MAX_DEPTH);
   const withheld = input.withheld || withheldExport(raw, budget);
+  if (!depth && state.query && withheld) state.query.withheld = true;
   const mounts = new Map<string, number>();
   let cuts: ReadonlyMap<string, number> | undefined;
   if (depth <= RECORD_ADDRESS_MAX_DEPTH) {
@@ -188,6 +235,7 @@ function visit(input: ScopeInput, state: Projection): void {
         if (typeof id === 'string' && field(item, 'phase') === undefined) mounts.set(id, 1 + (mounts.get(id) ?? 0));
       }
     const capture = rootCapture(raw, address, log.length, budget);
+    if (!depth && state.query && !decisionCoverage(raw, capture, address.logRunId)) state.query.withheld = true;
     for (const channel of ['reads', 'writes', 'readSources'] as const) {
       const observed = capture?.channels[channel];
       if (observed?.status === 'disabled') state.gaps.push({ code: 'not-collected', address, channel });
@@ -300,17 +348,20 @@ function visit(input: ScopeInput, state: Projection): void {
  */
 export function recordScopesFromSnapshot(
   snapshot: unknown,
-  options: Pick<RecordGraphOptions, 'maxFields'> = {},
+  options: Pick<RecordGraphOptions, 'maxFields'> & { readonly decisionPolicy?: BooleanDecisionPolicy } = {},
 ): SnapshotRecordScopes {
+  const query = decisionQuery(options);
+  const unknown = query ? { decisionMatch: unknownMatch } : {};
   const maxFields = configuredFieldLimit(options);
   const budget = { left: MAX_WORK };
   try {
     if (!plain(snapshot)) throw refuseRecord();
     const rawAddress = field(snapshot, 'logAddress');
-    if (rawAddress === undefined) return { scopes: [], gaps: [{ code: 'not-collected' }] };
+    if (rawAddress === undefined) return { ...unknown, scopes: [], gaps: [{ code: 'not-collected' }] };
     const address = snapshotAddress(rawAddress, budget);
     if (address.drillPath.length !== 0) throw refuseRecord();
     const state = {
+      query,
       scopes: [],
       executionIds: [],
       gaps: [],
@@ -322,9 +373,13 @@ export function recordScopesFromSnapshot(
       visited: 0,
     };
     visit({ raw: snapshot, history: field(snapshot, 'commitLog'), address }, state);
-    const scopes = withRecordedControl(snapshot, state.scopes, state.executionIds, state.gaps);
-    return { scopes, gaps: state.gaps };
+    const scopes = withRecordedControl(snapshot, state.scopes, state.executionIds, state.gaps, query);
+    return {
+      scopes,
+      gaps: state.gaps,
+      ...(query && { decisionMatch: state.gaps.length ? unknownMatch : matchDecision(query, scopes[0], maxFields) }),
+    };
   } catch (error) {
-    return { scopes: [], gaps: [{ code: recordRefusalCode(error) ?? 'invalid-data' }] };
+    return { ...unknown, scopes: [], gaps: [{ code: recordRefusalCode(error) ?? 'invalid-data' }] };
   }
 }
