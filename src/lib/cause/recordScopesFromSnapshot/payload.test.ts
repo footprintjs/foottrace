@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createRecordGraph, recordScopesFromSnapshot } from '../../../cause.js';
+import { createRecordGraph, recordEvaluations, recordScopesFromSnapshot } from '../../../cause.js';
 import { findLastWriterWithBasis, isCommitBundle } from '../../../index.js';
 
 const address = { logRunId: 'run', drillPath: [] };
@@ -108,4 +108,47 @@ it('enforces the graph configuration bounds and reads maxFields as data', () => 
     expect(() => createRecordGraph([], options)).toThrow(TypeError);
   }
   expect(getter).not.toHaveBeenCalled();
+});
+
+it.each(['field', 'row', 'oversized', 'malformed', 'cycle'])(
+  'isolates an invalid evaluation channel (%s) from saved state',
+  async (kind) => {
+    const input = recording([]);
+    const original = input.commitLog[0];
+    const read = vi.fn(() => []);
+    const row = { path: 'same', readKeys: [] };
+    const rows: unknown[] = [row];
+    if (kind === 'row') Object.defineProperty(row, 'readKeys', { enumerable: true, get: read });
+    if (kind === 'oversized') rows.length = 100_001;
+    if (kind === 'malformed') rows.push({ path: 'another', readKeys: [], result: true });
+    if (kind === 'cycle') rows.push(rows);
+    Object.defineProperty(
+      original,
+      'unchangedSets',
+      kind === 'field' ? { enumerable: true, get: read } : { enumerable: true, value: rows },
+    );
+    const { scopes, gaps } = recordScopesFromSnapshot(input);
+    expect(read).not.toHaveBeenCalled();
+    expect(scopes).toHaveLength(1);
+    expect(gaps).toEqual([]);
+    const scope = scopes[0];
+    expect(scope.commitLog[0]).not.toHaveProperty('unchangedSets');
+    expect(recordEvaluations(scope).latest('same').status).toBe('unknown');
+    expect(findLastWriterWithBasis(scope.commitLog.filter(isCommitBundle), 'total', 1)?.writer?.runtimeStageId).toBe(
+      'compute#1',
+    );
+    await expect(createRecordGraph(scopes).openScope(address, query)).resolves.toHaveLength(1);
+  },
+);
+
+it('copies valid equal assignments without spending the ordinary payload allowance', () => {
+  // A single shared 100,000-unit allowance would discard this scope.
+  const input = { ...recording(Array(48_000).fill(42)), runId: 'run' };
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ path: 'same' + i, readKeys: [] as string[] }));
+  Object.assign(input.commitLog[0], { unchangedSets: rows });
+  const projected = recordScopesFromSnapshot(input);
+  rows[0].path = 'edited';
+  expect(projected.gaps).toEqual([]);
+  expect(projected.scopes[0].commitLog[0]).toHaveProperty('unchangedSets.length', 1000);
+  expect(projected.scopes[0].commitLog[0]).toHaveProperty('unchangedSets.0.path', 'same0');
 });

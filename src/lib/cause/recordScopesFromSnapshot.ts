@@ -1,6 +1,7 @@
 import { carryOutsideInputs, readOutsideInputs } from '../evidence/outsideInputs.js';
 import { RECORD_ADDRESS_MAX_DEPTH, recordRefusalCode, refuseRecord, spend } from '../evidence/recordData.js';
 import type { LogAddress } from '../memory/eventPosition.js';
+import { admitUnchanged } from './derivations/unchanged.js';
 import { computationBoundary, rootCapture, rootSources, withheldExport } from './recordScopesFromSnapshot/capture.js';
 import { withRecordedControl } from './recordScopesFromSnapshot/control.js';
 import { admittedChildCuts } from './recordScopesFromSnapshot/coverage.js';
@@ -50,6 +51,7 @@ interface Projection {
   readonly gaps: SnapshotScopeGap[];
   readonly budget: Budget;
   readonly outsideBudget: Budget;
+  readonly evaluationBudget: Budget;
   readonly payloadBudget: Budget;
   readonly results: unknown;
   visited: number;
@@ -120,12 +122,37 @@ function nextScopes(state: Projection, address: LogAddress, mounts: readonly str
   return { children, records };
 }
 
+/**
+ * Copy the optional channel under a separate allowance shared by all scopes.
+ * A refused row leaves the entire list absent, never an empty coverage claim.
+ * This also keeps an invalid annotation out of the computation boundary checks.
+ */
+function projectEvaluations(raw: unknown, bundle: object, budget: Budget): void {
+  if (!raw || typeof raw !== 'object') return;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(raw, 'unchangedSets');
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) return;
+    const rows = dataCopy(descriptor.value, budget);
+    const unchangedSets = rows === null ? null : admitUnchanged({ unchangedSets: rows }, budget);
+    Object.assign(bundle, { unchangedSets });
+  } catch {
+    // recordEvaluations refuses a missing list. Ordinary state and its writers remain available.
+  }
+}
+
 /** Copy the value record and admit optional outside evidence independently on the first owning row. */
-function snapshotLog(history: unknown, { budget, outsideBudget, payloadBudget }: Projection): readonly unknown[] {
+function snapshotLog(
+  history: unknown,
+  { budget, outsideBudget, payloadBudget, evaluationBudget }: Projection,
+): readonly unknown[] {
   const owners = new Set<string>();
   return list(history, budget, MAX_LOG).map((raw) => {
-    const bundle = dataCopy(raw, budget, { separatelyReadKey: 'outsideInputs', operandBudget: payloadBudget });
+    const bundle = dataCopy(raw, budget, {
+      separatelyReadKeys: ['outsideInputs', 'unchangedSets'],
+      operandBudget: payloadBudget,
+    });
     if (bundle === null || typeof bundle !== 'object') return bundle;
+    projectEvaluations(raw, bundle, evaluationBudget);
     const id = field(bundle, 'runtimeStageId');
     if (typeof id !== 'string' || id === '' || owners.has(id)) return bundle;
     owners.add(id);
@@ -186,11 +213,11 @@ function visit(input: ScopeInput, state: Projection): void {
     }) as RecordScope['readSources'];
     let derivationSources: unknown;
     if (
-      log.some(
-        (bundle) =>
-          field(bundle, 'unchangedSets') !== undefined ||
-          (Array.isArray(field(bundle, 'trace')) &&
-            (field(bundle, 'trace') as unknown[]).some((t) => field(t, 'derivation') !== undefined)),
+      log.some((bundle) =>
+        ['trace', 'unchangedSets'].some((channel) => {
+          const rows = field(bundle, channel);
+          return Array.isArray(rows) && rows.some((row) => field(row, 'derivation') !== undefined);
+        }),
       )
     ) {
       try {
@@ -289,6 +316,7 @@ export function recordScopesFromSnapshot(
       gaps: [],
       budget,
       outsideBudget: { left: MAX_WORK },
+      evaluationBudget: { left: MAX_WORK },
       payloadBudget: maxFields === undefined ? budget : { left: maxFields },
       results: field(snapshot, 'subflowResults'),
       visited: 0,
