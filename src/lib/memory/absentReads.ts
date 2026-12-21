@@ -4,7 +4,11 @@
  * WHY: a step that reads `taxRate` before anything wrote it gets `undefined` and carries on. The walk back then
  * has no edge for that key, and a missing edge reads as "no dependency". The engine does keep the name
  * (`undefinedReadKeys`), so the walk can say it. The usual cause is a value written under a branch's own
- * namespace (`runs › tax › taxRate`) and read by its bare name, so the same name written elsewhere is said too.
+ * namespace (`runs › tax › taxRate`) and read by its bare name, so the same name held elsewhere is said too.
+ *
+ * WHAT IS LEFT OUT. The engine keeps one entry a key, for the LAST read. A step that read 20, used it, cleared
+ * the key and looked again is on the list although it had the value. The log shows that doubt (the step's own
+ * commit wrote the key, and the key held a value before it or holds none after it), so such a key is not said.
  *
  * The names travel with the lookup made from a tree (`keysReadFromExecutionTree`), because every caller already
  * hands that function to the walk. A lookup from any other source has none, and the walk says nothing: an unknown
@@ -13,10 +17,13 @@
 import { pathSegments } from '../record-paths/codec.js';
 import type { AbsentReads, KeysReadLookup } from './backtrackTypes.js';
 import { queryWork } from './keyPaths.js';
+import { type LogModel, logModel } from './logModel.js';
+import type { LastWriterBefore } from './readWindow.js';
 import type { CommitBundle } from './types.js';
 
-/** The other paths named for one key. The rest are counted, so a wide fan-out stays bounded. */
+/** The other paths named for one key, and how many are asked for a value to find them: the work a read is fixed. */
 const MAX_ELSEWHERE = 3;
+const MAX_ASKED = 12;
 
 const absentNames = new WeakMap<KeysReadLookup, ReadonlyMap<string, readonly string[]>>();
 
@@ -29,24 +36,28 @@ export function withAbsentNames(
   return lookup;
 }
 
-interface NamedWrite {
+interface NestedPath {
   readonly segments: readonly string[];
   readonly path: string;
-  readonly at: number;
+  /** The first commit that wrote it. */
+  readonly since: number;
 }
 
-/** Every written path of more than one segment, by its last segment. */
-function nestedWrites(commitLog: readonly CommitBundle[]): Map<string, NamedWrite[]> {
-  const byName = new Map<string, NamedWrite[]>();
-  for (const [at, { trace }] of commitLog.entries()) {
+/** Every path of more than one segment that was written, once each, by its last segment. */
+function nestedPaths(commitLog: readonly CommitBundle[]): Map<string, NestedPath[]> {
+  const byName = new Map<string, NestedPath[]>();
+  const seen = new Set<string>();
+  for (const [since, { trace }] of commitLog.entries()) {
     queryWork.units += 1 + trace.length;
     for (const { path } of trace) {
+      if (seen.has(path)) continue;
+      seen.add(path);
       const segments = pathSegments(path);
       if (segments.length < 2) continue;
       const name = segments[segments.length - 1];
-      const rows = byName.get(name);
-      if (rows) rows.push({ segments, path, at });
-      else byName.set(name, [{ segments, path, at }]);
+      const paths = byName.get(name);
+      if (paths) paths.push({ segments, path, since });
+      else byName.set(name, [{ segments, path, since }]);
     }
   }
   return byName;
@@ -55,63 +66,99 @@ function nestedWrites(commitLog: readonly CommitBundle[]): Map<string, NamedWrit
 const endsWith = (path: readonly string[], key: readonly string[]): boolean =>
   path.length > key.length && key.every((segment, i) => path[path.length - key.length + i] === segment);
 
+/** One step of the walk: its id, where its first commit sits, and how many commits it began after. */
+export interface ReadingStep {
+  readonly id: string;
+  readonly at: number;
+  readonly began: number;
+}
+
 /**
- * One walk's question: which of the `keys` this step read had no value? `unwritten` says whether no commit
- * before the step wrote the key; only then is the same name on another path worth naming. The log is indexed
- * once, and only for a walk that meets such a read.
+ * One walk's question: which of the `keys` this step read had no value? The log is indexed once, and only for a
+ * walk that meets such a read of a key no commit had written.
  */
 export function absentReadsOf(
   lookup: KeysReadLookup,
   commitLog: readonly CommitBundle[],
-):
-  | ((
-      id: string,
-      keys: readonly string[],
-      began: number,
-      unwritten: (key: string) => boolean,
-    ) => AbsentReads | undefined)
-  | undefined {
+  lastWriter: LastWriterBefore,
+): ((step: ReadingStep, keys: readonly string[]) => AbsentReads | undefined) | undefined {
   const names = absentNames.get(lookup);
   if (!names) return undefined;
-  let nested: Map<string, NamedWrite[]> | undefined;
-  return (id, keys, began, unwritten) => {
-    const recorded = new Set(names.get(id));
-    const absent = keys.filter((key) => recorded.has(key));
-    if (absent.length === 0) return undefined;
-    const elsewhere: { key: string; path: string; writer: string }[] = [];
-    let omitted = 0;
-    for (const key of absent.filter(unwritten)) {
-      const segments = pathSegments(key);
-      nested ??= nestedWrites(commitLog);
-      // The last write of each path before the step began, latest path first.
-      const last = new Map<string, number>();
-      for (const row of nested.get(segments[segments.length - 1]) ?? []) {
-        queryWork.units++;
-        if (row.at < began && endsWith(row.segments, segments)) last.set(row.path, row.at);
-      }
-      const found = [...last].sort((a, b) => b[1] - a[1]);
-      omitted += Math.max(0, found.length - MAX_ELSEWHERE);
-      for (const [path, at] of found.slice(0, MAX_ELSEWHERE))
-        elsewhere.push({ key, path, writer: commitLog[at].runtimeStageId });
+  // Both are built once a walk, on the first question that needs them.
+  let nested: Map<string, NestedPath[]> | undefined;
+  let model: LogModel | undefined;
+
+  /** Whether `path` held a value once the first `count` commits had landed. A log it cannot fold says neither. */
+  const held = (path: string, count: number): boolean | undefined => {
+    try {
+      model ??= logModel(commitLog);
+      return model.valueAt(path, count - 1) !== undefined;
+    } catch {
+      return undefined;
     }
-    return {
-      code: 'absent-read',
-      keys: absent,
-      ...(elsewhere.length > 0 && { elsewhere }),
-      ...(omitted > 0 && { elsewhereOmitted: omitted }),
-    };
+  };
+  /** The step may have had the value and cleared it: see the header. */
+  const mayHaveHadIt = (key: string, { at, began }: ReadingStep): boolean =>
+    lastWriter(key, at + 1) === at && (held(key, began) !== false || held(key, at + 1) !== true);
+
+  /** The same name on longer paths that held a value when the step began, the newest paths first. */
+  const heldElsewhere = (key: string, began: number) => {
+    const segments = pathSegments(key);
+    nested ??= nestedPaths(commitLog);
+    const paths = nested.get(segments[segments.length - 1]) ?? [];
+    const found: { key: string; path: string; writer: string }[] = [];
+    let end = firstSince(paths, began);
+    for (let asked = 0; end > 0 && found.length < MAX_ELSEWHERE && asked < MAX_ASKED; asked++) {
+      queryWork.units++;
+      const place = paths[--end];
+      if (endsWith(place.segments, segments) && held(place.path, began) === true)
+        found.push({ key, path: place.path, writer: commitLog[lastWriter(place.path, began)].runtimeStageId });
+    }
+    return { found, more: end > 0 };
+  };
+
+  return (step, keys) => {
+    const recorded = new Set(names.get(step.id));
+    const absent = keys.filter((key) => recorded.has(key) && !mayHaveHadIt(key, step));
+    if (absent.length === 0) return undefined;
+    const unwritten = absent.filter((key) => lastWriter(key, step.began) < 0);
+    const places = unwritten.map((key) => ({ key, ...heldElsewhere(key, step.began) }));
+    return absentReads(
+      absent,
+      places.flatMap(({ found }) => found),
+      places.filter(({ found, more }) => more && found.length > 0).map(({ key }) => key),
+    );
   };
 }
+
+/** How many of `paths` (in log order) were first written before `began`. */
+function firstSince(paths: readonly NestedPath[], began: number): number {
+  let low = 0;
+  let high = paths.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (paths[mid].since < began) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+const absentReads = (
+  keys: readonly string[],
+  elsewhere: NonNullable<AbsentReads['elsewhere']>,
+  moreElsewhere: readonly string[],
+): AbsentReads => ({
+  keys,
+  ...(elsewhere.length > 0 && { elsewhere }),
+  ...(moreElsewhere.length > 0 && { moreElsewhere }),
+});
 
 /** A later link can bring more keys of a step already told (per-write walks): one entry per key. */
 export function mergeAbsentReads(kept: AbsentReads | undefined, more: AbsentReads): AbsentReads {
   if (!kept) return more;
-  const elsewhere = [...(kept.elsewhere ?? []), ...(more.elsewhere ?? [])];
-  const omitted = (kept.elsewhereOmitted ?? 0) + (more.elsewhereOmitted ?? 0);
-  return {
-    code: kept.code,
-    keys: [...kept.keys, ...more.keys],
-    ...(elsewhere.length > 0 && { elsewhere }),
-    ...(omitted > 0 && { elsewhereOmitted: omitted }),
-  };
+  return absentReads(
+    [...kept.keys, ...more.keys],
+    [...(kept.elsewhere ?? []), ...(more.elsewhere ?? [])],
+    [...(kept.moreElsewhere ?? []), ...(more.moreElsewhere ?? [])],
+  );
 }

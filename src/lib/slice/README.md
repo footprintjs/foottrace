@@ -72,7 +72,7 @@ commits: earlier writes account for the rest (a walk back follows them), and a r
 have read the part that write changed. The other readers carry the same code (F4b, same minor): `sliceForKey` has an
 optional `notes` (a `'nested-rows'` note when its anchor wrote the key only through paths inside it —
 absent otherwise, so an exact slice keeps its 9.32 shape; `sliceToJSON` copies it, `formatSlice` prints
-it); each `causalChain` data edge to such a writer carries `basis: 'nested-rows'`, and a node that read a key no commit before it wrote says so in `preRunReads: { code: 'pre-run-origin', keys }` (the walk used to drop such a read silently); a read the recording says got NO value is also in `absentReads: { code: 'absent-read', keys, elsewhere? }`, where `elsewhere` names the same key written on a longer path (a fork branch writes under its own namespace); `arrayProvenance` has
+it); each `causalChain` data edge to such a writer carries `basis: 'nested-rows'`, and a node that read a key no commit before it wrote says so in `preRunReads: { code: 'pre-run-origin', keys }` (the walk used to drop such a read silently); a read the recording says got NO value is also in `absentReads: { keys, elsewhere? }`, where `elsewhere` names longer paths that held the same name (a fork branch writes under its own namespace), and a key the step may have had and cleared itself is left out; `arrayProvenance` has
 an optional `basis` — the codes of `commitValueAtWithBasis` at `atIdx`, less what `missing` already says.
 
 ```typescript

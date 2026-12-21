@@ -245,7 +245,7 @@ function buildCausalChain(
   // When each step looked at state (`readWindow.ts`): one pass over the log for the whole walk.
   const places = placesOf(commitLog);
   const windowAt = places.window;
-  const absentIn = absentReadsOf(getKeysRead, commitLog);
+  const absentIn = absentReadsOf(getKeysRead, commitLog, findWriter);
 
   // Node dedup map: runtimeStageId → CausalNode (ensures DAG, not tree)
   const nodeMap = new Map<string, CausalNodeWithUnchangedWrites>();
@@ -477,7 +477,7 @@ function buildCausalChain(
     // began, and every writer inside its read window (none for a step with no window).
     const keysRead = keysToExpand;
     const window = windowAt(commitIdx);
-    const unset = absentIn?.(node.runtimeStageId, keysRead, window.start, (key) => findWriter(key, window.start) < 0);
+    const unset = absentIn?.({ id: node.runtimeStageId, at: commitIdx, began: window.start }, keysRead);
     if (unset) node.absentReads = mergeAbsentReads(node.absentReads, unset);
     for (const key of keysRead) {
       const sources = readSourcesOf(key, window, findWriter);

@@ -1,7 +1,7 @@
 /**
  * honesty.ts — the ONE vocabulary for what a reader cannot see (F4a).
  *
- *   unit      the registry is frozen and closed, holds exactly the forty-one declared codes, and every explanation is
+ *   unit      the registry is frozen and closed, holds exactly the forty declared codes, and every explanation is
  *             ONE sentence
  *   boundary  the TYPES, asked of the real compiler: a code the registry does not hold FAILS TO COMPILE; the
  *             six public unions are exactly the members they were (they did not widen); the sentences are
@@ -57,10 +57,6 @@
  * set in the range asked about" was then false of it. WHY the view has a code of its own and does not borrow
  * that one: the fold's code says the value may be partial; a marked `set` is a whole write of its path, and only
  * where part of it came from is outside the log.
- *
- * `'absent-read'` (`CausalNode.absentReads`) is ONE code more: the recording names a read that returned no value.
- * It is not `'pre-run-origin'`, which cannot tell an absent key from one that was there before the run. The
- * registry holds FORTY-ONE; no slice note and no earlier sentence changed.
  */
 import { join, resolve } from 'path';
 import ts from 'typescript';
@@ -113,8 +109,6 @@ const VALUE_BASES = ['deleted', 'from-initial-state'];
 const READ_OVERLAPS = ['replaced-while-running', 'written-while-running'];
 /** Why a source of a `set` row built on a view is only possible (`builtOn.ts · ViewOverlap`). Also a slice note. */
 const VIEW_OVERLAPS = ['view-not-placed'];
-/** A read the recording says found nothing (`absentReads.ts · AbsentReads`). */
-const ABSENT_READS = ['absent-read'];
 const SIGNALS_WITHOUT_A_CODE_FIELD = ['log-gap', 'incomplete-sources', 'redacted', 'unread-entry'];
 // Observation evidence gaps and omissions share the existing unread-entry signal.
 const OBSERVATION_CODES = [
@@ -151,7 +145,7 @@ describe('HONESTY_CODES — unit', () => {
     }).toThrow(TypeError);
   });
 
-  it('holds exactly forty-one codes — the reader vocabularies and eleven observation limitations', () => {
+  it('holds exactly forty codes — the existing vocabularies and eleven new observation limitations', () => {
     const all = [
       ...SLICE_CODES,
       ...MISSING_REASONS,
@@ -161,11 +155,10 @@ describe('HONESTY_CODES — unit', () => {
       ...VALUE_BASES,
       ...READ_OVERLAPS,
       ...VIEW_OVERLAPS,
-      ...ABSENT_READS,
       ...SIGNALS_WITHOUT_A_CODE_FIELD,
       ...OBSERVATION_CODES,
     ];
-    expect(all).toHaveLength(41);
+    expect(all).toHaveLength(40);
     expect(Object.keys(HONESTY_CODES).sort()).toEqual(all.sort());
   });
 
@@ -205,7 +198,6 @@ const HEADER = [
   "import type { HonestyCode, RegisteredCode } from './honesty.js';",
   "import type { ReadOverlap } from './readWindow.js';",
   "import type { ViewOverlap } from './builtOn.js';",
-  "import type { AbsentReads } from './backtrackTypes.js';",
   "import type { ObservationGapCode, ObservationOmission } from '../observations/types.js';",
   "type Today = 'conservative-fed-edges' | 'concurrent-write' | 'nested-rows' | 'partial-write' | 'pre-run-origin' | 'reads-not-recorded' | 'unknown-key' | 'truncated' | 'redacted' | 'from-initial-state' | 'pre-run-view' | 'view-not-placed';",
   "type TodayBasis = 'initial+log' | 'log-only';",
@@ -219,7 +211,7 @@ const HEADER = [
   "type TodayViewOverlap = 'view-not-placed';",
   // every declared vocabulary, plus the four codes a field carries instead of a `code` value
   'type Declared = HonestyNoteCode | MissingSliceReason | MissingProvenanceReason | FedBasis | AttributionBasis | FoldBasis | ' +
-    'ValueBasis | WriterBasis | ReadOverlap | ViewOverlap | AbsentReads["code"] | ObservationGapCode | ObservationOmission | ' +
+    'ValueBasis | WriterBasis | ReadOverlap | ViewOverlap | ObservationGapCode | ObservationOmission | ' +
     "'log-gap' | 'incomplete-sources' | 'redacted' | 'unread-entry';",
 ];
 

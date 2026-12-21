@@ -112,24 +112,29 @@ export interface CausalNode extends OutsideInputAdmission {
    * all of it. What the log cannot see here is only where part of it came from.
    */
   preRunView?: { code: RegisteredCode<'pre-run-view'>; keys: string[] };
-  /** The keys this node read and got no value for. ABSENT when every read had one, or the recording cannot say. */
+  /**
+   * The keys this node read and got no value for. ABSENT when every read had one, or when nothing here can say:
+   * the lookup carries no such names (only the one from `keysReadFromExecutionTree` does, handed over as it is),
+   * or the step wrote the key itself and may have had the value first.
+   */
   absentReads?: AbsentReads;
 }
 
 /**
- * Reads that found nothing, as the execution tree recorded them (`undefinedReadKeys`). A key can also be in
- * `preRunReads`, which says only that no commit wrote it: that one covers a value from before the run too.
+ * Reads that found nothing, as the execution tree recorded them (`undefinedReadKeys`): the step's LAST read of
+ * each key returned no value. A key can also be in `preRunReads`, which says only that no commit wrote it: that
+ * one covers a value from before the run too.
  */
 export interface AbsentReads {
-  readonly code: RegisteredCode<'absent-read'>;
   readonly keys: readonly string[];
   /**
-   * For a key no earlier commit wrote: the same name written on a longer path before the step began, latest
-   * first, at most three per key. A branch of a fork writes under its own namespace, so its value is there.
+   * For a key no earlier commit wrote: longer paths ending in the same name that held a value when the step
+   * began, at most three per key, and the step that last wrote each. A branch of a fork writes under its own
+   * namespace, so its value is there.
    */
   readonly elsewhere?: ReadonlyArray<{ readonly key: string; readonly path: string; readonly writer: string }>;
-  /** Further such paths not listed. */
-  readonly elsewhereOmitted?: number;
+  /** The keys of `elsewhere` that may have further such paths. */
+  readonly moreElsewhere?: readonly string[];
 }
 
 /**
@@ -230,10 +235,7 @@ export interface CausalChainWithUnchangedWritesOptions extends Omit<CausalChainO
 export interface ControlDependency {
   /** runtimeStageId of the governing decider/selector execution step. */
   deciderId: string;
-  /**
-   * The decide() rule label for the chosen branch, when present. When the decider returned an id that names no
-   * branch and the chart's default ran, `controlDepRecorder()` says that here instead: no rule chose the branch.
-   */
+  /** The decide() rule label for the chosen branch, when present. */
   label?: string;
 }
 

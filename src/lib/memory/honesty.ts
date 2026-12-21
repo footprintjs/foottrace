@@ -90,8 +90,6 @@ export const HONESTY_CODES = /* @__PURE__ */ Object.freeze({
     "A write this answer rests on reached the key only through paths inside it (a subflow's input seed, an outputMapper merge-back, a fork child's namespace), so it changed part of the key's value, not the whole: earlier writes account for the rest (a walk back follows them), and a reader of the key may not have read the part that write changed.",
   'pre-run-origin':
     'The value being followed was absent or already there before the first write this log can see (initial state, frozen run input or a closure), so who put it there is outside the commit log.',
-  'absent-read':
-    'The step read this key and got no value, as the recording states by name, because nothing had written it or its last write left no value; the step may still have acted on the value being missing, and the same name written on another path is a different key.',
   'concurrent-write':
     "A step read a key that another step committed while it was running, and it looked at state again after that commit (steps side by side), or the array handed over does not show where the step's reads sit among its commits, so the record cannot say which value the read saw: each writer shown for the key is a possible source, not a certain one, and the real source is among them or is the value from before the run when the key is listed as read from there.",
   'reads-not-recorded':
