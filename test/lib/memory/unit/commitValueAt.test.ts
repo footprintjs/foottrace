@@ -8,7 +8,10 @@
  * slice of `applySmartMerge` replay.
  */
 import { commitValueAt } from '../../../../src/lib/memory/commitLogUtils';
+import { queryWork } from '../../../../src/lib/memory/keyPaths';
+import { logModel } from '../../../../src/lib/memory/logModel';
 import type { CommitBundle } from '../../../../src/lib/memory/types';
+import { DELIM } from '../../../../src/lib/record-paths/codec';
 
 let nextIdx = 0;
 function bundle(
@@ -68,6 +71,37 @@ describe('Unit: commitValueAt (#13c-B)', () => {
     expect(commitValueAt(log, 1, 'ghost')).toBeUndefined();
     expect(commitValueAt(log, 1, 'k')).toBeUndefined();
     expect(commitValueAt(log, 0, 'k')).toBe(1); // before the delete
+  });
+
+  it('a delete inside a string leaves the string, also when the last write on the container was a merge', () => {
+    const log = [
+      bundle([{ path: 'a', verb: 'set' }], { a: { b: 'xy' } }),
+      bundle([{ path: 'a', verb: 'merge' }], {}, { a: { c: 1 } }),
+      bundle([{ path: `a${DELIM}b${DELIM}0`, verb: 'delete' }]),
+    ];
+    expect(commitValueAt(log, 2, `a${DELIM}b${DELIM}0`)).toBe('x');
+    expect(commitValueAt(log, 2, `a${DELIM}c${DELIM}0`)).toBeUndefined();
+  });
+
+  it('a deleted nested key costs its own rows, not every row beside it', () => {
+    const cost = (beside: number) => {
+      const rows = Array.from({ length: beside }, (_, i) =>
+        bundle([{ path: `runs${DELIM}b${i}`, verb: 'set' }], { runs: { [`b${i}`]: i } }),
+      );
+      const key = `runs${DELIM}tax${DELIM}rate`;
+      const log = [
+        ...rows,
+        bundle([{ path: key, verb: 'set' }], { runs: { tax: { rate: 1 } } }),
+        bundle([{ path: key, verb: 'delete' }]),
+      ];
+      const model = logModel(log);
+      model.valueAt('runs', 0); // the rows under the root are gathered once a model
+      const before = queryWork.units;
+      expect(model.valueAt(key, log.length - 1)).toBeUndefined();
+      expect(model.valueAt(key, log.length - 2)).toBe(1);
+      return queryWork.units - before;
+    };
+    expect(cost(2000)).toBeLessThan(cost(20) + 50);
   });
 
   it('a set after a delete re-establishes the value', () => {

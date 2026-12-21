@@ -11,8 +11,8 @@
 
 import type { KeysReadLookup } from '../memory/backtrack.js';
 import type { ExecutionTree } from '../memory/types.js';
-import { withAbsentNames } from '../memory/absentReads.js';
-import { mergeTrackedReadNames, unsetReadNames } from '../memory/stageReadNames.js';
+import { type UnsetReads, withAbsentNames } from '../memory/absentReads.js';
+import { mergeTrackedReadNames, unsetReadNames, writtenAmong } from '../memory/stageReadNames.js';
 import type { KeysReadSource } from './types.js';
 
 /** Narrow only the object shape this reader uses; stored values stay opaque. */
@@ -59,7 +59,7 @@ function isReadTreeObject(value: unknown): value is Record<string, unknown> {
  */
 export function keysReadFromExecutionTree(tree: unknown): KeysReadSource {
   const byStep = new Map<string, string[]>();
-  const unsetByStep = new Map<string, string[]>();
+  const unsetByStep = new Map<string, UnsetReads>();
   let steps = 0;
   // The tree is acyclic by construction (next/children), but this walker is
   // also handed CONSUMER-provided data — a visited set makes a cycle in a
@@ -103,7 +103,7 @@ export function keysReadFromExecutionTree(tree: unknown): KeysReadSource {
       const unset = unsetReadNames(node);
       const keys = mergeTrackedReadNames(stageReads === undefined ? [] : Object.keys(stageReads), unset);
       if (keys.length > 0) byStep.set(runtimeStageId, keys);
-      if (unset.length > 0) unsetByStep.set(runtimeStageId, unset);
+      if (unset.length > 0) unsetByStep.set(runtimeStageId, { keys: unset, written: writtenAmong(node, unset) });
     }
     if (next !== undefined) stack.push({ node: next, path: `${path}.next` });
     if (children !== undefined) {

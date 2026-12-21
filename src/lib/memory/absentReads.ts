@@ -7,8 +7,10 @@
  * namespace (`runs › tax › taxRate`) and read by its bare name, so the same name held elsewhere is said too.
  *
  * WHAT IS LEFT OUT. The engine keeps one entry a key, for the LAST read. A step that read 20, used it, cleared
- * the key and looked again is on the list although it had the value. The log shows that doubt (the step's own
- * commit wrote the key, and the key held a value before it or holds none after it), so such a key is not said.
+ * the key and looked again is on the list although it had the value. So a key is not said when it held a value as
+ * the step began, or when the step wrote it and left it without one. One case still gets through, because neither
+ * the log nor the tree shows it: the step had a value the log does not hold (from before the run, or its own),
+ * cleared it, looked, and wrote a new one. The text says "last read", which is true of that case as well.
  *
  * The names travel with the lookup made from a tree (`keysReadFromExecutionTree`), because every caller already
  * hands that function to the walk. A lookup from any other source has none, and the walk says nothing: an unknown
@@ -21,17 +23,21 @@ import { type LogModel, logModel } from './logModel.js';
 import type { LastWriterBefore } from './readWindow.js';
 import type { CommitBundle } from './types.js';
 
-/** The other paths named for one key, and how many are asked for a value to find them: the work a read is fixed. */
+/** The other paths named for one key, and how many are asked for a value to find them. */
 const MAX_ELSEWHERE = 3;
 const MAX_ASKED = 12;
 
-const absentNames = new WeakMap<KeysReadLookup, ReadonlyMap<string, readonly string[]>>();
+/** One step's reads whose last answer was no value, as the tree holds them. */
+export interface UnsetReads {
+  readonly keys: readonly string[];
+  /** Those the step wrote too. `undefined` when the tree holds no writes for the step. */
+  readonly written: readonly string[] | undefined;
+}
 
-/** Attach a tree's unset-read names, by step, to the lookup built from the same tree. */
-export function withAbsentNames(
-  lookup: KeysReadLookup,
-  byStep: ReadonlyMap<string, readonly string[]>,
-): KeysReadLookup {
+const absentNames = new WeakMap<KeysReadLookup, ReadonlyMap<string, UnsetReads>>();
+
+/** Attach a tree's unset reads, by step, to the lookup built from the same tree. */
+export function withAbsentNames(lookup: KeysReadLookup, byStep: ReadonlyMap<string, UnsetReads>): KeysReadLookup {
   if (byStep.size > 0) absentNames.set(lookup, byStep);
   return lookup;
 }
@@ -97,9 +103,25 @@ export function absentReadsOf(
       return undefined;
     }
   };
+  /**
+   * Where the step's own commit wrote the key. A branch writes it under its own namespace, so the row is matched by
+   * its ending. A tree that lists the step's writes decides which keys are the step's own: `order › taxRate` ends in
+   * the same name as `taxRate`, and is another key.
+   */
+  const ownPaths = (key: string, at: number, written: UnsetReads['written']): string[] => {
+    if (written && !written.includes(key)) return [];
+    const { trace } = commitLog[at];
+    queryWork.units += trace.length;
+    const segments = pathSegments(key);
+    return trace.map(({ path }) => path).filter((path) => path === key || endsWith(pathSegments(path), segments));
+  };
   /** The step may have had the value and cleared it: see the header. */
-  const mayHaveHadIt = (key: string, { at, began }: ReadingStep): boolean =>
-    lastWriter(key, at + 1) === at && (held(key, began) !== false || held(key, at + 1) !== true);
+  const mayHaveHadIt = (key: string, { at, began }: ReadingStep, written: UnsetReads['written']): boolean => {
+    if (held(key, began) !== false) return true;
+    const own = ownPaths(key, at, written);
+    if (own.length === 0) return written?.includes(key) === true;
+    return own.some((path) => held(path, began) !== false) || !own.some((path) => held(path, at + 1) === true);
+  };
 
   /** The same name on longer paths that held a value when the step began, the newest paths first. */
   const heldElsewhere = (key: string, began: number) => {
@@ -118,15 +140,17 @@ export function absentReadsOf(
   };
 
   return (step, keys) => {
-    const recorded = new Set(names.get(step.id));
-    const absent = keys.filter((key) => recorded.has(key) && !mayHaveHadIt(key, step));
+    const unset = names.get(step.id);
+    if (!unset) return undefined;
+    const recorded = new Set(unset.keys);
+    const absent = keys.filter((key) => recorded.has(key) && !mayHaveHadIt(key, step, unset.written));
     if (absent.length === 0) return undefined;
     const unwritten = absent.filter((key) => lastWriter(key, step.began) < 0);
     const places = unwritten.map((key) => ({ key, ...heldElsewhere(key, step.began) }));
     return absentReads(
       absent,
       places.flatMap(({ found }) => found),
-      places.filter(({ found, more }) => more && found.length > 0).map(({ key }) => key),
+      places.filter(({ more }) => more).map(({ key }) => key),
     );
   };
 }

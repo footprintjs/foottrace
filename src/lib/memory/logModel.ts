@@ -347,9 +347,22 @@ export class LogModel {
   // ── the value rule ───────────────────────────────────────────────────────
 
   /**
+   * Did a `delete` on `key` in commit `at` leave nothing there? Not when a container above it is a string: a
+   * `delete` cannot replace one, so the key still reads a character of it. Asked of the last write on each
+   * container; one that did not replace the container (a `merge`, an `append`) is not judged, and says no.
+   */
+  private deleteStands(key: string, ancestors: readonly PathNode[], at: number): boolean {
+    return ancestors.every((a) => {
+      const last = lastBefore(a.positions, at);
+      return last === -1 || (lastBefore(a.totals, at) === last && !leavesStringAbove(this.log[last], key));
+    });
+  }
+
+  /**
    * The value of `key` after commit `idx` (inclusive). The fold of the rows under its top-level key — but
-   * when its last total row up to `idx` is a `set` ON the key and nothing around it was written since, only
-   * the rows on and inside the key from that `set` on can move it, and only they are folded.
+   * when its last total row up to `idx` is ON the key and nothing around it was written since, only the rows
+   * on and inside the key from that row on can move it, and only they are folded. A `delete` there needs one
+   * thing more: no string above the key (`deleteStands`).
    */
   valueAt(key: string, idx: number): unknown {
     const segs = key.split(DELIM);
@@ -361,8 +374,8 @@ export class LogModel {
       const anchor = lastBefore(node.totals, idx + 1);
       if (
         anchor !== -1 &&
-        lastTotalIsSet(this.log[anchor], key) &&
-        ancestors.every((a) => between(a.positions, anchor - 1, idx + 1).length === 0)
+        ancestors.every((a) => between(a.positions, anchor - 1, idx + 1).length === 0) &&
+        (lastTotalIsSet(this.log[anchor], key) || this.deleteStands(key, ancestors, anchor))
       ) {
         const rows: Touch[] = [];
         for (const c of between(subtreePositions(node), anchor - 1, idx + 1)) {

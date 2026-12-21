@@ -49,3 +49,14 @@ export function unsetReadNames(node: object, spendSlots?: (count: number) => voi
     return [];
   }
 }
+
+/** Those of `keys` the step wrote, from the engine's `stageWrites`. `undefined` when the node has no such bag. */
+export function writtenAmong(node: object, keys: readonly string[]): string[] | undefined {
+  try {
+    const bag = ownDataValue(node, 'stageWrites');
+    if (typeof bag !== 'object' || bag === null) return undefined;
+    return keys.filter((key) => Object.hasOwn(bag, key));
+  } catch {
+    return undefined;
+  }
+}

@@ -54,10 +54,11 @@ function clears(id: string, writes: string[], cleared: Array<string | string[]>,
 }
 const chain = (log: CommitBundle[], id: string, tree: unknown[]) =>
   causalChain(log, id, keysReadFromExecutionTree(tree).lookup)!;
-const read = (runtimeStageId: string, found: string[], nothing: string[] = []) => ({
+const read = (runtimeStageId: string, found: string[], nothing: string[] = [], written?: string[]) => ({
   runtimeStageId,
   stageReads: Object.fromEntries(found.map((key) => [key, 1])),
   ...(nothing.length > 0 && { undefinedReadKeys: nothing }),
+  ...(written && { stageWrites: Object.fromEntries(written.map((key) => [key, 1])) }),
 });
 
 /** Two branches each write under their own namespace; the join reads the bare names. */
@@ -87,7 +88,7 @@ describe('a read that found nothing', () => {
   it('is said in the chain text, the slice text and the slice JSON', () => {
     const reads = keysReadFromExecutionTree(forkTree);
     const line =
-      '  read and found nothing: coupon, shipping (written at runs › ship › shipping by ship#2), ' +
+      '  last read found nothing: coupon, shipping (written at runs › ship › shipping by ship#2), ' +
       'taxRate (written at runs › tax › taxRate by tax#1)';
     const slice = sliceForKey(forkLog, 'total', reads);
 
@@ -102,7 +103,7 @@ describe('a read that found nothing', () => {
   });
 
   it('is said for a key whose last write left no value, beside the edge to that write', () => {
-    const log = [step('clear#0', ['coupon']), step('use#1', ['total'])];
+    const log = [clears('clear#0', [], ['coupon']), step('use#1', ['total'])];
     const root = causalChain(log, 'use#1', keysReadFromExecutionTree([read('use#1', [], ['coupon'])]).lookup)!;
 
     expect(root.parents.map((parent) => parent.runtimeStageId)).toEqual(['clear#0']);
@@ -166,6 +167,19 @@ describe('a read that found nothing', () => {
     expect(chain([...both, step('reset#3', ['runs']), last], 'use#9', use).absentReads).toEqual({ keys: ['taxRate'] });
   });
 
+  it('says there may be a place when it stopped looking before it found one', () => {
+    const paths = Array.from({ length: 14 }, (_, i) => ['runs', `b~${i}`, 'price']);
+    const log = [
+      ...paths.map((path, i) => step(`b~${i}#${i}`, [path])),
+      clears('clear#14', [], paths.slice(1), 'delta'),
+      step('sum#15', ['total']),
+    ];
+    const root = chain(log, 'sum#15', [read('sum#15', [], ['price'])]);
+
+    expect(root.absentReads).toEqual({ keys: ['price'], moreElsewhere: ['price'] });
+    expect(formatCausalChain(root)).toContain('last read found nothing: price (maybe written elsewhere)');
+  });
+
   it('tells a step reached by two keys once, under per-write attribution', () => {
     const log = [step('mid#0', ['a'], ['x']), step('mid2#1', ['z']), step('end#2', ['out'])];
     log[0].trace.push({ path: 'b', verb: 'set', readKeys: ['x', 'y'] });
@@ -195,9 +209,67 @@ describe('when the recording cannot say', () => {
     expect(chain(seeded, 'charge#0', [read('charge#0', [], ['discount'])])).not.toHaveProperty('absentReads');
   });
 
+  describe.each(['full', 'delta'] as const)('in a branch, which writes under its own namespace (%s log)', (mode) => {
+    const discount = ['runs', 'charge', 'discount'];
+    const total = ['runs', 'charge', 'total'];
+    const charge = (nothing: string[], written: string[] | undefined) => [
+      read('charge#1', ['price'], nothing, written),
+    ];
+
+    it('leaves out a key it used and cleared: one from before the branch, and one of its own', () => {
+      const before = [step('seed#0', ['discount']), clears('charge#1', [], [discount], mode)];
+      const own = [step('charge#0', [discount]), clears('charge#1', [], [discount], mode)];
+      // No row: the value was there before the run, or the step set it, used it and cleared it.
+      const noRow = [step('seed#0', ['price']), step('charge#1', [])];
+      for (const log of [before, own, noRow]) {
+        log[1] = { ...log[1], trace: [...log[1].trace, ...step('charge#1', [total]).trace] };
+        expect(chain(log, 'charge#1', charge(['discount'], ['discount', 'total']))).not.toHaveProperty('absentReads');
+      }
+    });
+
+    it('leaves out a key it had from an earlier pass, cleared, and wrote anew', () => {
+      const log = [step('charge#0', [discount]), step('charge#1', [discount])];
+      expect(chain(log, 'charge#1', charge(['discount'], ['discount']))).not.toHaveProperty('absentReads');
+    });
+
+    it('still says a key it found empty and then filled', () => {
+      const log = [step('seed#0', ['price']), step('charge#1', [discount])];
+      const told = { keys: ['discount'] };
+      expect(chain(log, 'charge#1', charge(['discount'], ['discount'])).absentReads).toEqual(told);
+      expect(chain(log, 'charge#1', charge(['discount'], undefined)).absentReads).toEqual(told);
+    });
+
+    it('does not take another key with the same ending for its own', () => {
+      const order = ['order', 'discount'];
+      const log = [step('seed#0', [order]), clears('charge#1', [], [order], mode)];
+      expect(chain(log, 'charge#1', charge(['discount'], ['order'])).absentReads).toEqual({
+        keys: ['discount'],
+        elsewhere: [{ key: 'discount', path: normalisePath(order), writer: 'seed#0' }],
+      });
+    });
+  });
+
+  it('leaves out a key the step cleared and put back, which leaves no row', () => {
+    const log = [step('seed#0', ['discount']), step('charge#1', ['total'])];
+    const tree = [read('charge#1', [], ['discount'], ['discount', 'total'])];
+    expect(chain(log, 'charge#1', tree)).not.toHaveProperty('absentReads');
+  });
+
   it('still says a key the step found empty and then filled', () => {
     const log = [step('count#0', ['count'])];
-    expect(chain(log, 'count#0', [read('count#0', [], ['count'])]).absentReads).toEqual({ keys: ['count'] });
+    for (const written of [undefined, ['count']]) {
+      expect(chain(log, 'count#0', [read('count#0', [], ['count'], written)]).absentReads).toEqual({ keys: ['count'] });
+    }
+  });
+
+  it('reads the names of a hostile or misshapen write bag as unknown', () => {
+    const log = [step('use#0', ['total'])];
+    const node = read('use#0', [], ['rate']);
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    for (const stageWrites of [null, 7, proxy]) {
+      expect(chain(log, 'use#0', [{ ...node, stageWrites }]).absentReads).toEqual({ keys: ['rate'] });
+    }
   });
 
   it('says less, and does not throw, on a log it cannot fold', () => {
@@ -222,14 +294,19 @@ describe('when the recording cannot say', () => {
   });
 });
 
-it('costs one pass over the log and a fixed amount a read, however many rows share the name', () => {
+it.each([
+  ['held', 0],
+  ['the newest ones deleted', 20],
+])('costs one pass over the log and a fixed amount a read, however many rows share the name: %s', (_name, gone) => {
   const steps = 300;
   const cost = (branches: number) => {
     // Every step reads `rate`, which only branches wrote, each under its own namespace.
+    const paths = Array.from({ length: branches }, (_, i) => ['runs', `b~${i}`, 'rate']);
     const log = [
-      ...Array.from({ length: branches }, (_, i) => step(`b~${i}#${i}`, [['runs', `b~${i}`, 'rate']])),
+      ...paths.map((path, i) => step(`b~${i}#${i}`, [path])),
       ...Array.from({ length: steps }, (_, i) => step(`s#${branches + i}`, [`k${i}`])),
     ];
+    if (gone > 0) log[branches] = clears(`s#${branches}`, ['k0'], paths.slice(-gone), 'delta');
     const tree = Array.from({ length: steps }, (_, i) => read(`s#${branches + i}`, i ? [`k${i - 1}`] : [], ['rate']));
     const { lookup } = keysReadFromExecutionTree(tree);
     const walk = (reads: typeof lookup) => {
@@ -238,7 +315,8 @@ it('costs one pass over the log and a fixed amount a read, however many rows sha
       return { root, units: queryWork.units - before };
     };
     const named = walk(lookup);
-    expect(named.root.absentReads!.elsewhere).toHaveLength(3);
+    if (gone === 0) expect(named.root.absentReads!.elsewhere).toHaveLength(3);
+    else expect(named.root.absentReads).toEqual({ keys: ['rate'], moreElsewhere: ['rate'] });
     // The wrapped lookup gives the same keys without the names.
     return named.units - walk((id) => lookup(id)).units;
   };
@@ -246,7 +324,7 @@ it('costs one pass over the log and a fixed amount a read, however many rows sha
   expect(cost(5000) - cost(1000)).toBeLessThan(10 * 4000);
 });
 
-it('names the reads that found nothing, less those whose step wrote the key over an earlier value', () => {
+it('names the reads that found nothing, less those of a key that held a value or was left without one', () => {
   const name = fc.constantFrom('a', 'b', 'c', 'd');
   const stepSpec = fc.record({
     writes: fc.uniqueArray(name),
@@ -258,19 +336,20 @@ it('names the reads that found nothing, less those whose step wrote the key over
     fc.property(
       fc.array(stepSpec, { minLength: 1, maxLength: 8 }),
       fc.constantFrom('full' as const, 'delta' as const),
-      (specs, mode) => {
+      fc.boolean(),
+      (specs, mode, withBag) => {
         const state = new Set<string>();
         const expected: string[][] = [];
         const log = specs.map(({ writes, cleared, nothing }, i) => {
           const gone = cleared.filter((key) => !writes.includes(key));
-          expected.push(
-            nothing.filter((key) => !gone.includes(key) && !(writes.includes(key) && state.has(key))).sort(),
-          );
+          expected.push(nothing.filter((key) => !gone.includes(key) && !state.has(key)).sort());
           writes.forEach((key) => state.add(key));
           gone.forEach((key) => state.delete(key));
           return clears(`s${i}#${i}`, writes, gone, mode);
         });
-        const tree = specs.map((spec, i) => read(`s${i}#${i}`, spec.found, spec.nothing));
+        const tree = specs.map(({ found, nothing, writes, cleared }, i) =>
+          read(`s${i}#${i}`, found, nothing, withBag ? [...writes, ...cleared] : undefined),
+        );
         const seen = new Set<object>();
         const visit = (node: ReturnType<typeof chain>): void => {
           if (seen.has(node)) return;
