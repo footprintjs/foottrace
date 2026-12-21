@@ -50,13 +50,15 @@ export function unsetReadNames(node: object, spendSlots?: (count: number) => voi
   }
 }
 
-/** Those of `keys` the step wrote, from the engine's `stageWrites`. `undefined` when the node has no such bag. */
-export function writtenAmong(node: object, keys: readonly string[]): string[] | undefined {
+/**
+ * Those of `keys` the engine's `stageWrites` names as written by the step. Never proof that the step did not write
+ * the others: the list may be off, and JSON drops a key the step cleared.
+ */
+export function writtenAmong(node: object, keys: readonly string[]): string[] {
   try {
     const bag = ownDataValue(node, 'stageWrites');
-    if (typeof bag !== 'object' || bag === null) return undefined;
-    return keys.filter((key) => Object.hasOwn(bag, key));
+    return typeof bag === 'object' && bag !== null ? keys.filter((key) => Object.hasOwn(bag, key)) : [];
   } catch {
-    return undefined;
+    return [];
   }
 }

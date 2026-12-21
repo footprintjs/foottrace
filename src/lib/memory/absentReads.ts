@@ -8,9 +8,10 @@
  *
  * WHAT IS LEFT OUT. The engine keeps one entry a key, for the LAST read. A step that read 20, used it, cleared
  * the key and looked again is on the list although it had the value. So a key is not said when it held a value as
- * the step began, or when the step wrote it and left it without one. One case still gets through, because neither
- * the log nor the tree shows it: the step had a value the log does not hold (from before the run, or its own),
- * cleared it, looked, and wrote a new one. The text says "last read", which is true of that case as well.
+ * the step began, or when the step wrote it and left it without one. What the recording does not hold still gets
+ * through: the step had a value the log does not show (from before the run, or its own), cleared it and looked, and
+ * then wrote a new one, or left no row and a tree that cannot tell (saved as JSON, which drops a cleared key, or
+ * without write tracking). The text says "last read", which is true of these as well.
  *
  * The names travel with the lookup made from a tree (`keysReadFromExecutionTree`), because every caller already
  * hands that function to the walk. A lookup from any other source has none, and the walk says nothing: an unknown
@@ -27,11 +28,14 @@ import type { CommitBundle } from './types.js';
 const MAX_ELSEWHERE = 3;
 const MAX_ASKED = 12;
 
+/** Where a branch writes: `runs › <branch> › <key>`. */
+const BRANCHES = 'runs';
+
 /** One step's reads whose last answer was no value, as the tree holds them. */
 export interface UnsetReads {
   readonly keys: readonly string[];
-  /** Those the step wrote too. `undefined` when the tree holds no writes for the step. */
-  readonly written: readonly string[] | undefined;
+  /** Those the tree says the step wrote too. A key missing here may still have been written: see the header. */
+  readonly written: readonly string[];
 }
 
 const absentNames = new WeakMap<KeysReadLookup, ReadonlyMap<string, UnsetReads>>();
@@ -103,23 +107,24 @@ export function absentReadsOf(
       return undefined;
     }
   };
-  /**
-   * Where the step's own commit wrote the key. A branch writes it under its own namespace, so the row is matched by
-   * its ending. A tree that lists the step's writes decides which keys are the step's own: `order › taxRate` ends in
-   * the same name as `taxRate`, and is another key.
-   */
-  const ownPaths = (key: string, at: number, written: UnsetReads['written']): string[] => {
-    if (written && !written.includes(key)) return [];
+  /** Where the step's own commit wrote the key: by its name, or by its name under the step's branch. */
+  const ownPaths = (key: string, at: number): string[] => {
     const { trace } = commitLog[at];
     queryWork.units += trace.length;
-    const segments = pathSegments(key);
-    return trace.map(({ path }) => path).filter((path) => path === key || endsWith(pathSegments(path), segments));
+    const branchDepth = 2 + pathSegments(key).length;
+    return trace
+      .map(({ path }) => path)
+      .filter((path) => {
+        if (path === key) return true;
+        const segments = pathSegments(path);
+        return segments[0] === BRANCHES && segments.length === branchDepth && endsWith(segments, pathSegments(key));
+      });
   };
   /** The step may have had the value and cleared it: see the header. */
   const mayHaveHadIt = (key: string, { at, began }: ReadingStep, written: UnsetReads['written']): boolean => {
     if (held(key, began) !== false) return true;
-    const own = ownPaths(key, at, written);
-    if (own.length === 0) return written?.includes(key) === true;
+    const own = ownPaths(key, at);
+    if (own.length === 0) return written.includes(key);
     return own.some((path) => held(path, began) !== false) || !own.some((path) => held(path, at + 1) === true);
   };
 

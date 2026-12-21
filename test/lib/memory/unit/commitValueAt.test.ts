@@ -7,10 +7,14 @@
  * delete resets) back into the full value at any commit index — the per-key
  * slice of `applySmartMerge` replay.
  */
+import * as fc from 'fast-check';
+
 import { commitValueAt } from '../../../../src/lib/memory/commitLogUtils';
 import { queryWork } from '../../../../src/lib/memory/keyPaths';
 import { logModel } from '../../../../src/lib/memory/logModel';
+import { nativeGet } from '../../../../src/lib/memory/pathOps';
 import type { CommitBundle } from '../../../../src/lib/memory/types';
+import { applySmartMerge } from '../../../../src/lib/memory/verbs';
 import { DELIM } from '../../../../src/lib/record-paths/codec';
 
 let nextIdx = 0;
@@ -29,6 +33,25 @@ function bundle(
     overwrite,
     updates,
   };
+}
+
+/** Put `value` at `path` in a payload. */
+function put(payload: Record<string, any>, path: string[], value: unknown): void {
+  const last = path.length - 1;
+  const parent = path.slice(0, last).reduce((at, segment) => {
+    if (at[segment] === null || typeof at[segment] !== 'object') at[segment] = {};
+    return at[segment];
+  }, payload);
+  parent[path[last]] = value;
+}
+
+/** The value of `key` after commit `idx`, from a full replay of the log. */
+function applied(log: CommitBundle[], idx: number, key: string): unknown {
+  let state: unknown = {};
+  for (const { updates, overwrite, trace } of log.slice(0, idx + 1)) {
+    state = applySmartMerge(state, updates, overwrite, trace as never);
+  }
+  return nativeGet(state, key.split(DELIM));
 }
 
 beforeEach(() => {
@@ -102,6 +125,78 @@ describe('Unit: commitValueAt (#13c-B)', () => {
       return queryWork.units - before;
     };
     expect(cost(2000)).toBeLessThan(cost(20) + 50);
+  });
+
+  it('a delete inside a string leaves it, also when one commit replaced the container and then added to it', () => {
+    const key = `a${DELIM}1${DELIM}0`;
+    for (const verb of ['merge', 'append'] as const) {
+      const added = { a: ['xy'] };
+      const log = [
+        bundle(
+          [
+            { path: 'a', verb: 'set' },
+            { path: 'a', verb },
+          ],
+          verb === 'append' ? { a: ['q', 'xy'] } : { a: ['q'] },
+          verb === 'merge' ? added : {},
+        ),
+        bundle([{ path: key, verb: 'delete' }]),
+      ];
+      expect(commitValueAt(log, 1, key)).toBe(applied(log, 1, key));
+    }
+  });
+
+  it('a key that was only ever updated costs its own rows, not every row beside it', () => {
+    const key = `runs${DELIM}tax${DELIM}scratch`;
+    const cost = (beside: number) => {
+      const log = [
+        bundle([{ path: key, verb: 'merge' }], {}, { runs: { tax: { scratch: { a: 1 } } } }),
+        ...Array.from({ length: beside }, (_, i) =>
+          bundle([{ path: `runs${DELIM}b${i}`, verb: 'merge' }], {}, { runs: { [`b${i}`]: { i } } }),
+        ),
+        bundle([{ path: key, verb: 'merge' }], {}, { runs: { tax: { scratch: { b: 2 } } } }),
+      ];
+      const model = logModel(log);
+      model.valueAt('runs', 0); // the rows under the root are gathered once a model
+      const before = queryWork.units;
+      expect(model.valueAt(key, log.length - 2)).toEqual({ a: 1 });
+      expect(model.valueAt(key, log.length - 1)).toEqual({ a: 1, b: 2 });
+      return queryWork.units - before;
+    };
+    expect(cost(2000)).toBeLessThan(cost(20) + 50);
+  });
+
+  it('agrees with a full replay on logs of strings, lists and every verb, two rows a commit', () => {
+    const segment = fc.constantFrom('a', 'b', '0', '1');
+    const path = fc.array(segment, { minLength: 1, maxLength: 3 });
+    const value = fc.oneof(
+      fc.constantFrom<unknown>('xy', 'q', '', 1, null),
+      fc.array(fc.constantFrom('xy', 'q'), { maxLength: 2 }),
+      fc.dictionary(segment, fc.constantFrom<unknown>('xy', ['q'], 1), { maxKeys: 2 }),
+    );
+    const row = fc.record({ path, value, verb: fc.constantFrom('set' as const, 'merge' as const, 'delete' as const) });
+    const commits = fc.array(fc.array(row, { minLength: 1, maxLength: 2 }), { minLength: 1, maxLength: 5 });
+    fc.assert(
+      fc.property(commits, path, (specs, asked) => {
+        const log = specs.map((rows) => {
+          const overwrite = {};
+          const updates = {};
+          for (const { path: at, value: written, verb } of rows) {
+            // Copied, because the values above share lists and `put` writes into what is there.
+            const own: unknown = JSON.parse(JSON.stringify(written));
+            if (verb !== 'delete') put(verb === 'set' ? overwrite : updates, ['root', ...at], own);
+          }
+          return bundle(
+            rows.map(({ path: at, verb }) => ({ path: ['root', ...at].join(DELIM), verb })),
+            overwrite,
+            updates,
+          );
+        });
+        const key = ['root', ...asked].join(DELIM);
+        for (let i = 0; i < log.length; i++) expect(commitValueAt(log, i, key)).toEqual(applied(log, i, key));
+      }),
+      { numRuns: 3000 },
+    );
   });
 
   it('a set after a delete re-establishes the value', () => {

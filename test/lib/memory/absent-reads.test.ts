@@ -249,6 +249,40 @@ describe('when the recording cannot say', () => {
     });
   });
 
+  // JSON has no `undefined`: the tree of a step that cleared a key no longer names it among the step's writes.
+  describe.each(['full', 'delta'] as const)('on a tree saved as JSON (%s log)', (mode) => {
+    const saved = (written: string[]) => {
+      const node = read('page#1', ['price'], ['cursor'], written) as { stageWrites: Record<string, unknown> };
+      node.stageWrites.cursor = undefined;
+      return JSON.parse(JSON.stringify([node])) as unknown[];
+    };
+
+    it.each([
+      ['from before the run', [], 'cursor'],
+      ['an earlier step wrote', ['cursor'], 'cursor'],
+      ['a branch had from its own earlier pass', [['runs', 'page', 'cursor']], ['runs', 'page', 'cursor']],
+    ] as const)('leaves out a cleared key %s', (_case, before, cleared) => {
+      const log = [
+        step('first#0', ['price', ...(before as unknown as string[])]),
+        clears('page#1', [], [cleared as unknown as string], mode),
+      ];
+      expect(chain(log, 'page#1', saved(['total']))).not.toHaveProperty('absentReads');
+      // The branch is told by its namespace, also when the step wrote a key with the branch's own name.
+      expect(chain(log, 'page#1', saved(['page', 'runs']))).not.toHaveProperty('absentReads');
+    });
+
+    it('still says a key that is missing when only a longer key with that ending was cleared', () => {
+      for (const other of [
+        ['order', 'cursor'],
+        ['order', 'items', 'cursor'],
+        ['runs', 'page', 'order', 'cursor'],
+      ]) {
+        const log = [step('first#0', ['price']), clears('page#1', [], [other], mode)];
+        expect(chain(log, 'page#1', saved(['order'])).absentReads).toEqual({ keys: ['cursor'] });
+      }
+    });
+  });
+
   it('leaves out a key the step cleared and put back, which leaves no row', () => {
     const log = [step('seed#0', ['discount']), step('charge#1', ['total'])];
     const tree = [read('charge#1', [], ['discount'], ['discount', 'total'])];
