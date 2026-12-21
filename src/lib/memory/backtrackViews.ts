@@ -6,10 +6,25 @@
  * which is what makes them safe on a result that holds a cycle (see the header of `backtrack.ts`).
  */
 
-import type { CausalEdgeWithUnchangedWrites, CausalNode, CausalNodeWithUnchangedWrites } from './backtrackTypes.js';
+import type {
+  AbsentReads,
+  CausalEdgeWithUnchangedWrites,
+  CausalNode,
+  CausalNodeWithUnchangedWrites,
+} from './backtrackTypes.js';
 import type { SourceOverlap } from './parentEdges.js';
 import { shownPath } from '../record-paths/codec.js';
 import type { OutsideInputAdmission } from '../evidence/outsideInputs.js';
+
+/** `read and found nothing: taxRate (written at runs › tax › taxRate by tax#2), shipping` */
+function absentReadsText({ keys, elsewhere = [], elsewhereOmitted }: AbsentReads): string {
+  const each = keys.map((key) => {
+    const places = elsewhere.filter((place) => place.key === key);
+    const text = places.map((place) => `${shownPath(place.path)} by ${place.writer}`).join(', ');
+    return text ? `${shownPath(key)} (written at ${text})` : shownPath(key);
+  });
+  return `read and found nothing: ${each.join(', ')}${elsewhereOmitted ? ` (${elsewhereOmitted} more paths)` : ''}`;
+}
 
 /** Render the same outside-input evidence in the backward and forward views. */
 export function outsideInputLines(node: OutsideInputAdmission, pad: string): string[] {
@@ -153,6 +168,7 @@ export function formatCausalChain(root: CausalNodeWithUnchangedWrites): string {
         `${'  '.repeat(indent + 1)}⚠ also consumed ${node.incompleteSources.join('/')} — slice may be incomplete here`,
       );
     }
+    if (node.absentReads) lines.push(`${'  '.repeat(indent + 1)}${absentReadsText(node.absentReads)}`);
     if (node.outsideInputs || node.outsideInputGap) lines.push(...outsideInputLines(node, '  '.repeat(indent + 1)));
     for (const gap of node.unchangedWriteGaps ?? []) {
       lines.push(

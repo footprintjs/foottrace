@@ -23,6 +23,7 @@
  */
 
 import type { CausalNode, KeysReadLookup } from '../memory/backtrack.js';
+import type { AbsentReads } from '../memory/backtrackTypes.js';
 import type { ValueBasis } from '../memory/commitLogUtils.js';
 import type { RegisteredCode } from '../memory/honesty.js';
 import type { SourceOverlap } from '../memory/parentEdges.js';
@@ -704,6 +705,8 @@ export interface SliceJSON {
       preRunBase?: { code: RegisteredCode<'from-initial-state'>; keys: string[] };
       /** Copied from `CausalNode.preRunView`; absent unless a `set` row the writer built on the node's view held no write of a key. */
       preRunView?: { code: RegisteredCode<'pre-run-view'>; keys: string[] };
+      /** Copied from `CausalNode.absentReads`; absent when every read had a value or the recording cannot say. */
+      absentReads?: AbsentReads;
     } & OutsideInputAdmission
   >;
   /** Id-referenced edges: child (`from`) depends on parent (`to`). */

@@ -79,6 +79,7 @@ export function sliceToJSON(slice: VariableSlice): SliceJSON {
       ...(node.preRunReads !== undefined && { preRunReads: node.preRunReads }),
       ...(node.preRunBase !== undefined && { preRunBase: node.preRunBase }),
       ...(node.preRunView !== undefined && { preRunView: node.preRunView }),
+      ...(node.absentReads !== undefined && { absentReads: node.absentReads }),
     };
     for (const edge of node.parentEdges) {
       edges.push({

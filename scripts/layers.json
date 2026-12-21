@@ -19,6 +19,7 @@
   "src/lib/memory/SharedMemory.ts": 2,
   "src/lib/memory/TransactionBuffer.ts": 2,
   "src/lib/memory/admission.ts": 2,
+  "src/lib/memory/absentReads.ts": 0,
   "src/lib/memory/backtrack.ts": 3,
   "src/lib/memory/backtrackTypes.ts": 0,
   "src/lib/memory/backtrackViews.ts": 0,

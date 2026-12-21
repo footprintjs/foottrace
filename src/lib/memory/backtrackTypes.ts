@@ -112,6 +112,24 @@ export interface CausalNode extends OutsideInputAdmission {
    * all of it. What the log cannot see here is only where part of it came from.
    */
   preRunView?: { code: RegisteredCode<'pre-run-view'>; keys: string[] };
+  /** The keys this node read and got no value for. ABSENT when every read had one, or the recording cannot say. */
+  absentReads?: AbsentReads;
+}
+
+/**
+ * Reads that found nothing, as the execution tree recorded them (`undefinedReadKeys`). A key can also be in
+ * `preRunReads`, which says only that no commit wrote it: that one covers a value from before the run too.
+ */
+export interface AbsentReads {
+  readonly code: RegisteredCode<'absent-read'>;
+  readonly keys: readonly string[];
+  /**
+   * For a key no earlier commit wrote: the same name written on a longer path before the step began, latest
+   * first, at most three per key. A branch of a fork writes under its own namespace, so its value is there.
+   */
+  readonly elsewhere?: ReadonlyArray<{ readonly key: string; readonly path: string; readonly writer: string }>;
+  /** Further such paths not listed. */
+  readonly elsewhereOmitted?: number;
 }
 
 /**
@@ -212,7 +230,10 @@ export interface CausalChainWithUnchangedWritesOptions extends Omit<CausalChainO
 export interface ControlDependency {
   /** runtimeStageId of the governing decider/selector execution step. */
   deciderId: string;
-  /** The decide() rule label for the chosen branch, when present. */
+  /**
+   * The decide() rule label for the chosen branch, when present. When the decider returned an id that names no
+   * branch and the chart's default ran, `controlDepRecorder()` says that here instead: no rule chose the branch.
+   */
   label?: string;
 }
 

@@ -14,17 +14,24 @@ export function trackedReadNames(
   stageReads: Record<string, unknown> | undefined,
   spendSlots?: (count: number) => void,
 ): string[] {
-  const keys = stageReads === undefined ? [] : Object.keys(stageReads);
+  return mergeTrackedReadNames(
+    stageReads === undefined ? [] : Object.keys(stageReads),
+    unsetReadNames(node, spendSlots),
+  );
+}
+
+/** The names of the reads that returned `undefined`, from the engine's own list on the stage. */
+export function unsetReadNames(node: object, spendSlots?: (count: number) => void): string[] {
   let unset: unknown[];
   let names: string[];
   try {
     const value = ownDataValue(node, 'undefinedReadKeys');
-    if (!Array.isArray(value)) return keys;
+    if (!Array.isArray(value)) return [];
     unset = value;
     names = Object.getOwnPropertyNames(unset);
   } catch {
     // An unreadable optional list supplies no evidence.
-    return keys;
+    return [];
   }
   spendSlots?.(names.length);
   try {
@@ -36,10 +43,9 @@ export function trackedReadNames(
       const key = ownDataValue(unset, name);
       if (typeof key === 'string') unsetKeys.push(key);
     }
-    // Use the engine's lexical order when the side list contributes evidence.
-    return mergeTrackedReadNames(keys, unsetKeys);
+    return unsetKeys;
   } catch {
     // A throwing descriptor lookup or revoked optional list supplies no evidence.
-    return keys;
+    return [];
   }
 }
