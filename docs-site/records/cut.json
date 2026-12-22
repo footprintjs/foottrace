@@ -1,0 +1,105 @@
+{
+  "made": {
+    "on": "2026-12-22",
+    "with": {
+      "footprintjs": "15.4.1",
+      "foottrace": "4.6.0"
+    }
+  },
+  "signal": "SIGKILL",
+  "entries": [
+    {
+      "kind": "opened",
+      "address": {
+        "logRunId": "1797967603617-0000000001",
+        "drillPath": []
+      },
+      "at": 1797967603617,
+      "initialState": {},
+      "meta": {
+        "runId": "1797967603617-0000000001",
+        "chart": {
+          "id": "take-list",
+          "name": "Take the list"
+        }
+      }
+    },
+    {
+      "kind": "commit",
+      "address": {
+        "logRunId": "1797967603617-0000000001",
+        "drillPath": []
+      },
+      "at": 1797967603623,
+      "bundle": {
+        "overwrite": {
+          "book": {
+            "Ben": "North",
+            "Ada": "South",
+            "Leo": "East",
+            "Mia": "",
+            "Zoe": ""
+          }
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "book",
+            "verb": "set"
+          }
+        ],
+        "stage": "Take the list",
+        "stageId": "take-list",
+        "runtimeStageId": "take-list#0",
+        "untrackedSources": [
+          "args"
+        ],
+        "idx": 0
+      }
+    },
+    {
+      "kind": "commit",
+      "address": {
+        "logRunId": "1797967603617-0000000001",
+        "drillPath": []
+      },
+      "at": 1797967603625,
+      "bundle": {
+        "overwrite": {
+          "town": ""
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "town",
+            "verb": "set"
+          }
+        ],
+        "stage": "Find the town",
+        "stageId": "find-town",
+        "runtimeStageId": "find-town#1",
+        "idx": 1
+      }
+    },
+    {
+      "kind": "commit",
+      "address": {
+        "logRunId": "1797967603617-0000000001",
+        "drillPath": []
+      },
+      "at": 1797967603626,
+      "bundle": {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "Is there a town?",
+        "stageId": "is-there-a-town",
+        "runtimeStageId": "is-there-a-town#2",
+        "idx": 2
+      }
+    }
+  ]
+}

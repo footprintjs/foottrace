@@ -1,0 +1,5 @@
+dist
+.astro
+node_modules
+# copies of the library's own guides (scripts/repo-docs.mjs)
+src/content/docs/guides

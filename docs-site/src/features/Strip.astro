@@ -1,0 +1,12 @@
+---
+/** Five tracks in a row, one for each step of the night. `on`: walked. `back`: on the way back to an answer. `faint`: walked, but not a part of this answer. `none`: untouched snow. */
+import Picture from '../snow/Picture.astro';
+
+interface Props { tracks: ReadonlyArray<'on' | 'back' | 'faint' | 'none'> }
+const size = [1600, 400] as const;
+---
+
+<div class="strip" aria-hidden="true">
+  <Picture name="row-*-plain" {size} />
+  {Astro.props.tracks.map((how, i) => how !== 'none' && <span class:list={['track', how]} style={`--i: ${i}`}><Picture name={how === 'back' ? 'row-*-lit' : 'row-*'} {size} /></span>)}
+</div>

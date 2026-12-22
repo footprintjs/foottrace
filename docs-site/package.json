@@ -1,0 +1,29 @@
+{
+  "name": "foottrace-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build --force && node checks/built.mjs",
+    "preview": "astro preview",
+    "test": "node --test checks/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.0.3",
+    "@astrojs/starlight": "^0.42.5",
+    "astro": "^7.4.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "terser": "5.51.4"
+  },
+  "overrides": {
+    "@expressive-code/core@0.44.2": {
+      "postcss-nested": "7.0.2"
+    },
+    "svgo@4.1.0": {
+      "css-what": "8.1.0"
+    }
+  }
+}

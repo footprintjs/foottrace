@@ -1,0 +1,53 @@
+---
+title: Quick start
+description: Write the record of a small program, go back to a moment in it, and ask why a value is what it is.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import own from '../../../../records/own.mjs?raw';
+import prints from '../../../../records/own.txt?raw';
+import { region } from '../../../code.ts';
+
+This page makes a record with a small program, and then asks it two questions. You need [Node.js](https://nodejs.org/) 22 or newer.
+
+## Install
+
+```bash
+npm install foottrace
+```
+
+## Write a record
+
+Put this into a file with the name `price.mjs`:
+
+<Code code={region(own, 'write')} lang="js" title="price.mjs" />
+
+The program has two steps. Each step reads something and writes something. When a step is done, `commit` puts one entry into the log: which step it was, and what it wrote. The program also keeps a list of what each step read, because the way back needs it.
+
+## Ask it
+
+Add this at the end of the file:
+
+<Code code={region(own, 'ask')} lang="js" title="price.mjs" />
+
+Run it with `node price.mjs`. It prints:
+
+<Code code={prints.trimEnd()} lang="text" />
+
+The first line is everything that was there after the first step. The other lines go back from the total: `discount` wrote it, and it had read the sum that `add-up` wrote.
+
+The way back ends at `add-up`. It had read `price` and `parcels`, and no step wrote those: the program began with them. This text does not mention it, but the data of the answer does, as `preRunReads`.
+
+## Let a library write it for you
+
+Most programs do not need to write the record themselves:
+
+- **You write a new program.** Build it as a flow with [footprintjs](https://footprintjs.github.io/footPrint/). Its engine makes a commit for each step that runs. It can keep the reads and the decisions too.
+- **You build an AI agent.** With [agentfootprint](https://agentfootprint.dev/) an agent is such a flow, so its run has a record too.
+- **Your app is already there.** With [HACI Footprint](https://footprintjs.github.io/hcifootprint/) you name what people and AI agents can do in it. Its session makes a commit for each action that takes effect.
+
+## What next
+
+- [How it works](/foottrace/how-it-works/): one kind of record for programs and for apps, in pictures.
+- [Features](/foottrace/features/): what you can ask a record, with real answers.
+- [The record contract](/foottrace/guides/record-contract/): every field of a record, and the rules that a writer keeps.

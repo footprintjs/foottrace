@@ -34,7 +34,7 @@ The fast path requires a complete latest CI run and attempt, one successful Node
 
 The release writer creates a unique `publish-attempt-VERSION.json` asset before npm submission. It contains only source/archive/run identity. This is a conservative cooperative reservation, not proof that a remote request ran or did not run. A failure after reservation can leave an unsubmitted package that requires separately reviewed recovery. **Never delete or overwrite the reservation, move the tag, or automatically retry publication.** An existing reservation always makes later runs verification-only, including while npm validates an upload. A starter or incomplete asset also holds.
 
-The main-only manual `verify_only` input is read-only. Use it while main still identifies the release being checked. It checks npm version/latest and downloaded bytes, the tag and GitHub release, and reports pending or conflict precisely. It reports provenance metadata without claiming cryptographic verification. FootTrace has no separate docs deployment; applicable README/package docs are part of the exact reviewed release. If main has moved, preserve evidence and request normal reconciliation rather than substituting another SHA.
+The main-only manual `verify_only` input is read-only. Use it while main still identifies the release being checked. It checks npm version/latest and downloaded bytes, the tag and GitHub release, and reports pending or conflict precisely. It reports provenance metadata without claiming cryptographic verification. The website (`docs-site/`) is not a part of a release: `website.yml` publishes it when the site changes on main, and again when a release lands there. Applicable README/package docs are part of the exact reviewed release. If main has moved, preserve evidence and request normal reconciliation rather than substituting another SHA.
 
 Existing matching release branches and proposals are left alone. Multiple open release PRs hold for normal maintainer reconciliation. So does a `release/next` head that no pull request names, unless it holds exactly what the route itself builds and can be taken up as an unfinished proposal (see [below](#when-a-proposal-write-stops-before-its-pull-request)). Branch cleanup is not performed by this workflow.
 
@@ -111,8 +111,10 @@ its original package inputs remain unchanged. The comparison covers complete Git
 inventories, including build configuration, package/lock files, compiler inputs,
 postbuild code, README, license, modes and unexpected additions. Only the finite
 reviewed release-process differences and admitted nonpayload history are excepted.
-A new runtime or packed-input change holds recovery. The normal archive build and
-package checks still run on the new candidate; this comparison is not a promise of
+A new runtime or packed-input change holds recovery. So does a change of the
+website (`docs-site/`, `.github/workflows/website.yml`): do not merge one between
+a version PR and its npm publication. The normal archive build and package checks
+still run on the new candidate; this comparison is not a promise of
 bit-reproducible builds.
 
 Recovery adds one canonical data record under

@@ -1,0 +1,136 @@
+{
+  "made": {
+    "on": "2026-12-22",
+    "with": {
+      "hcifootprint": "5.3.0",
+      "foottrace": "4.6.0"
+    }
+  },
+  "record": {
+    "initialState": {
+      "open": false,
+      "town.Ben": "North",
+      "town.Ada": "South",
+      "town.Leo": "",
+      "town.Mia": "South",
+      "town.Zoe": "South",
+      "sent": false
+    },
+    "commitLog": [
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "stimulus:structure-swap",
+        "stageId": "stimulus:structure-swap",
+        "runtimeStageId": "stimulus:structure-swap#0",
+        "idx": 0
+      },
+      {
+        "overwrite": {
+          "open": true
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "open",
+            "verb": "set",
+            "readKeys": []
+          }
+        ],
+        "stage": "list.open-list",
+        "stageId": "list.open-list",
+        "runtimeStageId": "list.open-list#1",
+        "idx": 1
+      },
+      {
+        "overwrite": {
+          "town.Leo": "East"
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "town.Leo",
+            "verb": "set",
+            "readKeys": [
+              "open"
+            ]
+          }
+        ],
+        "stage": "list.set-leo",
+        "stageId": "list.set-leo",
+        "runtimeStageId": "list.set-leo#2",
+        "idx": 2
+      },
+      {
+        "overwrite": {
+          "town.Mia": "",
+          "town.Zoe": ""
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "town.Mia",
+            "verb": "set",
+            "readKeys": [
+              "open"
+            ]
+          },
+          {
+            "path": "town.Zoe",
+            "verb": "set",
+            "readKeys": [
+              "open"
+            ]
+          }
+        ],
+        "stage": "list.remove-old",
+        "stageId": "list.remove-old",
+        "runtimeStageId": "list.remove-old#3",
+        "idx": 3
+      },
+      {
+        "overwrite": {
+          "sent": true
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "sent",
+            "verb": "set",
+            "readKeys": [
+              "open"
+            ]
+          }
+        ],
+        "stage": "list.send-list",
+        "stageId": "list.send-list",
+        "runtimeStageId": "list.send-list#4",
+        "idx": 4
+      }
+    ]
+  },
+  "reads": {
+    "list.set-leo#2": [
+      "open"
+    ],
+    "list.remove-old#3": [
+      "open"
+    ],
+    "list.send-list#4": [
+      "open"
+    ]
+  },
+  "who": {
+    "stimulus:structure-swap#0": "system",
+    "list.open-list#1": "user",
+    "list.set-leo#2": "user",
+    "list.remove-old#3": "agent",
+    "list.send-list#4": "user"
+  }
+}

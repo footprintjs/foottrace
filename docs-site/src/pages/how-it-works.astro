@@ -1,0 +1,23 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import How from '../how/How.astro';
+import { agrees } from '../snow/story.ts';
+import '../styles/wide-page.css';
+import '../snow/snow.css';
+import '../how/how.css';
+
+// Which steps ran, what they wrote and what the answers say is compared with the two recordings while the site is built.
+agrees();
+---
+
+<StarlightPage frontmatter={{
+  title: 'How foottrace works',
+  description: 'One kind of record for two ways to walk: a program built as a flow, and an app that people and AI agents act in. What a commit holds, who writes it, and what you can ask.',
+  template: 'splash',
+  prev: false,
+  next: false,
+}}>
+  <div class="not-content" data-snow data-wide-page>
+    <How />
+  </div>
+</StarlightPage>

@@ -1,0 +1,69 @@
+---
+/** The name of the library with its author, and beside it the links that every page has. */
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import { AUTHOR, PAGES } from '../site.ts';
+---
+
+<div class="brand">
+  <Default {...Astro.props} />
+  <a class="by" href={AUTHOR.site} rel="author">by {AUTHOR.name}</a>
+</div>
+<nav class="header-links" aria-label="Pages">
+  {PAGES.map(([name, href]) => <a {href}>{name}</a>)}
+</nav>
+
+<style>
+  .brand {
+    display: grid;
+    min-width: 0;
+    align-content: center;
+    line-height: 1.2;
+  }
+  /* The theme cuts off what sticks out of this box: here is the room for the space around the link below, and for its focus ring. */
+  :global(.title-wrapper:has(.by)) {
+    margin-bottom: -0.85rem;
+    padding-bottom: 0.85rem;
+  }
+  /* The space around it is for a finger. With large letters on a small phone it takes two lines, and the header has room for two. */
+  .by {
+    margin-bottom: -0.6rem;
+    padding-block: 0.1rem 0.6rem;
+    color: var(--sl-color-gray-2);
+    font-size: min(0.75rem, 4.4vw);
+    text-decoration: none;
+    text-wrap: balance;
+  }
+  .by:hover {
+    text-decoration: underline;
+  }
+  .header-links {
+    display: none;
+    margin-left: 1rem;
+    align-items: center;
+  }
+  @media (min-width: 60rem) {
+    .header-links {
+      display: flex;
+    }
+  }
+  .header-links a {
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.3rem 0.4rem;
+    white-space: nowrap;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .header-links a:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+  }
+  :root[data-theme='light'] :is(.by, .header-links a) {
+    color: var(--sl-color-gray-3);
+  }
+  :root[data-theme='light'] .header-links a:hover {
+    color: var(--sl-color-text);
+  }
+</style>
