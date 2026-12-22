@@ -12,15 +12,15 @@ Foottrace owns the record layer used by footprintjs since version 10. Older stor
 
 foottrace owns the record, and the readers of the record, for the [FootprintJS ecosystem](https://footprintjs.github.io/). Running a flow and drawing a screen stay in other packages. A record can come about in two different ways:
 
-- **The order is planned.** You build your code as a flow, and an engine runs it. Each stage that runs leaves a commit in the record.
-- **Nobody planned the order.** The app is already there. A person or an AI agent acts in it, or the app changes by itself. There is no flow to run. Each action that takes effect, and each change that the app reports, leaves a commit in the record. An action that was refused or failed may leave none.
+- **There is a plan.** Your code is a flow: it says which stage can come next, and an engine runs it. Each stage that runs leaves a commit in the record.
+- **There is no plan.** The app is already there. A person or an AI agent acts in it, or the app changes by itself. Each action that takes effect, and each change that the app reports, leaves a commit in the record. An action that was refused or failed, or that the app has not reported on yet, may leave none.
 
 A commit has the same shape in both: which step it was, and what it wrote. If the writer is set to record it, each write also names what the step had read before. So the same readers work for both. You can go back to any commit, ask why a value is what it is, or follow a value forward, as far as the recorded reads go.
 
 | Library | One step is | What it does with foottrace |
 | --- | --- | --- |
 | [**footprintjs**](https://footprintjs.github.io/footPrint/) · [code](https://github.com/footprintjs/footPrint) · [npm](https://www.npmjs.com/package/footprintjs) | a stage of a flow | Its engine writes the record while the flow runs. |
-| [**agentfootprint**](https://agentfootprint.dev/) · [code](https://github.com/footprintjs/agentfootprint) · [npm](https://www.npmjs.com/package/agentfootprint) | a stage of an agent's flow, for example a model call | An agent is a footprintjs flow, so its run has a record too. Its debugging tools read that record, and so does its check of how well an answer is supported. |
+| [**agentfootprint**](https://agentfootprint.dev/) · [code](https://github.com/footprintjs/agentfootprint) · [npm](https://www.npmjs.com/package/agentfootprint) | a stage of an agent's flow, for example a model call | An agent is a footprintjs flow, so its run has a record too. Its debugging tools read that record. |
 | [**HACI Footprint**](https://footprintjs.github.io/hcifootprint/) (`hcifootprint`) · [code](https://github.com/footprintjs/hcifootprint) · [npm](https://www.npmjs.com/package/hcifootprint) | an action that took effect in a web app, or a change that the app reported | It writes the record itself, without a flow, and reads it to say why the app is in this state. Who acted is in its own list of transitions, which has the same IDs as the commits. |
 | [**VizFootprint**](https://footprintjs.github.io/vizfootprint/) · [code](https://github.com/footprintjs/vizfootprint) | a stage of the analysis behind a chart | It reads the record of that analysis. What people and agents do on the charts is not in a foottrace record: VizFootprint keeps it in its own log. |
 
