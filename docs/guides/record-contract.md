@@ -108,7 +108,11 @@ use, remote commitment or complete external ancestry.
    a bundle, with an empty `trace`; it is a stop the cursor can stand on.
 4. **Four verbs, no fifth.** `set` replaces, `merge` deep-merges an object,
    `append` extends an array, `delete` removes. Anything else is not a
-   delta the reader can fold.
+   delta the reader can fold. A value without fields (a `Date`, a `Map`, a
+   `Set`, bytes, a `RegExp`, an `Error`) is one value: a `merge` replaces it,
+   and replaces with it. JSON has no spelling for most of them, so in a record
+   saved as JSON a `Map` in a `merge` row is `{}`, and folds back to what was
+   there before the row. Write such a value with `set`, or as text.
 5. **Addresses are unique and follow the format.** Execution index rises
    monotonically across the run and is never reset, including across a
    pause and resume.

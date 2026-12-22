@@ -63,6 +63,56 @@ it('a class instance is merged by its fields, as the record keeps it', () => {
   });
 });
 
+it('one instance that holds a function does not change how its class is merged', () => {
+  class Price {
+    constructor(public amount: number, public format?: () => string) {}
+  }
+  const refused = new Price(1, () => '1');
+  expect(deepSmartMerge({ price: { currency: 'EUR' } }, { price: refused }).price).toBe(refused);
+  expect(deepSmartMerge({ price: { currency: 'EUR' } }, { price: new Price(5) })).toEqual({
+    price: { currency: 'EUR', amount: 5, format: undefined },
+  });
+});
+
+describe('a step that merges one', () => {
+  const step = (writes: (frame: RecordFrame) => void, base: object = {}) => {
+    const state = new SharedMemory(undefined, base);
+    const frame = new RecordFrame(state, new EventLog(state.getState()));
+    writes(frame);
+    return { state, commit: () => frame.commit(() => ({ stage: 's', stageId: 's', runtimeStageId: 's#0' })) };
+  };
+
+  it('keeps a write below it: the value that was read back is the value that is committed', () => {
+    const { state, commit } = step((frame) => {
+      frame.write(['p'], new Date(0), 'merge');
+      frame.write(['p'], {}, 'set');
+      frame.write(['p', 'x'], 1, 'merge');
+      expect(frame.read([], 'p')).toEqual({ x: 1 });
+    });
+    commit();
+    expect(state.getState()).toEqual({ p: { x: 1 } });
+  });
+
+  it.each(['set', 'merge'] as const)("a %s below it does not edit the caller's object", (verb) => {
+    const date = new Date(0);
+    const item = { n: 1 };
+    step((frame) => {
+      frame.write(['p'], date, 'merge');
+      frame.write(['p', 'x'], 1, verb);
+      frame.write(['list'], [item], 'merge');
+      frame.write(['list', '0', 'n'], 2, verb);
+    }).commit();
+    expect(Object.keys(date)).toEqual([]);
+    expect(item).toEqual({ n: 1 });
+  });
+
+  it.each(['set', 'merge'] as const)('a value that cannot be copied fails the commit of a %s', (verb) => {
+    const { state, commit } = step((frame) => frame.write(['p'], { later: Promise.resolve() }, verb), { p: { a: 1 } });
+    expect(commit).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
+    expect(state.getState()).toEqual({ p: { a: 1 } });
+  });
+});
+
 /** The rule before 4.4.0, without its guard against cycles. */
 function before(dst: any, src: any): any {
   if (src === null || typeof src !== 'object') return src;
