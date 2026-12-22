@@ -43,6 +43,12 @@ describe('copyData gives what structuredClone gives', () => {
     ['a Date in the tree', { at: new Date(5), rows: [{ a: 1 }] }],
     ['a Map in the tree', { map: new Map([['a', { b: 1 }]]) }],
     ['a Set at the top', new Set([{ a: 1 }])],
+    ['a typed array at the top', new Float32Array([1, 2.5])],
+    ['views of different buffers', { vec: new Uint16Array([1, 2]), raw: new DataView(new ArrayBuffer(4)) }],
+    ['a view of a part of its buffer', { vec: new Uint8Array([1, 2, 3, 4]).subarray(1, 3) }],
+    ['a Node Buffer', { bytes: Buffer.from('abc') }],
+    ['an empty view', { vec: new Uint8Array(0) }],
+    ['two views of one buffer', twoViews()],
     [
       'a class instance',
       {
@@ -56,6 +62,21 @@ describe('copyData gives what structuredClone gives', () => {
     expect(copy).toStrictEqual(structuredClone(value));
     expect(Object.keys(copy)).toEqual(Object.keys(structuredClone(value)));
     sharesNothing(copy, value);
+  });
+
+  it('a view takes its own bytes, not the buffer it was cut from', () => {
+    const memory = new Float32Array(1_000);
+    memory[10] = 7;
+    const cut = copyData({ id: 1, vec: memory.subarray(10, 14) });
+    expect(cut.vec.buffer.byteLength).toBe(16);
+    expect([...cut.vec]).toEqual([7, 0, 0, 0]);
+    expect(copyData(memory.subarray(10, 14)).buffer.byteLength).toBe(16);
+  });
+
+  it('two views of one buffer still share one', () => {
+    const copy = copyData(twoViews());
+    copy.a[1] = 9;
+    expect(copy.b[0]).toBe(9);
   });
 
   it('a value reached twice is one copy reached twice, also from inside a Map', () => {
@@ -86,6 +107,11 @@ describe('copyData gives what structuredClone gives', () => {
     expect(() => copyData(value)).toThrow(/could not be cloned/);
   });
 });
+
+function twoViews(): { a: Uint8Array; b: Uint8Array } {
+  const memory = new Uint8Array([1, 2, 3, 4]);
+  return { a: memory.subarray(0, 2), b: memory.subarray(1, 3) };
+}
 
 function containersDeep(value: Record<string, unknown>): number {
   let count = 0;

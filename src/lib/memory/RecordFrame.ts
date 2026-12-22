@@ -42,22 +42,23 @@ import { captureFor } from '../read-sources/bindings.js';
  *      rule withholds the served answer. Nothing outside this frame reaches its buffer.
  *   8. OWN. A read is for looking. `own` hands out the step's private copy for editing, and `editedKeys`
  *      names what was edited in place and not written. The caller stages those keys; the frame never
- *      stages on its own, because the caller decides what the log may show (law 7).
+ *      stages on its own, because the caller decides what the log may show (law 7). `keep` holds a value for after
+ *      the write that takes it out of the step's view.
  */
 
 import { forDerivedSet, type Derivation } from './derivation.js';
 import { locatedRead } from './RecordFrame/locatedRead.js';
 import { isViewRow } from './builtOn.js';
 import type { EventLog } from './EventLog.js';
-import { nativeGet, type NativeReadObservation } from './pathOps.js';
+import { isContainer, nativeGet, type NativeReadObservation } from './pathOps.js';
 import type { SourceFrame } from '../read-sources/capture.js';
 import type { ReadSourceOccurrence, ReadSourceOwner } from '../read-sources/types.js';
 import { type CommitStamp, recordCommit } from './recordCommit.js';
 import type { SharedMemory } from './SharedMemory.js';
 import { TransactionBuffer } from './TransactionBuffer.js';
 
-import type { RecordEncoding, WriteScrub, WriteVerb } from './RecordFrame/types.js';
-export type { RecordEncoding, WriteScrub, WriteVerb } from './RecordFrame/types.js';
+import type { KeptValue, RecordEncoding, WriteScrub, WriteVerb } from './RecordFrame/types.js';
+export type { KeptValue, RecordEncoding, WriteScrub, WriteVerb } from './RecordFrame/types.js';
 import { readSource, type SourceReadPort } from './RecordFrame/sourceRead.js';
 import { trackedRead, type TrackedReadPort } from './RecordFrame/trackedRead.js';
 import { absolutePath } from './RecordFrame/absolutePath.js';
@@ -366,6 +367,33 @@ export class RecordFrame {
    */
   editedKeys(): string[] {
     return this.buffer?.editedPaths().map((path) => String(path[path.length - 1])) ?? [];
+  }
+
+  /**
+   * What the step has now at state key `key`, or at the place `inside` it: for after the write that is about to take it
+   * away. `undefined` when no object is there.
+   *
+   * WHY: code holds on to a value, removes it, and puts it elsewhere (`const items = …; delete …; other = items`). Its
+   * edits are in the step's own copy, which the write drops from the step's view, so {@link own} no longer finds them.
+   * Nothing is copied until {@link KeptValue.own} is asked, and nothing counts as a read until the kept value is asked
+   * for: a write alone reads nothing.
+   */
+  keep(key: string, inside: readonly (string | number)[] = []): KeptValue | undefined {
+    if (this.#committed) this.release();
+    const at = this.at([], key);
+    const inView = this.peek(at) !== undefined || (this.buffer?.hasHardWrite(at) ?? false);
+    const whole = [...at, ...inside];
+    const seenAt = inView ? this.#pinnedAt : this.log?.length;
+    const value = inView
+      ? this.peek(whole)
+      : nativeGet({ [key]: this.state.getValue(this._address, [], key) }, [key, ...inside]);
+    if (!isContainer(value)) return undefined;
+    const kept = this.getTransactionBuffer().keep(value, inView ? this.baseAt(whole) : value);
+    const read = (how: keyof KeptValue) => (place?: readonly (string | number)[]) => {
+      this.sawAt(seenAt);
+      return kept[how](place);
+    };
+    return { peek: read('peek'), own: read('own') };
   }
 
   /**

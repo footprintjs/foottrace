@@ -88,6 +88,34 @@ describe.each([false, true])('own values, borrowedReads: %s', (borrowedReads) =>
     expect(frame.editedKeys()).toEqual([]);
   });
 
+  it.each<[string, Loose, (state: Loose) => void]>([
+    [
+      'a Map entry moved to the end',
+      new Map([
+        ['a', 1],
+        ['b', 2],
+      ]),
+      (map) => {
+        map.delete('a');
+        map.set('a', 1);
+      },
+    ],
+    [
+      'a Set member moved to the end',
+      new Set(['a', 'b']),
+      (set) => {
+        set.delete('a');
+        set.add('a');
+      },
+    ],
+  ])('an edit that only changes the order is a change: %s', (_name, value, move) => {
+    const { state, frame } = setup({ recent: value }, [], { borrowedReads });
+    move(frame.own('recent') as Loose);
+    expect(stage(frame)).toEqual(['recent']);
+    commit(frame);
+    expect([...(state.getState() as Loose).recent.keys()]).toEqual(['b', 'a']);
+  });
+
   it('the way inside a key gives that place only, and names the key', () => {
     const { state, frame } = setup({ order: { lines: [{ q: 1 }], note: { a: 1 } } }, [], { borrowedReads });
     const lines = frame.own('order', ['lines']) as Loose[];
@@ -485,4 +513,69 @@ it('an item taken with own and merged back into its own list is not added again'
     expect(state.getState().list).toEqual([{ id: 1 }, { id: 2 }]);
     expect(log.materialise()).toEqual(state.getState());
   }
+});
+
+describe.each([
+  ['at the root', []],
+  ['at its own address', CHILD],
+])('a value kept from before the write that takes it away, %s', (_name, address) => {
+  const publish = (frame: RecordFrame, key: string, value: unknown) => frame.write(frame.at([], key), value, 'set');
+
+  it('has the edits made before and after the write', () => {
+    const { log, frame } = setup({ draft: { lines: [{ id: 1 }, { id: 2 }] } }, address);
+    const [first, second] = frame.own('draft', ['lines']) as Loose[];
+    first.before = true;
+    const kept = frame.keep('draft')!;
+    frame.write(frame.at([], 'draft'), undefined, 'delete');
+    second.after = true;
+    expect(frame.own('draft')).toBeUndefined();
+    expect(kept.peek(['lines', 1])).toBe(second);
+    publish(frame, 'final', kept.own(['lines']));
+    second.later = true; // the same object, as in plain JavaScript
+    stage(frame);
+    commit(frame);
+    const written = log.materialise() as Loose;
+    const mine = address.length === 0 ? written : written.runs.c1;
+    expect(mine.final).toEqual([
+      { id: 1, before: true },
+      { id: 2, after: true, later: true },
+    ]);
+  });
+
+  it('never gives committed state away', () => {
+    const { state, frame } = setup({ draft: { lines: [{ id: 1 }], note: { by: 'x' } } }, address);
+    const kept = frame.keep('draft')!;
+    frame.write(frame.at([], 'draft'), 1, 'set');
+    const committed = (state.getState() as Loose).draft;
+    expect(kept.peek()).toBe(committed); // only looked at: no copy
+    const lines = kept.own(['lines']) as Loose[];
+    lines[0].id = 5; // frozen, had it been the committed one
+    expect(kept.own(['lines'])).toBe(lines);
+    expect(kept.own()).toEqual({ lines: [{ id: 5 }], note: { by: 'x' } });
+    expect(committed).toEqual({ lines: [{ id: 1 }], note: { by: 'x' } });
+  });
+
+  it('of a place inside a key', () => {
+    const { frame } = setup({ order: { meta: { a: 1 }, id: 7 } }, address);
+    const meta = frame.own('order', ['meta']) as Loose;
+    meta.a = 2;
+    const kept = frame.keep('order', ['meta'])!;
+    frame.write(frame.at([], 'order'), { id: 7 }, 'set');
+    expect(kept.own()).toBe(meta);
+  });
+
+  it('is nothing where there is no object, and names no key as read', () => {
+    const { frame, log } = setup({ n: 1, gone: { a: 1 } }, address);
+    expect(frame.keep('n')).toBeUndefined();
+    expect(frame.keep('missing')).toBeUndefined();
+    expect(frame.keep('gone', ['a'])).toBeUndefined();
+    expect(frame.keep('gone', ['no', 'way'])).toBeUndefined();
+    frame.keep('gone');
+    expect(frame.hasStaged).toBe(false);
+    frame.write(frame.at([], 'gone'), undefined, 'delete');
+    expect(frame.keep('gone')).toBeUndefined();
+    publish(frame, 'n', 2);
+    commit(frame);
+    expect(last(log).trace.flatMap((row) => row.readKeys ?? [])).toEqual([]);
+  });
 });

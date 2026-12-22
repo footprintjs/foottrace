@@ -279,6 +279,31 @@ describe('a commit bundle says how far its step saw, only when it looked again',
   }
 });
 
+describe('a value kept for later (keep)', () => {
+  /** Read, let another step commit, keep the new value, let another commit, take the value away; then maybe ask. */
+  const run = (address: string[], ask?: 'peek' | 'own') => {
+    const { log, frame } = world({ x: { is: 'old' } });
+    const reader = frame(address);
+    expect(reader.read([], 'x')).toEqual({ is: 'old' });
+    otherCommits(frame, 'x', { is: 'new' });
+    const kept = reader.keep('x');
+    otherCommits(frame, 'x', { is: 'newer' });
+    reader.write(reader.at([], 'x'), undefined, 'delete');
+    if (ask) expect(kept?.[ask]()).toEqual({ is: address.length > 0 ? 'new' : 'old' });
+    commit(reader, 'reader');
+    return log.list()[2];
+  };
+
+  it.each(['peek', 'own'] as const)('is seen when it was kept, once %s asks for it', (ask) => {
+    expect(run(['runs', 'r'], ask)).toMatchObject({ beganAt: 0, sawUntil: 1 });
+    expect(stamps(run([], ask))).toEqual(['beganAt']); // from the view the step began with
+  });
+
+  it('is not a read when nobody asks', () => {
+    expect(stamps(run(['runs', 'r']))).toEqual(['beganAt']);
+  });
+});
+
 describe('what a step can read while another commits (the reason a window is needed)', () => {
   it('a step at the root address keeps reading the value from its first look', () => {
     const { frame } = world({ x: 'old' });
@@ -309,12 +334,14 @@ describe('every read of shared state in the frame notes what it saw', () => {
   // A reader dates a step's reads from the two stamps alone. A read of `this.state` that noted nothing
   // could show the step a commit the record says it never saw: the walk back would then leave out the
   // real writer. So the frame's source is pinned: one place pins the view and notes when, three read live
-  // state and note "now", and the one read answered from the view notes when the view was pinned.
+  // state and note "now", the one read answered from the view notes when the view was pinned, and the one value kept
+  // for later notes when it was kept, once it is asked for.
   const source = readFileSync(resolve(__dirname, '../../../src/lib/memory/RecordFrame.ts'), 'utf8').split('\n');
   const at = (pattern: RegExp) => source.flatMap((line, index) => (pattern.test(line) ? [index] : []));
+  const kept = /nativeGet\(\{ \[key\]: this\.state\.getValue\(/;
 
-  it('there are exactly four reads of state, and none reaches state another way', () => {
-    expect(at(/this\.state\.get(State|Value)\(/)).toHaveLength(4);
+  it('there are exactly five reads of state, and none reaches state another way', () => {
+    expect(at(/this\.state\.get(State|Value)\(/)).toHaveLength(5);
     const others = source.filter((line) => /this\.state\./.test(line) && !/this\.state\.get(State|Value)\(/.test(line));
     expect(others).toEqual([]);
   });
@@ -327,11 +354,17 @@ describe('every read of shared state in the frame notes what it saw', () => {
   });
 
   it('each read of live state notes "now" on the line before it', () => {
-    const live = at(/this\.state\.getValue\(/);
+    const live = at(/this\.state\.getValue\(/).filter((line) => !kept.test(source[line]));
     expect(live).toHaveLength(3);
     for (const line of live) {
       expect(source[line - 1], `RecordFrame.ts line ${line + 1}`).toMatch(/this\.sawAt\(this\.log\?\.length\);/);
     }
+  });
+
+  it('the value kept for later notes when it was kept, each time it is asked for', () => {
+    const [line] = at(kept);
+    expect(source[line - 3]).toMatch(/const seenAt = inView \? this\.#pinnedAt : this\.log\?\.length;/);
+    expect(at(/this\.sawAt\(seenAt\);/)).toHaveLength(1);
   });
 
   it('the read answered from the view notes when the view was pinned, once', () => {

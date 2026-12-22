@@ -6,12 +6,11 @@
  * are equal when no walk from their roots can tell them apart. The judge decides that without
  * walking pairs at all: it sorts the nodes of both plans into classes and keeps splitting a class
  * while two of its nodes differ in kind, in value, or in the classes of their children (in order for
- * an array or an object, as an unordered collection for a set). When nothing splits any more, two
+ * an array, an object and a set). When nothing splits any more, two
  * nodes are equal exactly when they share a class. It shares no code with `equality.ts`.
  *
- * `deepEqual` gets there the other way: it assumes a pair it is still comparing is equal, keeps what
- * it found on such an assumption apart from what it knows, and settles the first when the pair is
- * settled. This property is what holds that bookkeeping to the right answer in both directions.
+ * `deepEqual` gets there the other way: it takes every pair it has met as equal and stops at the first
+ * difference. This property is what holds that to the right answer in both directions.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -33,8 +32,7 @@ interface Node {
 
 /**
  * A plan of 2 to 10 nodes; a node may name any node, itself included. The last node is the root.
- * Mostly objects and sets with two or three children: the shapes where a set must choose between
- * members that look alike until a walk comes back round.
+ * Mostly objects and sets with two or three children, whose members look alike until a walk comes back round.
  */
 const planArb: fc.Arbitrary<Node[]> = fc
   .array(
@@ -80,9 +78,7 @@ function judge(a: readonly Node[], b: readonly Node[]): boolean {
     const names = new Map<string, number>();
     const next = nodes.map((node) => {
       const kidClasses =
-        node.kind === 'set'
-          ? [...new Set(node.kids)].map((kid) => classOf[kid]).sort((x, y) => x - y)
-          : node.kids.map((kid) => classOf[kid]);
+        node.kind === 'set' ? [...new Set(node.kids)].map((kid) => classOf[kid]) : node.kids.map((kid) => classOf[kid]);
       const signature = `${node.kind}:${node.kind === 'leaf' ? node.value : ''}:${kidClasses.join(',')}`;
       if (!names.has(signature)) names.set(signature, names.size);
       return names.get(signature) as number;
@@ -95,13 +91,13 @@ function judge(a: readonly Node[], b: readonly Node[]): boolean {
 }
 
 /**
- * A near copy: the same plan with its nodes renumbered (all but the root, which stays last) and every
- * set listing its children in a new order, neither of which changes the value, then up to two small
- * changes, which may.
+ * A near copy: the same plan with its nodes renumbered (all but the root, which stays last), which does not change the
+ * value, then up to two small changes, which may, and in one copy of four a new order in every set, which may too.
  */
 const nearCopyArb = planArb.chain((plan) =>
   fc
     .record({
+      reorder: fc.nat({ max: 3 }).map((n) => n === 0),
       orders: fc.array(fc.array(fc.nat(), { minLength: 3, maxLength: 3 }), {
         minLength: plan.length,
         maxLength: plan.length,
@@ -112,14 +108,14 @@ const nearCopyArb = planArb.chain((plan) =>
       ),
       changes: fc.array(fc.record({ at: fc.nat(), by: fc.integer({ min: 1, max: 3 }) }), { maxLength: 2 }),
     })
-    .map(({ orders, renumber, changes }) => {
+    .map(({ reorder, orders, renumber, changes }) => {
       // `renumber[newIndex]` is the old index that moves there; the root keeps the last place.
       const from = [...renumber, plan.length - 1];
       const to = from.map((_, old) => from.indexOf(old));
       const copy: Node[] = from.map((old, i) => {
         const node = plan[old];
         const kids = node.kids.map((kid) => to[kid]);
-        if (node.kind !== 'set') return { ...node, kids };
+        if (node.kind !== 'set' || !reorder) return { ...node, kids };
         const ranked = kids.map((kid, at) => ({ kid, rank: orders[i][at % 3] + at / 10 }));
         return { ...node, kids: ranked.sort((x, y) => x.rank - y.rank).map((entry) => entry.kid) };
       });

@@ -7,8 +7,11 @@
  * reached twice (one copy, reached twice) and a cycle. The objects it makes are plain ones of this realm. (A clone's
  * belong to the realm `structuredClone` came from, which is another one in a `vm` context.)
  *
- * Anything else in the tree (a `Date`, a `Map`, a class instance, a function) sends the WHOLE value to
- * `structuredClone`. Copying such a part alone would lose what it shares with the rest of the tree.
+ * A typed array or a `DataView` gets a buffer of its own with the bytes it sees. Its clone carries the whole buffer
+ * below it: a list of vectors cut from one buffer, taken item by item, would copy that buffer once for each.
+ *
+ * Anything else in the tree (a `Date`, a `Map`, a class instance, a function, two views of one buffer) sends the
+ * WHOLE value to `structuredClone`. Copying such a part alone would lose what it shares with the rest of the tree.
  *
  * Two kinds of part cannot be compared with their original by content: a value this library cannot read (a `Blob`),
  * and an object used as the key of a `Map`. For those the caller can ask what each was copied from
@@ -19,18 +22,18 @@ import type { CopiedFrom } from './equality.js';
 import { shallowCopy } from './pathOps.js';
 
 export function copyData<T extends object>(value: T, originals?: CopiedFrom): T {
-  const plain = copyPlain(value) as T | undefined;
+  const plain = (isData(value) ? copyPlain(value) : copyLeaf(value, new Set())) as T | undefined;
   if (plain !== undefined) return plain;
   const copy = structuredClone(value);
   if (originals !== undefined) noteOriginals(value, copy, originals);
   return copy;
 }
 
-/** The copy when the whole tree is plain data, else `undefined`. */
+/** The copy when the whole tree is plain data and views, else `undefined`. */
 function copyPlain(value: object): object | undefined {
-  if (!isData(value)) return undefined;
   const root = shallowCopy(value);
   const copies = new Map<object, object>([[value, root]]);
+  const buffers = new Set<ArrayBufferLike>();
   // Each entry is a shallow copy whose children are still the originals.
   const open: object[] = [root];
   for (let node = open.pop(); node !== undefined; node = open.pop()) {
@@ -42,10 +45,11 @@ function copyPlain(value: object): object | undefined {
       if (typeof child !== 'object' || child === null) continue;
       let copy = copies.get(child);
       if (copy === undefined) {
-        if (!isData(child)) return undefined;
-        copy = shallowCopy(child);
+        const data = isData(child);
+        copy = data ? shallowCopy(child) : copyLeaf(child, buffers);
+        if (copy === undefined) return undefined;
         copies.set(child, copy);
-        open.push(copy);
+        if (data) open.push(copy);
       }
       // The copy owns every key it lists, so this is never an inherited setter.
       slots[keys[i]] = copy;
@@ -56,6 +60,28 @@ function copyPlain(value: object): object | undefined {
 
 function isData(value: object): boolean {
   return Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || isPlainObject(value);
+}
+
+type ViewType = new (buffer: ArrayBuffer) => ArrayBufferView;
+
+/**
+ * A copy of a view, of the type its clone has (a `Buffer` becomes a `Uint8Array`). `undefined` for anything else, and
+ * for a view the clone has to make: of a buffer another part of the value sees too, or of one that is shared between
+ * threads, can change its size, or is gone.
+ */
+function copyLeaf(value: object, buffers: Set<ArrayBufferLike>): object | undefined {
+  if (!ArrayBuffer.isView(value)) return undefined;
+  const { buffer, byteOffset, byteLength } = value;
+  const fixed = tagOf(buffer) === 'ArrayBuffer' && !(buffer as { resizable?: boolean }).resizable;
+  const View = (globalThis as unknown as Record<string, ViewType | undefined>)[tagOf(value)];
+  if (!fixed || buffer.byteLength === 0 || buffers.has(buffer) || View === undefined) return undefined;
+  buffers.add(buffer);
+  return new View((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+}
+
+/** `Float32Array`, `DataView`, `ArrayBuffer` … — the built-in type, whatever class was made from it. */
+function tagOf(value: object): string {
+  return Object.prototype.toString.call(value).slice(8, -1);
 }
 
 /** Walk a value and its clone side by side. The clone keeps the order of fields, entries and members. */
