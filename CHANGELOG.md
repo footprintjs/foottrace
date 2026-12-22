@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.2 — 2026-12-22
+
+### Documentation
+
+- foottrace has a [website](https://footprintjs.github.io/foottrace/): how a record works, what you can ask it, a quick start, and the guides. The README and the npm page link to it, and the README names the author.
+
 ## 4.6.1 — 2026-12-22
 
 ### Documentation
