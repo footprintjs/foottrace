@@ -98,6 +98,7 @@ import {
 import type { BufferOp, Staged } from './staged.js';
 import type { CommitValuesMode, MemoryPatch, TraceEntry } from './types.js';
 import type { NativeReadObservation } from './pathOps.js';
+import type { KeptValue } from './RecordFrame/types.js';
 import type { SourceStaging } from '../read-sources/staging.js';
 import { hasFields } from './merge.js';
 import { deepSmartMerge, DELIM, normalisePath } from './utils.js';
@@ -443,12 +444,26 @@ export class TransactionBuffer {
    */
   handOver(path: (string | number)[], inside: readonly (string | number)[]): unknown {
     (this.ownValues ??= new OwnValues()).hold(path, _get(this.baseSnapshot, path), false);
-    const whole = [...path, ...inside];
-    this.privatise(whole, true);
-    const value = _get(this.workingCopy, whole);
+    return this.handOut([...path, ...inside], this.workingCopy, this.baseSnapshot);
+  }
+
+  /** The stage's own value at `path` of `root`, where `base` holds what committed state had there. */
+  private handOut(path: (string | number)[], root: object, base: unknown): unknown {
+    this.privatise(path, true, root, base);
+    const value = _get(root, path);
     // The caller's from here on: a later write below it copies what it passes, and leaves this as it was handed out.
     disown(value, this.owned);
     return value;
+  }
+
+  /** `value`, which the working copy holds now and a write is about to take away. `base` is what committed state had there. */
+  keep(value: object, base: unknown): KeptValue {
+    const now = { value };
+    const before = { value: base };
+    return {
+      peek: (inside = []) => _get(now, ['value', ...inside]),
+      own: (inside = []) => this.handOut(['value', ...inside], now, before),
+    };
   }
 
   /**
@@ -541,19 +556,24 @@ export class TransactionBuffer {
    * reads after its first write. A stage that never reads after writing pays
    * nothing; a read before the first write never reaches the buffer.
    */
-  private privatise(path: (string | number)[], toEdit = false): void {
+  private privatise(
+    path: (string | number)[],
+    toEdit = false,
+    root: object = this.workingCopy,
+    rootBase: unknown = this.baseSnapshot,
+  ): void {
     if (path.length === 0) return;
     // Resolve first: a read that lands on nothing (a missing key, a refused
     // segment, a primitive) returns nothing and must copy nothing.
     const chain: object[] = [];
-    let at: unknown = this.workingCopy;
+    let at: unknown = root;
     for (const k of path) {
       at = ownChild(at, k);
       if (!isContainer(at)) return;
       chain.push(at);
     }
-    let parent: any = this.workingCopy;
-    let base: unknown = this.baseSnapshot;
+    let parent: any = root;
+    let base: unknown = rootBase;
     for (let i = 0; i < path.length; i++) {
       const k = path[i];
       const atBase = ownChild(base, k);
@@ -654,10 +674,9 @@ export class TransactionBuffer {
     this.redactedPaths.clear();
     this.heldRefs.clear();
     this.workingCopy = {};
-    this.owned = new WeakSet();
+    // `owned`, `staged` and `privateTrees` stay. No object in them is committed: the record took copies. And a value
+    // that was kept ({@link keep}) may still be asked for: they say which of its parts the stage shares with state.
     this.owned.add(this.workingCopy);
-    this.staged = new WeakSet();
-    this.privateTrees = new WeakSet();
     this.ownValues = undefined;
     this.originals = new WeakMap();
     this.stagedMerges = 0;

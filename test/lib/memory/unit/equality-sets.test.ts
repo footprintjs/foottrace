@@ -1,26 +1,25 @@
 /**
- * `deepEqual` on sets. A set is compared member by member in any order, so the search tries a
- * member against candidates that do not match. A try that fails must leave nothing behind: the
- * pairs it met are otherwise remembered as "already known equal", and a later comparison of the
- * same two objects is answered `true`. The net-change filter then drops a real change.
+ * `deepEqual` on sets, maps, and values that share parts or point back at themselves.
+ *
+ * A set and a map are compared in order, member by member, because code reads that order. The first
+ * difference ends the comparison, and a pair of objects is compared once however often it is met.
  */
 import { describe, expect, it } from 'vitest';
 
 import { deepEqual } from '../../../../src/lib/memory/equality.js';
 import { TransactionBuffer } from '../../../../src/lib/memory/TransactionBuffer.js';
 
-describe('deepEqual — a failed try inside a set leaves no memory', () => {
-  it('two different objects stay different after a set tried and refused to pair them', () => {
+describe('deepEqual — an object met in a set and again beside it', () => {
+  it('two different objects stay different', () => {
     const o1 = { v: 1 };
     const o2 = { v: 2 };
-    // In the sets, o1 is first tried against o2 (no match) and then pairs with { v: 1 }.
     const a = [new Set([o1, { v: 2 }]), o1];
     const b = [new Set([o2, { v: 1 }]), o2];
     expect(deepEqual(o1, o2)).toBe(false);
     expect(deepEqual(a, b)).toBe(false);
   });
 
-  it('the pairs met deeper inside a failed try are forgotten too', () => {
+  it('so do two that sit deeper', () => {
     const inner1 = { v: 1 };
     const inner2 = { v: 2 };
     const a = [
@@ -40,7 +39,7 @@ describe('deepEqual — a failed try inside a set leaves no memory', () => {
     expect(deepEqual(a, b)).toBe(false);
   });
 
-  it('a failed try inside a set that is itself being tried is forgotten with it', () => {
+  it('and two in a set inside a set', () => {
     const o1 = { v: 1 };
     const o2 = { v: 2 };
     const a = [new Set([new Set([o1, { v: 2 }])]), o1];
@@ -58,13 +57,40 @@ describe('deepEqual — a failed try inside a set leaves no memory', () => {
   });
 });
 
-describe('deepEqual — a pair is compared once, whichever way a set search goes', () => {
+describe('deepEqual — a subclass with methods of its own is compared by what it holds, as the clone reads it', () => {
+  class Odd extends Map<string, number> {
+    override entries(): never {
+      return [] as never;
+    }
+    override [Symbol.iterator](): never {
+      return this.entries();
+    }
+  }
+  class OddSet extends Set<number> {
+    override values(): never {
+      return [] as never;
+    }
+    override [Symbol.iterator](): never {
+      return this.values();
+    }
+  }
+
+  it('on either side', () => {
+    const map = new Map([['a', 1]]);
+    expect([deepEqual(map, new Odd(map)), deepEqual(new Odd(map), map)]).toEqual([true, true]);
+    expect([deepEqual(map, new Odd([['a', 2]])), deepEqual(new Odd([['a', 2]]), map)]).toEqual([false, false]);
+    const set = new Set([1]);
+    expect([deepEqual(set, new OddSet(set)), deepEqual(new OddSet(set), set)]).toEqual([true, true]);
+    expect([deepEqual(set, new OddSet([2])), deepEqual(new OddSet([2]), set)]).toEqual([false, false]);
+  });
+});
+
+describe('deepEqual — a pair is compared once', () => {
   /**
    * `depth` levels, each a set of two objects that share the level below. The innermost object counts
-   * how often it is read, so the tests count comparisons and need no clock. `flip` lists the two
-   * objects of each level in the other order, so the first candidate tried is the wrong one.
+   * how often it is read, so the tests count comparisons and need no clock.
    */
-  function shared(depth: number, leaf: number, flip = false) {
+  function shared(depth: number, leaf: number) {
     const counter = { reads: 0 };
     const innermost = Object.defineProperty({}, 'v', {
       enumerable: true,
@@ -76,24 +102,23 @@ describe('deepEqual — a pair is compared once, whichever way a set search goes
     let level: unknown = new Set([innermost]);
     for (let d = 0; d < depth; d++) {
       const below = level;
-      const pair = [
+      level = new Set([
         { n: below, t: 1 },
         { n: below, t: 2 },
-      ];
-      level = new Set(flip ? pair.reverse() : pair);
+      ]);
     }
     return { value: level, counter };
   }
   const DEPTH = 16; // comparing the innermost pair once per path would be 2^16 comparisons
 
-  it('equal values: a pair proven equal inside a try that fails is not compared again', () => {
+  it('equal values', () => {
     const a = shared(DEPTH, 0);
-    const b = shared(DEPTH, 0, true);
+    const b = shared(DEPTH, 0);
     expect(deepEqual(a.value, b.value)).toBe(true);
     expect(a.counter.reads).toBeLessThanOrEqual(4);
   });
 
-  it('different values: a pair found different is not compared again', () => {
+  it('different values', () => {
     const a = shared(DEPTH, 0);
     const b = shared(DEPTH, 1);
     expect(deepEqual(a.value, b.value)).toBe(false);
@@ -176,47 +201,6 @@ describe('deepEqual — values that point back at themselves', () => {
     expect(deepEqual(a.inner, b.inner)).toBe(false);
   });
 
-  it('a "different" that rested on a wrong guess about a pair above it is not kept as a fact', () => {
-    // A and B are equal: A = { {p: h1}, {p: h2x} }, B = { {p: h2}, {p: h1x} }, where h1 ~ h1x and
-    // h2x ~ h2 exactly because A ~ B. But h1 and h2 differ (their `tail`).
-    const A = new Set<unknown>();
-    const B = new Set<unknown>();
-    const h1 = { s: A, tail: 1 };
-    const h2 = { s: B, tail: 2 };
-    const h1x = { s: B, tail: 1 };
-    const h2x = { s: A, tail: 2 };
-    A.add({ p: h1 }).add({ p: h2x });
-    B.add({ p: h2 }).add({ p: h1x });
-    expect(deepEqual(A, B)).toBe(true);
-    expect(deepEqual(h1, h2)).toBe(false);
-
-    // Comparing h1 with h2 walks into (A, B) while (h1, h2) is still assumed equal. Under that wrong
-    // assumption the set search pairs {p: h1} with {p: h2}, cannot pair the rest, and answers
-    // "different" for (A, B). That answer must not be remembered: (A, B) is asked again below,
-    // where the right answer is "equal".
-    const a = new Set<unknown>([{ probe: h1 }, { probe: h2x }, { w: A }]);
-    const b = new Set<unknown>([{ probe: h2 }, { probe: h1x }, { w: B }]);
-    expect(deepEqual(a, b)).toBe(true);
-  });
-
-  it('equal sets whose members lead back to a set that pairs the other way round', () => {
-    // Aa ~ Ab2 and Y ~ Ab. Comparing Aa with Ab first (different) walks into (X, X') on a wrong
-    // assumption; what it concludes there must not decide the later, right comparison.
-    const build = (side: 'a' | 'b', wrapped: boolean) => {
-      const X = new Set<unknown>();
-      const link = wrapped ? { w: X } : X;
-      const first = { x: link, k: side === 'a' ? 1 : 2 };
-      const second = { x: link, k: side === 'a' ? 2 : 1 };
-      X.add({ r: first }).add({ r: second });
-      return { X, S: new Set<unknown>([first, second]) };
-    };
-    expect(deepEqual(build('a', false).X, build('b', false).X)).toBe(true);
-    expect(deepEqual(build('a', false).S, build('b', false).S)).toBe(true);
-    expect(deepEqual(build('a', true).S, build('b', true).S)).toBe(true);
-    const one = build('a', false).S;
-    expect(deepEqual(one, structuredClone(one))).toBe(true);
-  });
-
   it('a member that leads back to its owner: the same shape with two values swapped is different', () => {
     const owner = (v: number, w: number) => {
       const r: Record<string, unknown> = {};
@@ -272,10 +256,8 @@ describe('deepEqual — values that point back at themselves', () => {
     expect(counter.reads).toBeLessThanOrEqual(8);
   });
 
-  it('an answer that leaned on an "equal by assumption" answer leans on what that one leaned on', () => {
-    // r and r2 differ (tail). P is equal to P2 only while r is taken as equal to r2, and G is equal
-    // to G2 only through P. Comparing r with r2 first (a failed set try) must leave no belief about
-    // (G, G2) behind: the wrappers { g: G } and { g: G2 } are different.
+  it('two parts that are equal only while their owners are taken as equal', () => {
+    // r and r2 differ (tail). P is equal to P2 only while r is taken as equal to r2, and G is equal to G2 only through P.
     const record = (tail: number) => {
       const r: Record<string, unknown> = {};
       const P = { back: r };
@@ -295,9 +277,7 @@ describe('deepEqual — values that point back at themselves', () => {
 
   it('an "equal by assumption" answer is forgotten when the comparison it was made in ends different', () => {
     // f and f2 differ (tail), and both lead back to the two roots. P is equal to P2 only while f is
-    // taken as equal to f2. That try fails, and while the roots are still taken as equal f pairs
-    // with its twin instead. The roots then compare P with P2 directly: they are different, so the
-    // roots are.
+    // taken as equal to f2.
     const rootA: Record<string, unknown> = {};
     const rootB: Record<string, unknown> = {};
     const member = (root: object, tail: number) => {
@@ -316,37 +296,6 @@ describe('deepEqual — values that point back at themselves', () => {
     expect(deepEqual(rootB, rootA)).toBe(false);
   });
 
-  it('a failed set try keeps what it found that did not rest on the try itself', () => {
-    // Every level is a set of two objects that share the level below and point back at the root; the
-    // other side lists each set the other way round, so the first candidate tried is always the wrong
-    // one. What that try learned about the level below rests on the roots only, not on the try, so
-    // the right candidate must not compare the level below again.
-    const counter = { reads: 0 };
-    const value = (depth: number, flip: boolean) => {
-      const root: Record<string, unknown> = {};
-      const innermost = Object.defineProperty({ root }, 'v', {
-        enumerable: true,
-        get() {
-          counter.reads++;
-          return 0;
-        },
-      });
-      let level: unknown = new Set([innermost]);
-      for (let d = 0; d < depth; d++) {
-        const below = level;
-        const pair = [
-          { n: below, t: 1, root },
-          { n: below, t: 2, root },
-        ];
-        level = new Set(flip ? pair.reverse() : pair);
-      }
-      root.top = level;
-      return root;
-    };
-    expect(deepEqual(value(16, false), value(16, true))).toBe(true);
-    expect(counter.reads).toBeLessThanOrEqual(8);
-  });
-
   it('a map that holds a set that holds the map', () => {
     const make = (extra: number) => {
       const map = new Map<string, unknown>();
@@ -359,23 +308,66 @@ describe('deepEqual — values that point back at themselves', () => {
   });
 });
 
-describe('deepEqual — sets, the rules that stay', () => {
-  it('order does not matter, for primitives and for objects', () => {
-    expect(deepEqual(new Set([1, 'a', null]), new Set([null, 1, 'a']))).toBe(true);
-    expect(deepEqual(new Set([{ v: 1 }, { v: 2 }]), new Set([{ v: 2 }, { v: 1 }]))).toBe(true);
+describe('deepEqual — the order of a set and a map counts', () => {
+  it('a set in a new order is another set, of primitives and of objects', () => {
+    expect(deepEqual(new Set([1, 'a', null]), new Set([1, 'a', null]))).toBe(true);
+    expect(deepEqual(new Set([1, 'a', null]), new Set([null, 1, 'a']))).toBe(false);
+    expect(deepEqual(new Set([{ v: 1 }, { v: 2 }]), new Set([{ v: 1 }, { v: 2 }]))).toBe(true);
+    expect(deepEqual(new Set([{ v: 1 }, { v: 2 }]), new Set([{ v: 2 }, { v: 1 }]))).toBe(false);
   });
 
-  it('a primitive member has no structural twin', () => {
+  it('a map in a new order is another map', () => {
+    const map = (...keys: string[]) => new Map(keys.map((key) => [key, { at: key }]));
+    expect(deepEqual(map('a', 'b'), map('a', 'b'))).toBe(true);
+    expect(deepEqual(map('a', 'b'), map('b', 'a'))).toBe(false);
+  });
+
+  it('a map that only moved one entry to the end is a change on the record, and so is a set', () => {
+    for (const [before, after] of [
+      [
+        new Map([
+          ['a', 1],
+          ['b', 2],
+        ]),
+        new Map([
+          ['b', 2],
+          ['a', 1],
+        ]),
+      ],
+      [new Set(['a', 'b']), new Set(['b', 'a'])],
+    ]) {
+      const buffer = new TransactionBuffer({ recent: before }, 'full');
+      buffer.set(['recent'], after);
+      const { overwrite, trace } = buffer.commit();
+      expect(trace.map((row) => row.path)).toEqual(['recent']);
+      expect([...(overwrite.recent as Map<string, number>).keys()]).toEqual(['b', 'a']);
+    }
+  });
+
+  it('an object key of a map is the same object, unless both maps are copies of one record', () => {
+    const key = { id: 1 };
+    const map = new Map([[key, 'x']]);
+    expect(deepEqual(map, new Map([[key, 'x']]))).toBe(true);
+    expect(deepEqual(map, new Map([[{ id: 1 }, 'x']]))).toBe(false);
+    expect(deepEqual(map, structuredClone(map), 'copies')).toBe(true);
+    expect(deepEqual(map, new Map([[{ id: 2 }, 'x']]), 'copies')).toBe(false);
+  });
+
+  it('the order of the keys of an object does not count, as in JSON', () => {
+    expect(deepEqual({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
+  });
+
+  it('a primitive member is equal to itself only', () => {
     expect(deepEqual(new Set([1, 2]), new Set([1, 3]))).toBe(false);
-    expect(deepEqual(new Set([NaN, 0]), new Set([-0, NaN]))).toBe(true);
+    expect(deepEqual(new Set([NaN, 0]), new Set([NaN, -0]))).toBe(true);
     expect(deepEqual(new Set(['1']), new Set([1]))).toBe(false);
   });
 
-  it('two equal members of one set cannot both claim the same member of the other', () => {
+  it('two equal members of one set need two in the other', () => {
     expect(deepEqual(new Set([{ v: 1 }, { v: 1 }]), new Set([{ v: 1 }, { v: 2 }]))).toBe(false);
   });
 
-  it('a member both sets hold by reference pairs with itself, and the rest pair by content', () => {
+  it('a member is compared by content, also when both sets hold it', () => {
     const shared = { v: 1 };
     expect(deepEqual(new Set([{ v: 1 }, shared]), new Set([shared, { v: 1 }]))).toBe(true);
     expect(deepEqual(new Set([{ v: 1 }, shared]), new Set([shared, { v: 2 }]))).toBe(false);
@@ -392,12 +384,10 @@ describe('deepEqual — sets, the rules that stay', () => {
     expect(deepEqual(a, c)).toBe(false);
   });
 
-  it('a large set of primitives is compared in one pass (no quadratic scan)', () => {
+  it('a large set is compared in one pass (no quadratic scan)', () => {
     const n = 200_000;
-    const a = new Set<number>();
-    const b = new Set<number>();
-    for (let i = 0; i < n; i++) a.add(i);
-    for (let i = n - 1; i >= 0; i--) b.add(i);
+    const make = () => new Set(Array.from({ length: n }, (_, i) => ({ i })));
+    const [a, b] = [make(), make()];
     const started = performance.now();
     expect(deepEqual(a, b)).toBe(true);
     expect(performance.now() - started).toBeLessThan(2_000);

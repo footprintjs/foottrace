@@ -92,6 +92,7 @@ const step = fc.oneof(
   },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), key: anyKey }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('read' as const), key: anyKey }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('move' as const), key: anyKey, to: anyKey, late: small }) },
 );
 type Step = typeof step extends fc.Arbitrary<infer T> ? T : never;
 
@@ -196,6 +197,21 @@ function run(program: readonly Step[], options: { address: string[]; delta: bool
       delete model[one.key];
       touched.add(one.key);
       release(one.key);
+    } else if (one.do === 'move') {
+      // Hold on to a value, remove it, edit it where it is now, and put it under another key.
+      if (!isContainer(model[one.key]) || one.key === one.to) continue;
+      const kept = frame.keep(one.key)!;
+      write(frame.at([], one.key), undefined, 'delete');
+      const mine = kept.own() as Loose;
+      const theirs = model[one.key] as Loose;
+      delete model[one.key];
+      expect(mine).toEqual(theirs);
+      if (!Array.isArray(theirs)) theirs.late = mine.late = one.late;
+      release(one.to);
+      write(frame.at([], one.to), mine, 'set');
+      model[one.to] = theirs;
+      touched.add(one.key).add(one.to);
+      held.forEach((entry) => entry.key === one.key && (entry.key = one.to));
     } else {
       expect(frame.read([], one.key)).toEqual(model[one.key]);
     }

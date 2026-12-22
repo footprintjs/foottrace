@@ -3,12 +3,11 @@
  *
  * A value is built from a small list of nodes; a node's children are earlier nodes, so one object
  * can sit in many places (and in several sets). The judge never walks the built value: it writes each
- * node of the plan as a canonical string (a set as the sorted list of its distinct children), and two
+ * node of the plan as a canonical string (a set as the list of its distinct children), and two
  * values are equal exactly when their roots' strings are. The two share no code with `equality.ts`.
  *
- * This is the case a set makes hard: its members are tried against candidates that do not match, and
- * what a failed try learned must not be read later as "equal". A cycle is out of scope here (the
- * judge needs a finite string); `unit/equality-sets.test.ts` covers values that point back at themselves.
+ * A pair of shared objects is compared once and then taken as equal, which must not hide a difference. A cycle is out of
+ * scope here (the judge needs a finite string); `unit/equality-sets.test.ts` covers values that point back at themselves.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -54,7 +53,7 @@ function build(plan: readonly Node[]): unknown {
   return built[built.length - 1];
 }
 
-/** The judge: one canonical string per node of the plan. A set holds each child once, in no order. */
+/** The judge: one canonical string per node of the plan. A set holds each child once, in order. */
 function canon(plan: readonly Node[]): string {
   const text: string[] = [];
   for (const node of plan) {
@@ -62,7 +61,7 @@ function canon(plan: readonly Node[]): string {
     else if (node.kind === 'array') text.push(`[${node.kids.map((kid) => text[kid]).join(',')}]`);
     else if (node.kind === 'object') text.push(`{${node.kids.map((kid, at) => `k${at}:${text[kid]}`).join(',')}}`);
     else {
-      const members = [...new Set(node.kids)].map((kid) => text[kid]).sort();
+      const members = [...new Set(node.kids)].map((kid) => text[kid]);
       text.push(`S(${members.join('|')})`);
     }
   }
@@ -70,22 +69,22 @@ function canon(plan: readonly Node[]): string {
 }
 
 /**
- * A near copy of `plan`: every set lists its children in a new order (which changes nothing: a set
- * has none), then up to two small changes: a leaf value moved, or one child of one node pointed at
- * another node. The new order is what makes a set try the wrong candidate first.
+ * A near copy of `plan`: up to two small changes (a leaf value moved, or one child of one node pointed at another node),
+ * and in one copy of four a new order in every set.
  */
 const nearCopyArb = planArb.chain((plan) =>
   fc
     .record({
+      reorder: fc.nat({ max: 3 }).map((n) => n === 0),
       orders: fc.array(fc.array(fc.nat(), { minLength: 3, maxLength: 3 }), {
         minLength: plan.length,
         maxLength: plan.length,
       }),
       changes: fc.array(fc.record({ at: fc.nat(), by: fc.integer({ min: 1, max: 2 }) }), { maxLength: 2 }),
     })
-    .map(({ orders, changes }) => {
+    .map(({ reorder, orders, changes }) => {
       const copy: Node[] = plan.map((node, i) => {
-        if (node.kind !== 'set') return node;
+        if (node.kind !== 'set' || !reorder) return node;
         const ranked = node.kids.map((kid, at) => ({ kid, rank: orders[i][at % 3] + at / 10 }));
         return { kind: 'set', kids: ranked.sort((x, y) => x.rank - y.rank).map((entry) => entry.kid) };
       });

@@ -77,7 +77,12 @@ frame.commit(stampOf);
 - `own` returns a value the step wrote as it is. If you write a value under another key, or put it inside a value
   from `own`, and may edit it there, take it with `own` first: `write(at([], 'published'), own('draft'), 'set')`. A
   value from `read` can be the committed one, and an edit would then change committed state with no record of it.
-- `commit`, `release`, `discard` and `useAddress` end the hold. An edit made after that reaches nothing.
+- A write that takes a value away drops the step's copy of it too, with the edits in it. Code that removes a value and
+  puts it elsewhere asks `keep(key, inside?)` right before that write. It copies nothing: `kept.own()` gives the step's
+  copy when it is needed, and `kept.peek()` the value to look at. Ask once, for the widest place, and use the way
+  inside: two `keep` calls for one place give two copies.
+- `commit`, `release`, `discard` and `useAddress` end the hold. An edit made after that reaches nothing, in a kept
+  value too. Do not hold one longer than that: with it goes the state the step began from.
 
 Without `borrowedReads`, a `read` after the step's first write also returns a private copy, as in earlier releases, in
 case the caller edits it. A caller that takes everything it edits from `own` can set `borrowedReads: true` in

@@ -41,10 +41,11 @@ import { type ValueKind, kindOf } from '../capture/valueKinds.js';
  *     `DataView`: its type and the bytes IT views — never the rest of its
  *     buffer (a Node `Buffer` views a slice of a shared pool, and the record
  *     keeps the view's bytes only: `capture/freeze.ts · freezeRecord`)
- *   - `Map`: same size AND, per key of `a`, `b` holds a deep-equal value —
- *     keys by `Map` identity (`SameValueZero`), values deep
- *   - `Set`: same size AND every member of `a` is deep-equal to SOME member
- *     of `b` (order-insensitive — a Set has no order to compare by)
+ *   - `Map`: the same entries in the same ORDER. Code reads that order (a
+ *     "least recently used" cache lives by it), so a new order is a change.
+ *     A value is compared deep, a key as a `Map` finds it: an object key is
+ *     itself or nothing, unless both sides are copies ({@link OpaqueRule})
+ *   - `Set`: the same members in the same order, each compared deep
  *   - an OPAQUE value (a Blob, a `DOMException` — content this library cannot
  *     read): by the caller's {@link OpaqueRule} — equal only to itself by
  *     default (replacing one is always a change), or, when both sides are
@@ -52,6 +53,7 @@ import { type ValueKind, kindOf } from '../capture/valueKinds.js';
  *   - arrays: equal length AND deep-equal element-wise (order-sensitive; an
  *     array's expando keys are out of contract and not compared)
  *   - objects: identical set of keys that HOLD a value AND deep-equal per key.
+ *     The order of the keys does not count, as it does not in JSON.
  *     An own key whose value is `undefined` counts as ABSENT: it is this
  *     library's other spelling of a deleted key (`'full'` mode flattens
  *     `delete` into `key: undefined`; `'delta'` mode's `delete` verb removes
@@ -111,62 +113,19 @@ export type OpaqueRule = 'identity' | 'copies' | CopiedFrom;
 export type CopiedFrom = WeakMap<object, object>;
 
 /**
- * What a comparison knows about the object pairs it has met. Created lazily by
- * the first object pair, so primitive compares allocate nothing.
+ * The object pairs a comparison has met. Created lazily by the first one, so primitive compares allocate nothing.
  *
- * A pair is in one of four states (the number stored for `a → b`):
- *
- *   - **still being compared** (its depth on the stack, `>= 0`). Meeting it
- *     again is a cycle: the pair is taken as equal BY ASSUMPTION, and the
- *     comparison that met it remembers how far up the assumption reaches
- *     ({@link SeenPairs.low}).
- *   - **`PROVEN`** equal, or **`DISPROVEN`**: compared to the end with nothing
- *     in the comparison leaning on a pair above it. A fact — true whatever
- *     happens to the comparisons around it.
- *   - **`LEANING`**: compared to the end and equal, but only as long as a pair
- *     still being compared above it is equal. It is kept on a list
- *     ({@link SeenPairs.leaning}) and answers "equal, by the same assumption"
- *     when met again, so a shared part of a value that points back at itself
- *     is not compared again on every path that reaches it. The list is
- *     settled when the pair it leans on is: every entry made inside a
- *     comparison becomes `PROVEN` when that comparison ends equal with nothing
- *     above it leaned on, and is forgotten when that comparison ends
- *     different after its own pair was met again (only then can an entry lean
- *     on it). A comparison that ends different without having been met again
- *     was leaned on by nothing, and what was found inside it stays.
- *
- * A "different" that leaned on a pair above it is never stored. It can be an
- * accident of the search: a set pairs its members greedily, and a member
- * paired on a wrong assumption can leave another member with no partner. That
- * is also what makes a set safe: it tries a member against candidates that do
- * not match, so a `false` there does not end the comparison, and nothing such
- * a failed try believed is left behind to be read later as known.
- *
- * (The bookkeeping is the one Tarjan's strongly-connected-components walk
- * keeps: `low` is the lowlink, the list is the component stack.)
+ * A pair that is met again is taken as equal, whether it is still being compared (a cycle) or done. That is safe
+ * because the first difference anywhere ends the whole comparison: while it goes on, every pair met is equal so far.
+ * And it keeps a part that is shared in many places from being compared once for each.
  */
 interface SeenPairs {
   readonly spendText?: (units: number) => void;
-  /** `a → b → state` (see above). */
-  readonly pairs: WeakMap<object, Map<object, number>>;
-  /** The stack depth the next pair gets. */
-  depth: number;
-  /** The shallowest still-open pair the comparison in progress leaned on; `Infinity` for none. */
-  low: number;
-  /** The `LEANING` pairs, oldest first, each as the map and key that hold its state. */
-  readonly leaning: Array<[Map<object, number>, object]>;
-  /** The shallowest pair any entry of {@link leaning} leans on; `Infinity` when the list is empty. */
-  leaningLow: number;
-  /** By stack depth: was the pair at that depth met again while it was being compared? */
-  readonly met: boolean[];
+  readonly pairs: WeakMap<object, WeakSet<object>>;
 }
 
-const PROVEN = -1;
-const DISPROVEN = -2;
-const LEANING = -3;
-
 function newSeen(spendText?: (units: number) => void): SeenPairs {
-  return { pairs: new WeakMap(), depth: 0, low: Infinity, leaning: [], leaningLow: Infinity, met: [], spendText };
+  return { pairs: new WeakMap(), spendText };
 }
 
 function equalPairs(a: any, b: any, seen: SeenPairs | undefined, opaque: OpaqueRule): boolean {
@@ -207,58 +166,14 @@ function equalPairs(a: any, b: any, seen: SeenPairs | undefined, opaque: OpaqueR
   }
 }
 
-/** The kinds whose content is other values: compared part by part, under the cycle guard. */
+/** The kinds whose content is other values: compared part by part, each pair once ({@link SeenPairs}). */
 function equalContainers(a: any, b: any, kind: ValueKind, seen: SeenPairs | undefined, opaque: OpaqueRule): boolean {
   seen ??= newSeen();
   let partners = seen.pairs.get(a);
-  const state = partners?.get(b);
-  if (state === PROVEN) return true;
-  if (state === DISPROVEN) return false;
-  if (state !== undefined) {
-    // Cycle guard — a pair we are already inside is equal by assumption. So is a pair that was
-    // found equal on such an assumption: it reaches as far up as the list it is on does.
-    const reach = state === LEANING ? seen.leaningLow : state;
-    if (state !== LEANING) seen.met[state] = true;
-    if (reach < seen.low) seen.low = reach;
-    return true;
-  }
-  if (!partners) seen.pairs.set(a, (partners = new Map()));
-
-  const depth = seen.depth++;
-  const outerLow = seen.low;
-  const leaningFrom = seen.leaning.length;
-  const outerLeaningLow = seen.leaningLow;
-  partners.set(b, depth);
-  seen.low = Infinity;
-  seen.met[depth] = false;
-  const equal = equalParts(a, b, kind, seen, opaque);
-  seen.depth = depth;
-
-  // Closed: nothing in this comparison leaned on a pair above it (a pair that met ITSELF again is
-  // closed here: equal on the assumption that it is equal is equal). Then the answer is a fact.
-  const closed = seen.low >= depth;
-  // Whatever was found equal in here by leaning on this pair is settled with it: proven when this
-  // is a proven equal, forgotten when this is different. A pair that ends different WITHOUT having
-  // been met again was leaned on by nothing, so what was found in here leans only on pairs above
-  // and stays: a set's failed try then costs the next candidate nothing it already learned.
-  if (closed || (!equal && seen.met[depth])) {
-    for (let i = leaningFrom; i < seen.leaning.length; i++) {
-      const [states, other] = seen.leaning[i];
-      if (equal) states.set(other, PROVEN);
-      else states.delete(other);
-    }
-    seen.leaning.length = leaningFrom;
-    seen.leaningLow = outerLeaningLow;
-  }
-  if (closed) partners.set(b, equal ? PROVEN : DISPROVEN);
-  else if (equal) {
-    partners.set(b, LEANING);
-    seen.leaning.push([partners, b]);
-    if (seen.low < seen.leaningLow) seen.leaningLow = seen.low;
-  } else partners.delete(b);
-  // An answer that leaned on a pair above tells the comparisons in between, for either answer.
-  seen.low = closed ? outerLow : Math.min(outerLow, seen.low);
-  return equal;
+  if (partners?.has(b)) return true;
+  if (!partners) seen.pairs.set(a, (partners = new WeakSet()));
+  partners.add(b);
+  return equalParts(a, b, kind, seen, opaque);
 }
 
 /** The parts of two containers of one kind, compared in order; the first difference ends it. */
@@ -360,61 +275,33 @@ function ownData(value: object, key: string): { value: unknown } | undefined {
 
 function equalMaps(a: Map<unknown, unknown>, b: Map<unknown, unknown>, seen: SeenPairs, opaque: OpaqueRule): boolean {
   if (a.size !== b.size) return false;
-  if (typeof opaque === 'object') return equalCopiedMap(a, b, seen, opaque);
-  for (const [key, value] of a) {
-    if (!b.has(key)) return false;
-    if (!equalPairs(value, b.get(key), seen, opaque)) return false;
+  // The slots, as the clone reads them: a subclass may have methods of its own.
+  const others = Map.prototype.entries.call(b);
+  for (const [key, value] of Map.prototype.entries.call(a)) {
+    const [otherKey, other] = others.next().value as [unknown, unknown];
+    if (!equalKeys(key, otherKey, seen, opaque) || !equalPairs(value, other, seen, opaque)) return false;
   }
   return true;
 }
 
-/**
- * `b` is a copy of `a`: an object key stands for the key it was copied from, and may have been edited itself. Two keys
- * of `b` can stand for one of `a` (the copy, and the original put back beside it), and then another of `a` is gone.
- */
-function equalCopiedMap(
-  a: Map<unknown, unknown>,
-  b: Map<unknown, unknown>,
-  seen: SeenPairs,
-  originals: CopiedFrom,
-): boolean {
-  const matched = new Set<unknown>();
-  for (const [key, value] of b) {
-    const from = typeof key === 'object' && key !== null ? originals.get(key) ?? key : key;
-    if (!a.has(from) || matched.has(from) || !equalPairs(from, key, seen, originals)) return false;
-    matched.add(from);
-    if (!equalPairs(a.get(from), value, seen, originals)) return false;
+/** Two keys at the same place of two maps. An object key finds its entry by identity, and a copy of it is another key. */
+function equalKeys(a: unknown, b: unknown, seen: SeenPairs, opaque: OpaqueRule): boolean {
+  if (a !== b && isObject(a) && isObject(b)) {
+    if (opaque === 'identity') return false;
+    // `b` is a private copy that a step may have edited: its key stands for the one it was copied from.
+    if (opaque !== 'copies' && opaque.get(b) !== a) return false;
   }
-  return true;
+  return equalPairs(a, b, seen, opaque);
 }
 
-/**
- * Order-insensitive, deep per member. A set of primitives (the common shape) is
- * one `has` per member. A set of objects is quadratic in its members in the
- * worst case, each pair of members compared once. One shape costs more, and
- * the answers stay exact: a member that leads back to ITSELF, tried against a
- * candidate that does not match, takes the `LEANING` answers found inside that
- * try with it, and the next candidate compares those parts again. Nested, this
- * repeats at each level, so the cost can grow exponentially with the depth of
- * such sets.
- */
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
 function equalSets(a: Set<unknown>, b: Set<unknown>, seen: SeenPairs, opaque: OpaqueRule): boolean {
   if (a.size !== b.size) return false;
-  // The members of `b` that no member of `a` IS — the only ones a member of `a` can pair with by
-  // content. Listed once, and only when a member needs it.
-  let unmatched: unknown[] | undefined;
-  for (const member of a) {
-    // SameValueZero first — primitives and shared references pair with themselves, one `has`.
-    if (b.has(member)) continue;
-    // A primitive `b` does not hold has no equal there.
-    if (member === null || typeof member !== 'object') return false;
-    unmatched ??= [...b].filter((candidate) => !a.has(candidate));
-    // Each match retires its slot so two structurally-equal members of `a`
-    // cannot both claim the same member of `b`. A candidate that does not match
-    // leaves only a fact behind ({@link SeenPairs}), so trying it is safe.
-    const found = unmatched.findIndex((candidate) => equalPairs(member, candidate, seen, opaque));
-    if (found < 0) return false;
-    unmatched.splice(found, 1);
-  }
+  const others = Set.prototype.values.call(b);
+  for (const member of Set.prototype.values.call(a))
+    if (!equalPairs(member, others.next().value, seen, opaque)) return false;
   return true;
 }

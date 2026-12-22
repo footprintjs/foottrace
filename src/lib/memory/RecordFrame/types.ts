@@ -44,3 +44,11 @@ export interface WriteScrub {
   /** Dot-paths INSIDE the value, relative to it: `LOG_PLACEHOLDER` at each one that holds a value. */
   readonly fields?: readonly string[];
 }
+
+/** A value the step had under a key (`RecordFrame.keep`), still there once a write has taken it away. */
+export interface KeptValue {
+  /** The value, or the place `inside` it, to look at. */
+  peek(inside?: readonly (string | number)[]): unknown;
+  /** The same as the step's own copy, with the edits it made there: to edit, or to write under another key. */
+  own(inside?: readonly (string | number)[]): unknown;
+}
