@@ -54,6 +54,16 @@ describe('the readers of a value from another realm', () => {
     }
   });
 
+  it('keysReadFromMap still reads a Map behind a proxy that forwards its methods, as a reactive Map is', () => {
+    const reactive = new Proxy(new Map([['price#0', ['rate']]]), {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(keysReadFromMap(reactive).lookup('price#0')).toEqual(['rate']);
+  });
+
   it('findReadSources says whether a foreign initial state holds the key', () => {
     const initialState = foreign<Record<string, unknown>>('{ rate: 1 }');
     expect(findReadSources([], 0, 'rate', { initialState }).initialStatePresence).toBe('present');
