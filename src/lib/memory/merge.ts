@@ -6,6 +6,7 @@
  */
 
 import { putOwn } from '../capture/ownData.js';
+import { type ValueKind, kindOf } from '../capture/valueKinds.js';
 
 /**
  * Deep union merge helper.
@@ -17,6 +18,9 @@ import { putOwn } from '../capture/ownData.js';
  * - Objects: recursive merge of own enumerable string keys, including special keys;
  *   inherited destination values and setters never participate.
  * - Primitives: source wins
+ * - Everything else that is an object (Date, Map, Set, bytes, RegExp, Error, …): source
+ *   wins. Such a value is one value: it has no fields to merge. Until 4.4.0 it was
+ *   merged field by field, which made a `Date` or a `Map` an empty object.
  *
  * Terminates on a CYCLIC `src` (9.18.1, same law as {@link deepEqual}: a
  * state value survives `structuredClone`, which preserves cycles). A `src`
@@ -30,6 +34,9 @@ export function deepSmartMerge(dst: any, src: any): any {
   return mergeGuarded(dst, src, undefined);
 }
 
+/** What a plain object can be merged into. Any other destination is replaced. */
+const HAS_FIELDS: ReadonlySet<ValueKind> = new Set(['plain', 'array']);
+
 function mergeGuarded(dst: any, src: any, inFlight: WeakMap<object, any> | undefined): any {
   if (src === null || typeof src !== 'object') return src;
 
@@ -39,9 +46,10 @@ function mergeGuarded(dst: any, src: any, inFlight: WeakMap<object, any> | undef
     return [...src];
   }
 
+  if (kindOf(src) !== 'plain') return src;
   if (inFlight?.has(src)) return inFlight.get(src); // cycle — re-enter the value being built
 
-  const out: any = { ...(dst && typeof dst === 'object' ? dst : {}) };
+  const out: any = dst !== null && typeof dst === 'object' && HAS_FIELDS.has(kindOf(dst)) ? { ...dst } : {};
   (inFlight ??= new WeakMap()).set(src, out);
   for (const k of Object.keys(src)) {
     const owns = Object.prototype.hasOwnProperty.call(out, k);
