@@ -106,6 +106,17 @@ describe('a step that merges one', () => {
     expect(item).toEqual({ n: 1 });
   });
 
+  it('a write refused for its key leaves the value it would have gone below', () => {
+    const item = { at: new Date(5) };
+    const { state, commit } = step((frame) => {
+      frame.write(['list'], [item], 'merge');
+      frame.write(['list', '0', 'at', 'constructor'], 1, 'merge');
+    });
+    commit();
+    expect(item).toEqual({ at: new Date(5) });
+    expect(state.getState()).toEqual({ list: [{ at: new Date(5) }] });
+  });
+
   it.each(['set', 'merge'] as const)('a value that cannot be copied fails the commit of a %s', (verb) => {
     const { state, commit } = step((frame) => frame.write(['p'], { later: Promise.resolve() }, verb), { p: { a: 1 } });
     expect(commit).toThrow(expect.objectContaining({ name: 'DataCloneError' }));

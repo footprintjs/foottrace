@@ -75,6 +75,7 @@ const value: fc.Arbitrary<Build> = fc.oneof(
     arbitrary: fc.tuple(leaf, leaf).map(([a, b]) => () => ({ x: a(), y: { x: b() } })),
   },
   { weight: 1, arbitrary: leaf.map((make) => () => [make()]) },
+  { weight: 2, arbitrary: leaf.map((make) => () => [{ x: make() }]) },
 );
 
 const path = fc.constantFrom(
@@ -86,6 +87,10 @@ const path = fc.constantFrom(
   ['a', '0'],
   ['a', '0', 'x'],
   ['b', 'x'],
+  ['a', '0', 'x', 'x'],
+  // A refused key writes nothing, wherever it stands.
+  ['a', '0', 'x', 'constructor'],
+  ['a', 'x', '__proto__'],
 );
 type Op =
   | { t: 'set' | 'merge'; path: string[]; make: Build }
@@ -125,8 +130,12 @@ function check(base: Record<string, Build>, steps: Op[][], commitValues: 'full' 
       return v;
     };
     for (const o of ops) {
-      if (o.t === 'read') frame.read(o.path.slice(0, -1), o.path[o.path.length - 1]);
-      else if (o.t === 'delete') frame.write(o.path, undefined, 'delete');
+      if (o.t === 'read') {
+        // Before the step's first write a read hands out committed state: hand that in again too.
+        const committed = !frame.hasStaged;
+        const got = frame.read(o.path.slice(0, -1), o.path[o.path.length - 1]);
+        if (committed && got !== undefined) hand(got);
+      } else if (o.t === 'delete') frame.write(o.path, undefined, 'delete');
       else if (o.t !== 'again') frame.write(o.path, hand(o.make()), o.t);
       else if (handedIn.length > 0) frame.write(o.path, handedIn[o.of % handedIn.length].value, o.verb);
     }

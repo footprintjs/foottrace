@@ -81,6 +81,7 @@ import { relation } from './keyPaths.js';
 import {
   adopt,
   isContainer,
+  isDeniedSegment,
   nativeGet as _get,
   nativeSet as _set,
   own,
@@ -369,8 +370,11 @@ export class TransactionBuffer {
    * A row below a `Date` or a `Map` this stage merged has nowhere to put its value: such a value has no fields, and the
    * clone a commit takes drops one hung on it. The patch then holds a plain object there. The merge that put the typed
    * value there no longer folds back from that patch, so the admission check records what the stage read instead.
+   *
+   * A path with a refused key writes nothing, so nothing is copied or moved for it either.
    */
   private mergeIntoPatch(path: (string | number)[], value: unknown): void {
+    if (path.some(isDeniedSegment)) return;
     ownSpine(this.updatePatch, path, this.owned);
     for (let i = 0, at: unknown = this.updatePatch; i < path.length - 1; i++) {
       const next = ownChild(at, path[i]);
