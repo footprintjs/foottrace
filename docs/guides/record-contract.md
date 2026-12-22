@@ -517,10 +517,12 @@ the execution delimiter; `stageIdOf` returns the full prefixed stage ID, while
 `EXECUTION_DELIMITER` describe the ID grammar, not the record-path encoding.
 
 `deepEqual` compares recorded state: an own `undefined` equals an absent key,
-`0` equals `-0`, array expandos are ignored, and Map keys use identity. Its
-default opaque-value rule is identity. Use `'copies'` only when comparing copies
-of one recorded value: it considers opaque values of the same kind equal, without
-inspecting their contents.
+`0` equals `-0`, and array expandos are ignored. The order of a `Map` and of a
+`Set` counts, as code that goes through one sees it; the order of an object's
+keys does not. Its default rule for opaque values, and for an object used as a
+`Map` key, is identity. Use `'copies'` only when comparing copies of one recorded
+value: it considers opaque values of the same kind equal, without inspecting
+their contents, and compares such keys by content.
 
 `freezeRecord` consumes a writer-owned object in place. It freezes containers,
 may replace a typed-array or DataView slice with a copy of its visible bytes,

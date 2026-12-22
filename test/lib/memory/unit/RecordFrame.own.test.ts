@@ -555,6 +555,26 @@ describe.each([
     expect(committed).toEqual({ lines: [{ id: 1 }], note: { by: 'x' } });
   });
 
+  it.each(['commit', 'commit and release', 'discard'])('gives none away after a %s either', (end) => {
+    // A nested write leaves a value that is half the step's and half state's. The write that takes it away sets an
+    // equal value, so there is nothing to commit, and state goes on holding the same objects.
+    const seed = () => ({ order: { lines: [{ q: 1 }], note: { by: 'ann' } } });
+    const { state, log, frame } = setup(seed(), address);
+    const other = new RecordFrame(state, log, []);
+    other.read([], 'order');
+    frame.write([...address, 'order', 'lines'], [{ q: 1 }], 'set');
+    const kept = frame.keep('order')!;
+    frame.write(frame.at([], 'order'), seed().order, 'set');
+    if (end === 'discard') frame.discard();
+    else frame.commit(() => ({ stage: 's', stageId: 's', runtimeStageId: 's#0' }));
+    if (end === 'commit and release') frame.release();
+    const late = kept.own() as Loose;
+    if (address.length === 0) expect(late).toEqual(seed().order);
+    (late.note ?? late.lines[0]).by = 'late';
+    late.lines[0].q = 9;
+    expect(JSON.stringify([state.getState(), log.materialise(), other.read([], 'order')])).not.toMatch(/late|9/);
+  });
+
   it('of a place inside a key', () => {
     const { frame } = setup({ order: { meta: { a: 1 }, id: 7 } }, address);
     const meta = frame.own('order', ['meta']) as Loose;

@@ -383,14 +383,18 @@ export class RecordFrame {
     const at = this.at([], key);
     const inView = this.peek(at) !== undefined || (this.buffer?.hasHardWrite(at) ?? false);
     const whole = [...at, ...inside];
-    const seenAt = inView ? this.#pinnedAt : this.log?.length;
+    // A copy of a root value was dated when `own` took it.
+    const dated = this.buffer?.isFromRoot(at, at.length) ?? false;
+    const seenAt = dated ? undefined : inView ? this.#pinnedAt : this.log?.length;
     const value = inView
       ? this.peek(whole)
       : nativeGet({ [key]: this.state.getValue(this._address, [], key) }, [key, ...inside]);
     if (!isContainer(value)) return undefined;
-    const kept = this.getTransactionBuffer().keep(value, inView ? this.baseAt(whole) : value);
+    const buffer = this.getTransactionBuffer();
+    const kept = buffer.keep(value, inView ? this.baseAt(whole) : value);
     const read = (how: keyof KeptValue) => (place?: readonly (string | number)[]) => {
-      this.sawAt(seenAt);
+      // Asked after the commit or a discard, it is no read of what the frame does next.
+      if (this.buffer === buffer && !this.#committed) this.sawAt(seenAt);
       return kept[how](place);
     };
     return { peek: read('peek'), own: read('own') };

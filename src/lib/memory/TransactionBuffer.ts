@@ -674,10 +674,9 @@ export class TransactionBuffer {
     this.redactedPaths.clear();
     this.heldRefs.clear();
     this.workingCopy = {};
-    this.owned = new WeakSet();
+    // `owned`, `staged` and `privateTrees` stay. No object in them is committed: the record took copies. And a value
+    // that was kept ({@link keep}) may still be asked for: they say which of its parts the stage shares with state.
     this.owned.add(this.workingCopy);
-    this.staged = new WeakSet();
-    this.privateTrees = new WeakSet();
     this.ownValues = undefined;
     this.originals = new WeakMap();
     this.stagedMerges = 0;

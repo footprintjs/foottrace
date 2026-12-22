@@ -241,7 +241,7 @@ The map is data from a file someone else may have written. The lookup reads own 
 
 `deepFreeze` (`/write`) is ordinary object freezing, not full immutability of Date/Map internals, and it does not descend through an already frozen object. Do not substitute it for `freezeRecord`.
 
-`deepEqual` is the record's equality rule, not general-purpose deep equality: absent and own-undefined properties can compare equal, signed zero compares equal, array expando properties are ignored, and Map object keys use identity. The `'copies'` option treats opaque values of the same kind as equivalent. Preserve these distinctions when using it for change detection.
+`deepEqual` is the record's equality rule, not general-purpose deep equality: absent and own-undefined properties can compare equal, signed zero compares equal, array expando properties are ignored, and the order of a `Map` and of a `Set` counts, while the order of an object's keys does not. An object used as a `Map` key is equal only to itself. The `'copies'` option, for two copies of one recorded value, treats opaque values of the same kind as equivalent and compares such keys by content. Preserve these distinctions when using it for change detection.
 
 ## Compatibility and development
 

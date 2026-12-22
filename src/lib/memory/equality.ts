@@ -275,8 +275,9 @@ function ownData(value: object, key: string): { value: unknown } | undefined {
 
 function equalMaps(a: Map<unknown, unknown>, b: Map<unknown, unknown>, seen: SeenPairs, opaque: OpaqueRule): boolean {
   if (a.size !== b.size) return false;
-  const others = b.entries();
-  for (const [key, value] of a) {
+  // The slots, as the clone reads them: a subclass may have methods of its own.
+  const others = Map.prototype.entries.call(b);
+  for (const [key, value] of Map.prototype.entries.call(a)) {
     const [otherKey, other] = others.next().value as [unknown, unknown];
     if (!equalKeys(key, otherKey, seen, opaque) || !equalPairs(value, other, seen, opaque)) return false;
   }
@@ -299,7 +300,8 @@ function isObject(value: unknown): value is object {
 
 function equalSets(a: Set<unknown>, b: Set<unknown>, seen: SeenPairs, opaque: OpaqueRule): boolean {
   if (a.size !== b.size) return false;
-  const others = b.values();
-  for (const member of a) if (!equalPairs(member, others.next().value, seen, opaque)) return false;
+  const others = Set.prototype.values.call(b);
+  for (const member of Set.prototype.values.call(a))
+    if (!equalPairs(member, others.next().value, seen, opaque)) return false;
   return true;
 }

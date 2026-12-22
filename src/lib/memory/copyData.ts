@@ -2,15 +2,15 @@
  * copyData — a private deep copy of committed data: what `structuredClone` gives, made faster for the data a record
  * mostly holds.
  *
- * Almost all committed state is plain objects, arrays and primitives. For those this walks the tree itself and
- * gives the value the clone gives: holes and named properties of an array, an own `__proto__` key, a value
- * reached twice (one copy, reached twice) and a cycle. The objects it makes are plain ones of this realm. (A clone's
- * belong to the realm `structuredClone` came from, which is another one in a `vm` context.)
+ * Almost all committed state is plain objects, arrays, dates, `Map`s, `Set`s and primitives. For those this walks the
+ * tree itself and gives the value the clone gives: holes and named properties of an array, an own `__proto__` key, the
+ * order of a `Map`, a value reached twice (one copy, reached twice) and a cycle. The objects it makes belong to this
+ * realm. (A clone's belong to the realm `structuredClone` came from, which is another one in a `vm` context.)
  *
  * A typed array or a `DataView` gets a buffer of its own with the bytes it sees. Its clone carries the whole buffer
  * below it: a list of vectors cut from one buffer, taken item by item, would copy that buffer once for each.
  *
- * Anything else in the tree (a `Date`, a `Map`, a class instance, a function, two views of one buffer) sends the
+ * Anything else in the tree (a class instance, an error, a bare buffer, a function, two views of one buffer) sends the
  * WHOLE value to `structuredClone`. Copying such a part alone would lose what it shares with the rest of the tree.
  *
  * Two kinds of part cannot be compared with their original by content: a value this library cannot read (a `Blob`),
@@ -22,40 +22,103 @@ import type { CopiedFrom } from './equality.js';
 import { shallowCopy } from './pathOps.js';
 
 export function copyData<T extends object>(value: T, originals?: CopiedFrom): T {
-  const plain = (isData(value) ? copyPlain(value) : copyLeaf(value, new Set())) as T | undefined;
-  if (plain !== undefined) return plain;
+  const own = new TreeCopy(originals).of(value) as T | undefined;
+  if (own !== undefined) return own;
   const copy = structuredClone(value);
   if (originals !== undefined) noteOriginals(value, copy, originals);
   return copy;
 }
 
-/** The copy when the whole tree is plain data and views, else `undefined`. */
-function copyPlain(value: object): object | undefined {
-  const root = shallowCopy(value);
-  const copies = new Map<object, object>([[value, root]]);
-  const buffers = new Set<ArrayBufferLike>();
-  // Each entry is a shallow copy whose children are still the originals.
-  const open: object[] = [root];
-  for (let node = open.pop(); node !== undefined; node = open.pop()) {
-    const slots = node as Record<string | number, unknown>;
+/** One walk over a tree. What only some trees need is allocated when it is needed: most values are small. */
+class TreeCopy {
+  /** Each part met → its copy. */
+  private readonly copies = new Map<object, object>();
+  /** Made, and to be gone through: objects and arrays as shallow copies whose children are still the originals. */
+  private readonly open: object[] = [];
+  /** Made, and to be filled: a `Map` or a `Set`, and the empty one that is its copy. */
+  private keyed?: [from: object, to: object][];
+  /** The buffers copied so far, each for one view. */
+  private buffers?: Set<ArrayBufferLike>;
+  /** Was there a part that the clone has to make? */
+  private foreign = false;
+
+  constructor(private readonly originals?: CopiedFrom) {}
+
+  /** The copy of `value` when this can make every part of it, else `undefined`. */
+  of(value: object): object | undefined {
+    const root = this.part(value) as object;
+    while (!this.foreign) {
+      const node = this.open.pop() as Record<string, unknown> | undefined;
+      if (node !== undefined) this.children(node);
+      else {
+        const pair = this.keyed?.pop();
+        if (pair === undefined) return root;
+        this.fill(pair[0], pair[1]);
+      }
+    }
+    return undefined;
+  }
+
+  private part(value: unknown): unknown {
+    if (typeof value !== 'object' || value === null) {
+      if (typeof value === 'function' || typeof value === 'symbol') this.foreign = true;
+      return value;
+    }
+    let copy = this.copies.get(value);
+    if (copy !== undefined) return copy;
+    if (isData(value)) this.open.push((copy = shallowCopy(value)));
+    else copy = this.builtIn(value);
+    if (copy === undefined) this.foreign = true;
+    else this.copies.set(value, copy);
+    return copy;
+  }
+
+  private children(node: Record<string, unknown>): void {
     const keys = Object.keys(node);
     for (let i = 0; i < keys.length; i++) {
-      const child = slots[keys[i]];
-      if (typeof child === 'function' || typeof child === 'symbol') return undefined;
-      if (typeof child !== 'object' || child === null) continue;
-      let copy = copies.get(child);
-      if (copy === undefined) {
-        const data = isData(child);
-        copy = data ? shallowCopy(child) : copyLeaf(child, buffers);
-        if (copy === undefined) return undefined;
-        copies.set(child, copy);
-        if (data) open.push(copy);
-      }
+      const child = node[keys[i]];
       // The copy owns every key it lists, so this is never an inherited setter.
-      slots[keys[i]] = copy;
+      if (typeof child !== 'string' && typeof child !== 'number') node[keys[i]] = this.part(child);
     }
   }
-  return root;
+
+  /** Put copies of the entries of `from` into `to`, in their order. By the slots: a subclass may have its own methods. */
+  private fill(from: object, to: object): void {
+    if (to instanceof Set) {
+      Set.prototype.forEach.call(from, (member) => to.add(this.part(member)));
+      return;
+    }
+    Map.prototype.forEach.call(from, (held, key) => {
+      const own = this.part(key);
+      if (typeof own === 'object' && own !== null) this.originals?.set(own, key as object);
+      (to as Map<unknown, unknown>).set(own, this.part(held));
+    });
+  }
+
+  /** `undefined` for a kind the clone has to make. */
+  private builtIn(value: object): object | undefined {
+    if (ArrayBuffer.isView(value)) return this.view(value);
+    const kind = kindOf(value);
+    if (kind === 'date') return new Date(Date.prototype.getTime.call(value));
+    if (kind !== 'map' && kind !== 'set') return undefined;
+    const copy = kind === 'map' ? new Map() : new Set();
+    (this.keyed ??= []).push([value, copy]);
+    return copy;
+  }
+
+  /**
+   * A copy of a view, of the type its clone has (a `Buffer` becomes a `Uint8Array`). `undefined` for a view the clone
+   * has to make: of a buffer another part of the value sees too, or of one that is shared between threads, can change
+   * its size, or is gone.
+   */
+  private view(value: ArrayBufferView): object | undefined {
+    const { buffer, byteOffset, byteLength } = value;
+    const fixed = tagOf(buffer) === 'ArrayBuffer' && !(buffer as { resizable?: boolean }).resizable;
+    const View = (globalThis as unknown as Record<string, ViewType | undefined>)[tagOf(value)];
+    if (!fixed || buffer.byteLength === 0 || this.buffers?.has(buffer) || View === undefined) return undefined;
+    (this.buffers ??= new Set()).add(buffer);
+    return new View((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
+  }
 }
 
 function isData(value: object): boolean {
@@ -63,21 +126,6 @@ function isData(value: object): boolean {
 }
 
 type ViewType = new (buffer: ArrayBuffer) => ArrayBufferView;
-
-/**
- * A copy of a view, of the type its clone has (a `Buffer` becomes a `Uint8Array`). `undefined` for anything else, and
- * for a view the clone has to make: of a buffer another part of the value sees too, or of one that is shared between
- * threads, can change its size, or is gone.
- */
-function copyLeaf(value: object, buffers: Set<ArrayBufferLike>): object | undefined {
-  if (!ArrayBuffer.isView(value)) return undefined;
-  const { buffer, byteOffset, byteLength } = value;
-  const fixed = tagOf(buffer) === 'ArrayBuffer' && !(buffer as { resizable?: boolean }).resizable;
-  const View = (globalThis as unknown as Record<string, ViewType | undefined>)[tagOf(value)];
-  if (!fixed || buffer.byteLength === 0 || buffers.has(buffer) || View === undefined) return undefined;
-  buffers.add(buffer);
-  return new View((buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength));
-}
 
 /** `Float32Array`, `DataView`, `ArrayBuffer` … — the built-in type, whatever class was made from it. */
 function tagOf(value: object): string {

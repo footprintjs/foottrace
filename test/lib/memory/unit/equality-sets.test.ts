@@ -57,6 +57,34 @@ describe('deepEqual — an object met in a set and again beside it', () => {
   });
 });
 
+describe('deepEqual — a subclass with methods of its own is compared by what it holds, as the clone reads it', () => {
+  class Odd extends Map<string, number> {
+    override entries(): never {
+      return [] as never;
+    }
+    override [Symbol.iterator](): never {
+      return this.entries();
+    }
+  }
+  class OddSet extends Set<number> {
+    override values(): never {
+      return [] as never;
+    }
+    override [Symbol.iterator](): never {
+      return this.values();
+    }
+  }
+
+  it('on either side', () => {
+    const map = new Map([['a', 1]]);
+    expect([deepEqual(map, new Odd(map)), deepEqual(new Odd(map), map)]).toEqual([true, true]);
+    expect([deepEqual(map, new Odd([['a', 2]])), deepEqual(new Odd([['a', 2]]), map)]).toEqual([false, false]);
+    const set = new Set([1]);
+    expect([deepEqual(set, new OddSet(set)), deepEqual(new OddSet(set), set)]).toEqual([true, true]);
+    expect([deepEqual(set, new OddSet([2])), deepEqual(new OddSet([2]), set)]).toEqual([false, false]);
+  });
+});
+
 describe('deepEqual — a pair is compared once', () => {
   /**
    * `depth` levels, each a set of two objects that share the level below. The innermost object counts

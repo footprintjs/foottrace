@@ -302,6 +302,33 @@ describe('a value kept for later (keep)', () => {
   it('is not a read when nobody asks', () => {
     expect(stamps(run(['runs', 'r']))).toEqual(['beganAt']);
   });
+
+  it('of a root value the step took its own copy of, was read when the copy was taken', () => {
+    const { log, frame } = world({ x: { is: 'old' } });
+    const branch = frame(['runs', 'r']);
+    write(branch, 'started', true); // pins the view
+    otherCommits(frame, 'x', { is: 'new' });
+    expect(branch.own('x')).toEqual({ is: 'new' });
+    const kept = branch.keep('x');
+    branch.write(branch.at([], 'x'), undefined, 'delete');
+    write(branch, 'y', kept?.own());
+    commit(branch, 'branch');
+    expect(stamps(log.list()[1])).toEqual([]); // the one it saw is the one before it
+  });
+
+  it.each(['commit', 'discard'])('asked after a %s, is no read of what the frame does next', (end) => {
+    const { log, frame } = world({ x: { is: 'old' } });
+    const step = frame();
+    const kept = step.keep('x');
+    if (end === 'commit') step.commit(() => ({ stage: 's', stageId: 's', runtimeStageId: 's#0' }));
+    else step.discard();
+    otherCommits(frame, 'x', { is: 'new' });
+    expect(kept?.peek()).toEqual({ is: 'old' });
+    write(step, 'y', 1);
+    expect(kept?.own()).toEqual({ is: 'old' });
+    commit(step, 's', end === 'commit' ? 'repeat' : undefined);
+    expect(stamps(log.list().at(-1) as object)).toEqual([]);
+  });
 });
 
 describe('what a step can read while another commits (the reason a window is needed)', () => {
@@ -363,7 +390,9 @@ describe('every read of shared state in the frame notes what it saw', () => {
 
   it('the value kept for later notes when it was kept, each time it is asked for', () => {
     const [line] = at(kept);
-    expect(source[line - 3]).toMatch(/const seenAt = inView \? this\.#pinnedAt : this\.log\?\.length;/);
+    expect(source[line - 3]).toMatch(
+      /const seenAt = dated \? undefined : inView \? this\.#pinnedAt : this\.log\?\.length;/,
+    );
     expect(at(/this\.sawAt\(seenAt\);/)).toHaveLength(1);
   });
 
