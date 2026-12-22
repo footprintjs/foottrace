@@ -41,14 +41,15 @@ export const lit = ({ id }: Track): boolean => sled.ids.includes(id) || town.ids
 export function agrees(): void {
   const must = (true_: unknown, what: string) => { if (!true_) throw new Error(`The page and the record disagree: ${what}`); };
   const steps = (saved: Saved) => saved.record.commitLog.map(({ runtimeStageId }) => runtimeStageId).join();
-  const wrote = (saved: Saved, from: number, what: readonly object[]) => JSON.stringify(saved.record.commitLog.slice(from).map(({ overwrite }) => overwrite)) === JSON.stringify(what);
+  // the values that each step set, the values that it merged in, and its row for each write
+  const wrote = (saved: Saved, what: readonly object[]) => JSON.stringify(saved.record.commitLog.map(({ overwrite, updates, trace }) => [overwrite, updates, trace.map(({ verb, path }) => [verb, path])])) === JSON.stringify(what.map((values) => [values, {}, Object.keys(values).map((key) => ['set', key])]));
   must(steps(evening) === EVENING.map(({ id }) => id).join(), 'the steps of the evening');
   must(steps(night) === NIGHT.map(({ id }) => id).join(), 'the steps of the night');
   must(night.record.commitLog.every(({ stage }, i) => stage === NIGHT[i]!.name), 'the names of the stages');
-  must(wrote(evening, 0, [{}, { open: true }, { 'town.Leo': 'East' }, { 'town.Mia': '', 'town.Zoe': '' }, { sent: true }]), 'what each step of the evening wrote');
-  must(Object.keys(night.record.commitLog[0]!.overwrite).join() === 'book' && wrote(night, 1, [{ town: '' }, {}, { sled: 'North' }, { loaded: 'parcel 4: North' }]), 'what each step of the night wrote');
-  const towns = Object.entries(after(evening, 4)).filter(([key]) => key.startsWith('town.')).map(([key, town]) => [key.slice('town.'.length), town]);
-  must(JSON.stringify(after(night, 0)['book']) === JSON.stringify(Object.fromEntries(towns)), 'the night got the list of that evening');
+  must(wrote(evening, [{}, { open: true }, { 'town.Leo': 'East' }, { 'town.Mia': '', 'town.Zoe': '' }, { sent: true }]), 'what each step of the evening wrote');
+  const book = Object.fromEntries(Object.entries(after(evening, 4)).filter(([key]) => key.startsWith('town.')).map(([key, town]) => [key.slice('town.'.length), town]));
+  must(JSON.stringify(after(night, 0)['book']) === JSON.stringify(book), 'the night got the list of that evening');
+  must(wrote(night, [{ book }, { town: '' }, {}, { sled: 'North' }, { loaded: 'parcel 4: North' }]), 'what each step of the night wrote');
   must([...EVENING, ...NIGHT].every((track) => lit(track) === !!track.says), 'the steps on the way back');
   must(evening.record.initialState['town.Mia'] === 'South', 'Mia lives in the South');
   must(after(night, 3)['sled'] === 'North', 'her parcel went North');

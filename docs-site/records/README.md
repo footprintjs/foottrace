@@ -9,8 +9,8 @@ Every value and every answer about these runs comes out of these files. They wer
 | `cut.json` | The same flow, but its program was killed in the fourth step. This is what was left in its file (`cut.mjs`). |
 | `own.txt` | What the small program of the quick start prints (`own.mjs`). |
 
-`made` in each file says when it was recorded and with which versions. A script plays the evening: the person and the AI
-agent are calls with the sources `user` and `agent`, and no model runs.
+`made` in each JSON file says when it was recorded and with which versions. A script plays the evening: the person and
+the AI agent are calls with the sources `user` and `agent`, and no model runs.
 
 To record them again:
 

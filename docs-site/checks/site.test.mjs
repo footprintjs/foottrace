@@ -24,6 +24,8 @@ for (const [what, page, file, change, says] of [
   ['nothing was written when the list was sent', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog } }) => { Object.assign(commitLog[4], { overwrite: {}, trace: [] }); }, /what each step of the evening wrote/],
   ['the list was not sent', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog } }) => { commitLog[4].overwrite.sent = false; }, /what each step of the evening wrote/],
   ['another parcel was loaded', 'src/snow/story.ts', 'night.json', ({ record: { commitLog } }) => { commitLog[4].overwrite.loaded = 'parcel 5: North'; }, /what each step of the night wrote/],
+  ['the last step of the night merged something in', 'src/snow/story.ts', 'night.json', ({ record: { commitLog } }) => { commitLog[4].updates.late = ['parcel 9']; }, /what each step of the night wrote/],
+  ['the last step of the night deleted the sled', 'src/snow/story.ts', 'night.json', ({ record: { commitLog } }) => { commitLog[4].trace.push({ path: 'sled', verb: 'delete' }); }, /what each step of the night wrote/],
   ['the night had another list than the evening', 'src/snow/story.ts', 'night.json', (run) => { run.record.commitLog[0].overwrite.book.Ben = 'South'; }, /the night got the list of that evening/],
   ['Mia had no town when the evening began', 'src/snow/story.ts', 'evening.json', (run) => { run.record.initialState['town.Mia'] = ''; }, /Mia lives in the South/],
   ['nobody needed the open list to send it', 'src/how/shown.ts', 'evening.json', (run) => { delete run.reads['list.send-list#4']; }, /who needed the open list/],
