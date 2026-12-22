@@ -11,7 +11,7 @@ import { night } from './night.mjs';
 const version = (name) => JSON.parse(readFileSync(new URL(`node_modules/${name}/package.json`, import.meta.url), 'utf8')).version;
 const made = (...names) => ({ on: new Date().toISOString().slice(0, 10), with: Object.fromEntries(names.map((name) => [name, version(name)])) });
 const save = (name, what) => writeFileSync(new URL(`${name}.json`, import.meta.url), `${JSON.stringify(what, null, 2)}\n`);
-/** A record is only saved if its start and its commits give the state that the program itself had at the end. */
+/** The evening and the night are only saved if their start and their commits give the state that the program itself had at the end. */
 function whole(record, state) {
   assert.deepEqual(stateAt(record, record.commitLog.length - 1).state, state);
   return record;

@@ -1,6 +1,6 @@
 /**
  * The words that stand beside the prints: one question that goes back through two real records.
- * `agrees` runs while the site is built. It stops the build if a word is not what the records say.
+ * `agrees` runs while the site is built. It stops the build if the steps, what they wrote or the answers are not what the records hold.
  */
 import { after, evening, night, why, type Saved } from './answers.ts';
 
@@ -41,12 +41,12 @@ export const lit = ({ id }: Track): boolean => sled.ids.includes(id) || town.ids
 export function agrees(): void {
   const must = (true_: unknown, what: string) => { if (!true_) throw new Error(`The page and the record disagree: ${what}`); };
   const steps = (saved: Saved) => saved.record.commitLog.map(({ runtimeStageId }) => runtimeStageId).join();
-  const wrote = (saved: Saved) => saved.record.commitLog.map(({ overwrite }) => Object.keys(overwrite).join('+') || 'nothing').join();
+  const wrote = (saved: Saved, from: number, what: readonly object[]) => JSON.stringify(saved.record.commitLog.slice(from).map(({ overwrite }) => overwrite)) === JSON.stringify(what);
   must(steps(evening) === EVENING.map(({ id }) => id).join(), 'the steps of the evening');
   must(steps(night) === NIGHT.map(({ id }) => id).join(), 'the steps of the night');
   must(night.record.commitLog.every(({ stage }, i) => stage === NIGHT[i]!.name), 'the names of the stages');
-  must(wrote(evening) === 'nothing,open,town.Leo,town.Mia+town.Zoe,sent', 'what each step of the evening wrote');
-  must(wrote(night) === 'book,town,nothing,sled,loaded', 'what each step of the night wrote');
+  must(wrote(evening, 0, [{}, { open: true }, { 'town.Leo': 'East' }, { 'town.Mia': '', 'town.Zoe': '' }, { sent: true }]), 'what each step of the evening wrote');
+  must(Object.keys(night.record.commitLog[0]!.overwrite).join() === 'book' && wrote(night, 1, [{ town: '' }, {}, { sled: 'North' }, { loaded: 'parcel 4: North' }]), 'what each step of the night wrote');
   const towns = Object.entries(after(evening, 4)).filter(([key]) => key.startsWith('town.')).map(([key, town]) => [key.slice('town.'.length), town]);
   must(JSON.stringify(after(night, 0)['book']) === JSON.stringify(Object.fromEntries(towns)), 'the night got the list of that evening');
   must([...EVENING, ...NIGHT].every((track) => lit(track) === !!track.says), 'the steps on the way back');

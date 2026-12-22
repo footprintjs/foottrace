@@ -1,6 +1,6 @@
 # The runs on this site
 
-Every value, name and answer on the pages comes out of these files. They were made by real runs, not by hand.
+Every value and every answer about these runs comes out of these files. They were made by real runs, not by hand.
 
 | File | What ran |
 |---|---|
@@ -9,8 +9,8 @@ Every value, name and answer on the pages comes out of these files. They were ma
 | `cut.json` | The same flow, but its program was killed in the fourth step. This is what was left in its file (`cut.mjs`). |
 | `own.txt` | What the small program of the quick start prints (`own.mjs`). |
 
-`made` in each file says when it was recorded and with which versions. In the evening the AI agent is a call with the
-source `agent`: no model runs here.
+`made` in each file says when it was recorded and with which versions. A script plays the evening: the person and the AI
+agent are calls with the sources `user` and `agent`, and no model runs.
 
 To record them again:
 
@@ -20,7 +20,9 @@ npm install --no-package-lock
 node save.mjs
 ```
 
-`save.mjs` saves a record only if its start and its commits give the state that the program itself had at the end.
+`save.mjs` saves the evening and the night only if their start and their commits give the state that the program itself had
+at the end. The night that was killed has no such end: a test compares what is left of it with the first three commits of
+the whole night.
 
 What the pages say about these runs is checked while the site is built: `agrees` in `src/snow/story.ts`, and `agree` in
 `src/how/shown.ts` and `src/features/shown.ts`. Which steps ran, what each one wrote, who acted and what the answers say

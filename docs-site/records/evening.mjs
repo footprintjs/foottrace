@@ -2,11 +2,12 @@
 import { defineJourneyMap } from 'hcifootprint';
 
 const START = { open: false, 'town.Ben': 'North', 'town.Ada': 'South', 'town.Leo': '', 'town.Mia': 'South', 'town.Zoe': 'South', sent: false };
-/** The year in which somebody confirmed each town. These years are in the code and not in the state of the app, so no record has them. */
+// #region actions
+// When somebody last confirmed each town. This is
+// in the code, not in the app's state: no record has it.
 const CONFIRMED = { Ben: 2026, Ada: 2025, Leo: 2026, Mia: 2023, Zoe: 2022 };
 const OLD = Object.keys(CONFIRMED).filter((name) => CONFIRMED[name] < 2024).map((name) => `town.${name}`);
 
-// #region actions
 const map = defineJourneyMap('address-list', {
   pages: {
     list: {
@@ -44,5 +45,5 @@ export async function act(session, action, source, payload) {
   return fired.ok;
 }
 
-/** What happens in the evening, and who does it. The AI agent is a call with the source `agent`: no model runs here. */
+/** What happens in the evening, and who does it. A script plays the person and the AI agent: each is a call with a source, and no model runs. */
 export const EVENING = [['open-list', 'user'], ['set-leo', 'user', { town: 'East' }], ['remove-old', 'agent'], ['send-list', 'user']];

@@ -26,7 +26,9 @@ export const chart = flowChart('Take the list', (scope) => {
 // #endregion
 
 // #region run
-// What each step read, and what each decision said, are kept only when you ask for them.
+// Two things are off unless you ask for them:
+// each write names what its step had read before,
+// and each decision is kept with its words.
 export async function night(list) {
   const executor = new FlowChartExecutor(chart, { writeProvenance: 'reads-prefix' });
   const decisions = controlDepRecorder();

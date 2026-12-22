@@ -1,6 +1,7 @@
 name: Website
 
-# Builds the website (docs-site/) and checks it: the words on its pages are compared with real runs, and each link is followed.
+# Builds the website (docs-site/) and checks it: what its pages say about the recorded runs is compared with them, and each link
+# from page to page is followed.
 # It is published when the site itself changes on main, and when a release lands there (a release changes CHANGELOG.md).
 # A change of the library alone waits for its release, because the pages describe what a reader can install. A change of the
 # site takes the guides with it as they are on main.
@@ -16,9 +17,9 @@ on:
 permissions:
   contents: read
 
-# One publication at a time, whatever started it, so that an older one never lands last.
+# One publication at a time, whatever started it, so that an older one never lands last. A run on another branch does not wait for it.
 concurrency:
-  group: website-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  group: website-${{ github.ref == 'refs/heads/main' && 'publish' || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

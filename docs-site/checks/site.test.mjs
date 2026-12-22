@@ -1,4 +1,4 @@
-/** Is every word on the site what a real run says? From docs-site: npm test */
+/** Do the pages say what the saved runs hold? What is compared, and what is not: records/README.md. From docs-site: npm test */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const at = (path) => new URL(`../${path}`, import.meta.url);
 const read = (path) => readFileSync(at(path), 'utf8');
 const json = (path) => JSON.parse(read(path));
 
-test('the words on the pages are what the saved runs say', async () => {
+test('the pages say what the saved runs hold', async () => {
   (await load('src/snow/story.ts')).agrees();
   (await load('src/how/shown.ts')).agree();
   (await load('src/features/shown.ts')).agree();
@@ -22,6 +22,8 @@ for (const [what, page, file, change, says] of [
   ['the sled went South', 'src/how/shown.ts', 'night.json', (run) => { run.record.commitLog[3].overwrite.sled = 'South'; }, /when the sled was chosen/],
   ['the person wrote the town of Ada', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog: [, , leo] } }) => { leo.overwrite = { 'town.Ada': 'East' }; leo.trace[0].path = 'town.Ada'; }, /what each step of the evening wrote/],
   ['nothing was written when the list was sent', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog } }) => { Object.assign(commitLog[4], { overwrite: {}, trace: [] }); }, /what each step of the evening wrote/],
+  ['the list was not sent', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog } }) => { commitLog[4].overwrite.sent = false; }, /what each step of the evening wrote/],
+  ['another parcel was loaded', 'src/snow/story.ts', 'night.json', ({ record: { commitLog } }) => { commitLog[4].overwrite.loaded = 'parcel 5: North'; }, /what each step of the night wrote/],
   ['the night had another list than the evening', 'src/snow/story.ts', 'night.json', (run) => { run.record.commitLog[0].overwrite.book.Ben = 'South'; }, /the night got the list of that evening/],
   ['Mia had no town when the evening began', 'src/snow/story.ts', 'evening.json', (run) => { run.record.initialState['town.Mia'] = ''; }, /Mia lives in the South/],
   ['nobody needed the open list to send it', 'src/how/shown.ts', 'evening.json', (run) => { delete run.reads['list.send-list#4']; }, /who needed the open list/],

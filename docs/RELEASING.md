@@ -111,9 +111,10 @@ its original package inputs remain unchanged. The comparison covers complete Git
 inventories, including build configuration, package/lock files, compiler inputs,
 postbuild code, README, license, modes and unexpected additions. Only the finite
 reviewed release-process differences and admitted nonpayload history are excepted.
-A new runtime or packed-input change holds recovery. The normal archive build and
-package checks still run on the new candidate; this comparison is not a promise of
-bit-reproducible builds.
+A new runtime or packed-input change holds recovery. So does a change of the
+website (`docs-site/`): do not merge one between a version PR and its npm
+publication. The normal archive build and package checks still run on the new
+candidate; this comparison is not a promise of bit-reproducible builds.
 
 Recovery adds one canonical data record under
 `.release/recovery/<version>/<sequence>.json` (`001` through `100`). The record binds

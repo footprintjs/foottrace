@@ -58,7 +58,7 @@ const strip = [1600, 400] as const;
   <div>
     <h2 id="kept">Keep it when the program dies.</h2>
     <p>Each commit can go to a file as soon as its step is done. We ran the same program again and killed it half a second into its fourth step. The first three were in the file. A commit that is still on its way to the disk would be lost.</p>
-    <p>footprintjs wrote this file. foottrace reads what is left of it.</p>
+    <p>footprintjs wrote the file and opens it again. foottrace gets the entries, and says how far the run came.</p>
     <p class="more"><code>readStoredRecord</code> <a href={`${guide('record-contract')}#a-stored-record`}>A stored record</a></p>
   </div>
   <div>
