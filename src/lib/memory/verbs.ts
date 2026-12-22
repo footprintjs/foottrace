@@ -340,8 +340,8 @@ export function foldRows(
     // fold does not look.
     const next = applyVerb(verb, isTotal(verb) ? undefined : nativeGet(out, segs), at, segs);
     // A value this fold CREATED is its own to edit in place; a recorded value
-    // placed by reference is the log's.
-    if (detach || verb === 'merge') own(next, owned);
+    // placed by reference is the log's (a merge hands back a `Date` or a `Map` as it was recorded).
+    if (detach || (verb === 'merge' && next !== at.delta(segs))) own(next, owned);
     placeVerb(out, segs, next);
   }
   return out;

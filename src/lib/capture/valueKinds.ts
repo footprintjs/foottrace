@@ -142,8 +142,8 @@ const PROBED = new WeakMap<object, ValueKind>();
  * Any other object is classified by WHAT ITS CLONE IS, once per prototype: a class instance comes
  * back a plain object (`'plain'`), a fake built-in (`Object.create(Date.prototype)`, or a class whose
  * `Symbol.toStringTag` says `'Date'`) comes back `{}` (`'plain'`), and a host object comes back as
- * itself (`'opaque'`). A prototype whose instance the clone refuses is `'opaque'` — remembered too:
- * it cannot be held, and its commit will refuse it.
+ * itself (`'opaque'`). An instance the clone REFUSES (it holds a function) is `'opaque'`, and that is not
+ * remembered: it is a fact about the one instance, and the next one of its class may be plain data.
  */
 export function kindOf(value: object): ValueKind {
   if (Array.isArray(value)) return 'array';
@@ -153,13 +153,13 @@ export function kindOf(value: object): ValueKind {
 }
 
 function probe(value: object, proto: object): ValueKind {
-  let kind: ValueKind;
+  let clone: unknown;
   try {
-    const clone: unknown = structuredClone(value);
-    kind = clone === null || typeof clone !== 'object' ? 'opaque' : kindOfClone(clone);
+    clone = structuredClone(value);
   } catch {
-    kind = 'opaque';
+    return 'opaque';
   }
+  const kind = clone === null || typeof clone !== 'object' ? 'opaque' : kindOfClone(clone);
   PROBED.set(proto, kind);
   return kind;
 }

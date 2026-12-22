@@ -81,6 +81,7 @@ import { relation } from './keyPaths.js';
 import {
   adopt,
   isContainer,
+  isDeniedSegment,
   nativeGet as _get,
   nativeSet as _set,
   own,
@@ -93,6 +94,7 @@ import type { BufferOp, Staged } from './staged.js';
 import type { CommitValuesMode, MemoryPatch, TraceEntry } from './types.js';
 import type { NativeReadObservation } from './pathOps.js';
 import type { SourceStaging } from '../read-sources/staging.js';
+import { hasFields } from './merge.js';
 import { deepSmartMerge, DELIM, normalisePath } from './utils.js';
 
 export class TransactionBuffer {
@@ -126,10 +128,10 @@ export class TransactionBuffer {
   private readonly readKeysProvider?: () => string[];
 
   /**
-   * The containers in `workingCopy` this buffer CREATED: its root copy, the
-   * path copies its writes made, the merge results it built, and every
-   * container of the private copies its reads took. A write edits these in
-   * place. Everything else in `workingCopy` is SHARED — with the committed
+   * The containers this buffer CREATED, in `workingCopy` and in `updatePatch`:
+   * the root copy, the path copies its writes made, the merge results it built,
+   * and every container of the private copies its reads took. A write edits
+   * these in place. Everything else in them is SHARED — with the committed
    * generation the stage first touched, or with a value the stage staged —
    * and is copied before a write passes through it ({@link ownSpine}).
    */
@@ -323,9 +325,10 @@ export class TransactionBuffer {
     }
   }
 
-  /** Deep union merge at the specified path. `deepSmartMerge` builds fresh
-   *  containers, so neither tree ever holds the merge INPUT by reference;
-   *  the nested-op detach guards the ancestor it writes INTO.
+  /** Deep union merge at the specified path. The objects and lists the merge
+   *  builds are new, and the buffer owns them. What it took from the input by
+   *  reference (a `Date`, a `Map`, a list item) stays the caller's in both
+   *  trees: a later write below one copies it first ({@link ownSpine}).
    *
    *  The value merged INTO is made private first (`privatise`), as the
    *  whole-state clone made it before 9.29.0. Not only for the reads that
@@ -345,10 +348,12 @@ export class TransactionBuffer {
       const existing = _get(this.workingCopy, path) ?? {};
       const merged = deepSmartMerge(existing, value);
       ownSpine(this.workingCopy, path, this.owned);
-      own(merged, this.owned);
-      if (isContainer(merged)) this.privateTrees.add(merged);
+      if (merged !== value) {
+        own(merged, this.owned);
+        if (isContainer(merged)) this.privateTrees.add(merged);
+      }
       _set(this.workingCopy, path, merged);
-      _set(this.updatePatch, path, deepSmartMerge(_get(this.updatePatch, path) ?? {}, value));
+      this.mergeIntoPatch(path, value);
       if (shouldRedact) {
         this.redactedPaths.add(key);
       }
@@ -357,6 +362,32 @@ export class TransactionBuffer {
     } finally {
       source?.endMutation(succeeded);
     }
+  }
+
+  /**
+   * The delta of a `merge` row, into the patch the rows are laid out from.
+   *
+   * A row below a `Date` or a `Map` this stage merged has nowhere to put its value: such a value has no fields, and the
+   * clone a commit takes drops one hung on it. The patch then holds a plain object there. The merge that put the typed
+   * value there no longer folds back from that patch, so the admission check records what the stage read instead.
+   *
+   * A path with a refused key writes nothing, so nothing is copied or moved for it either.
+   */
+  private mergeIntoPatch(path: (string | number)[], value: unknown): void {
+    if (path.some(isDeniedSegment)) return;
+    ownSpine(this.updatePatch, path, this.owned);
+    for (let i = 0, at: unknown = this.updatePatch; i < path.length - 1; i++) {
+      const next = ownChild(at, path[i]);
+      if (!isContainer(next)) break;
+      if (!hasFields(next)) {
+        putOwn(at as Record<string, unknown>, String(path[i]), {});
+        break;
+      }
+      at = next;
+    }
+    const delta = deepSmartMerge(_get(this.updatePatch, path) ?? {}, value);
+    if (delta !== value) own(delta, this.owned);
+    _set(this.updatePatch, path, delta);
   }
 
   /**
