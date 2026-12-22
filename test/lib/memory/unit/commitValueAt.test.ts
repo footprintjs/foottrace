@@ -9,6 +9,7 @@
  */
 import * as fc from 'fast-check';
 
+import { deepFreeze } from '../../../../src/lib/capture/freeze';
 import { commitValueAt } from '../../../../src/lib/memory/commitLogUtils';
 import { queryWork } from '../../../../src/lib/memory/keyPaths';
 import { logModel } from '../../../../src/lib/memory/logModel';
@@ -164,6 +165,28 @@ describe('Unit: commitValueAt (#13c-B)', () => {
       return queryWork.units - before;
     };
     expect(cost(2000)).toBeLessThan(cost(20) + 50);
+  });
+
+  it('a top-level key that was only ever updated is folded once, not again at every question', () => {
+    // Frozen, as the engine serves a log: the model keeps generations of the key and folds on from the last one.
+    const log = deepFreeze(
+      Array.from({ length: 200 }, (_, i) =>
+        i % 2
+          ? bundle([{ path: 'acc', verb: 'merge' }], {}, { acc: { [`g${i}`]: i } })
+          : bundle([{ path: `acc${DELIM}f${i}`, verb: 'set' }], { acc: { [`f${i}`]: i } }),
+      ),
+      'indices',
+    );
+    const before = queryWork.units;
+    for (let i = 0; i < log.length; i++) expect(commitValueAt(log, i, 'acc')).toEqual(applied(log, i, 'acc'));
+    // One look at the rows up to the question is 200 * 201 / 2; folding them all again would double it.
+    expect(queryWork.units - before).toBeLessThan(1.25 * ((200 * 201) / 2));
+  });
+
+  it('a delete inside a string leaves it, also when the string is an item of a list the log replaced', () => {
+    const key = `a${DELIM}1${DELIM}0`;
+    const log = [bundle([{ path: 'a', verb: 'set' }], { a: ['q', 'xy'] }), bundle([{ path: key, verb: 'delete' }])];
+    expect(commitValueAt(log, 1, key)).toBe('x');
   });
 
   it('agrees with a full replay on logs of strings, lists and every verb, two rows a commit', () => {

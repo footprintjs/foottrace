@@ -366,8 +366,9 @@ export class LogModel {
    * The value of `key` after commit `idx` (inclusive). The fold of the rows under its top-level key — but
    * when its last total row up to `idx` is ON the key and nothing around it was written since, only the rows
    * on and inside the key from that row on can move it, and only they are folded. A `delete` there needs one
-   * thing more: no string above the key (`deleteStands`). The same holds from the start of the log for a key with
-   * no total row (one a branch only ever updated) when nothing around it was written at all.
+   * thing more: no string above the key (`deleteStands`). The same holds from the start of the log for a nested
+   * key with no total row (one a branch only ever updated) when nothing around it was written at all. A top-level
+   * key has no other rows to leave out, and the fold below keeps generations of it.
    */
   valueAt(key: string, idx: number): unknown {
     const segs = key.split(DELIM);
@@ -380,7 +381,9 @@ export class LogModel {
       const beforeFirst = anchor === -1 ? -1 : anchor - 1;
       if (
         ancestors.every((a) => between(a.positions, beforeFirst, idx + 1).length === 0) &&
-        (anchor === -1 || lastTotalIsSet(this.log[anchor], key) || this.deleteStands(key, ancestors, anchor))
+        (anchor === -1
+          ? ancestors.length > 0
+          : lastTotalIsSet(this.log[anchor], key) || this.deleteStands(key, ancestors, anchor))
       ) {
         const rows: Touch[] = [];
         for (const c of between(subtreePositions(node), beforeFirst, idx + 1)) {

@@ -124,9 +124,10 @@ export interface CausalNode extends OutsideInputAdmission {
 
 /**
  * Reads that found nothing, as the execution tree recorded them (`undefinedReadKeys`): the step's LAST read of
- * each key returned no value. An earlier read of the step can have had one that neither the log nor the tree
- * holds, when the step then cleared it and wrote a new one. A key can also be in `preRunReads`, which says only that no commit wrote it: that
- * one covers a value from before the run too.
+ * each key returned no value. An earlier read of the step can have had one that the record does not show, when the
+ * step then cleared it: it wrote one again, or it left no row and the tree was saved as JSON or kept without write
+ * tracking. A key can also be in `preRunReads`, which says only that no commit wrote it: that one covers a value
+ * from before the run too.
  */
 export interface AbsentReads {
   readonly keys: readonly string[];
