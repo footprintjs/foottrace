@@ -76,10 +76,11 @@ import { type Encoded, encodeStaged } from './encodeStaged.js';
 import type { OpVerb } from './deltaEncoding.js';
 import type { Derivation } from './derivation.js';
 import { hiddenDerivedOutputs, type StagedDerivation } from './derivedWrites.js';
+import { copyData } from './copyData.js';
 import { hardWriteCovers } from './hardWriteCoverage.js';
 import { relation } from './keyPaths.js';
+import { OwnValues } from './ownValues.js';
 import {
-  adopt,
   isContainer,
   isDeniedSegment,
   nativeGet as _get,
@@ -128,12 +129,12 @@ export class TransactionBuffer {
   private readonly readKeysProvider?: () => string[];
 
   /**
-   * The containers this buffer CREATED, in `workingCopy` and in `updatePatch`:
-   * the root copy, the path copies its writes made, the merge results it built,
-   * and every container of the private copies its reads took. A write edits
-   * these in place. Everything else in them is SHARED — with the committed
-   * generation the stage first touched, or with a value the stage staged —
-   * and is copied before a write passes through it ({@link ownSpine}).
+   * The containers this buffer CREATED for itself, in `workingCopy` and in
+   * `updatePatch`: the root copy, the path copies its writes made and the merge
+   * results it built. A write edits these in place. Everything else in them is
+   * SHARED — with the committed generation the stage first touched, with a value
+   * the stage staged, or with the caller a private copy was handed to — and is
+   * copied before a write passes through it ({@link ownSpine}).
    */
   private owned = new WeakSet<object>();
 
@@ -182,6 +183,8 @@ export class TransactionBuffer {
   private nestedOps = 0;
   private declare sourceStaging?: SourceStaging;
   private ambiguousPath = false;
+  /** The state keys the stage was handed to edit ({@link hold}). */
+  private ownValues?: OwnValues;
 
   constructor(
     base: any,
@@ -226,6 +229,7 @@ export class TransactionBuffer {
     // An embedded separator would otherwise identify a different, nested assignment.
     if (this.evaluations && key.split(DELIM).length !== depth) this.ambiguousPath = true;
     this.sourceStaging?.write(path, verb, this.redactedPaths.has(key));
+    this.ownValues?.wrote(key);
     this.opTrace.push(this.stampReadKeys({ path: key, verb }));
     if (proof) (this.derivations ??= new Map()).set(key, proof);
     else this.derivations?.delete(key);
@@ -422,8 +426,41 @@ export class TransactionBuffer {
    * reader that only compares (the dev-mode borrowed-mutation report in
    * `StageContext.commit`), never for a value handed to a stage.
    */
-  peek(path: (string | number)[]): unknown {
-    return _get(this.workingCopy, path);
+  peek(path: (string | number)[], observation?: NativeReadObservation): unknown {
+    return _get(this.workingCopy, path, undefined, observation);
+  }
+
+  /**
+   * The stage is handed the value of the state key at `path`, or a place inside it, to EDIT ({@link get} makes the
+   * copy). What the key held is remembered, so that {@link editedPaths} finds what the stage changed.
+   */
+  hold(path: (string | number)[]): void {
+    (this.ownValues ??= new OwnValues()).hold(path, _get(this.baseSnapshot, path), false);
+  }
+
+  /**
+   * {@link hold} for a key the stage has only from the ROOT: give it its own copy of the root value `from` at
+   * `path`, under its address. Nothing is staged: the copy is recorded only when the stage edits it.
+   */
+  inherit(path: (string | number)[], from: object): void {
+    (this.ownValues ??= new OwnValues()).hold(path, from, true);
+    ownSpine(this.workingCopy, path, this.owned);
+    _set(this.workingCopy, path, this.privateCopyOf(from));
+  }
+
+  /** Is the state key of `path`, its first `depth` names, a copy of a root value ({@link inherit}), with no write of the stage on it? */
+  isFromRoot(path: readonly string[], depth: number): boolean {
+    return this.ownValues?.isFromRoot(path, depth) ?? false;
+  }
+
+  /** The state keys the stage edited in place and has not written, by path. */
+  editedPaths(): readonly (readonly (string | number)[])[] {
+    return this.ownValues?.edited(this.opTrace, this.workingCopy) ?? [];
+  }
+
+  /** Has the stage staged a write since the last commit? A buffer can exist without one ({@link hold}). */
+  get hasOps(): boolean {
+    return this.opTrace.length > 0;
   }
 
   /**
@@ -507,6 +544,7 @@ export class TransactionBuffer {
       const k = path[i];
       const atBase = ownChild(base, k);
       let value = chain[i];
+      if (this.privateTrees.has(value)) return;
       if (!this.owned.has(value)) {
         if (value !== atBase || this.staged.has(value)) return;
         if (i === path.length - 1) {
@@ -548,10 +586,12 @@ export class TransactionBuffer {
     }
   }
 
-  /** A private deep copy of a committed container — owned through and through. */
+  /**
+   * A private deep copy of a committed container, to be handed out. It is not {@link owned}: a write below it copies
+   * the containers on its way, as it does for any shared one, so what the caller was handed stays as it was handed.
+   */
   private privateCopyOf(value: object): object {
-    const copy = structuredClone(value);
-    adopt(copy, this.owned);
+    const copy = copyData(value);
     this.privateTrees.add(copy);
     return copy;
   }
@@ -603,6 +643,7 @@ export class TransactionBuffer {
     this.owned.add(this.workingCopy);
     this.staged = new WeakSet();
     this.privateTrees = new WeakSet();
+    this.ownValues = undefined;
     this.stagedMerges = 0;
     this.nestedOps = 0;
 

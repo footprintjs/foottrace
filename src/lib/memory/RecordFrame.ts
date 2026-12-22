@@ -40,6 +40,9 @@ import { captureFor } from '../read-sources/bindings.js';
  *      each field inside the value (a literal key and, when dotted, the nested path) — wherever it
  *      holds a value at commit (`scrub.ts`). Derived sets also inherit protected inputs. A malformed
  *      rule withholds the served answer. Nothing outside this frame reaches its buffer.
+ *   8. OWN. A read is for looking. `own` hands out the step's private copy for editing, and `editedKeys`
+ *      names what was edited in place and not written. The caller stages those keys; the frame never
+ *      stages on its own, because the caller decides what the log may show (law 7).
  */
 
 import { forDerivedSet, type Derivation } from './derivation.js';
@@ -74,6 +77,8 @@ export class RecordFrame {
   private _address: readonly string[];
   /** Encoding policy (laws 4 and 5). */
   private encoding?: RecordEncoding;
+  /** The caller reads values only to look at them ({@link RecordEncoding.borrowedReads}). */
+  private borrowedReads = false;
   /** Selected name encoding, owned separately from the producer's policy reference. */
   private nestedReadTracking = false;
   /**
@@ -126,6 +131,7 @@ export class RecordFrame {
    * once the frame has staged.
    */
   useAddress(address: readonly string[]): void {
+    this.dropUnwritten(); // the copies were taken at the old address
     this._address = address;
   }
 
@@ -141,6 +147,7 @@ export class RecordFrame {
     const own = (name: keyof RecordEncoding) => Object.getOwnPropertyDescriptor(encoding, name)?.value;
     this.#captureEvaluations = own('captureEvaluations') === true && own('writeProvenance') === 'reads-prefix';
     this.encoding = encoding;
+    this.borrowedReads = encoding.borrowedReads === true;
     this.nestedReadTracking = nestedReadTracking;
   }
 
@@ -313,9 +320,49 @@ export class RecordFrame {
     if (scrub?.fields !== undefined) buffer.markRedactedFields(path, scrub.fields);
   }
 
-  /** Has the frame staged a write since its last release — does its buffer exist? */
+  /** Has the frame staged a write since its last release? */
   get hasStaged(): boolean {
-    return this.buffer !== undefined;
+    // After a commit the ops are gone, and a buffer that is still there had some.
+    return this.buffer !== undefined && (this.#committed || this.buffer.hasOps);
+  }
+
+  /** Let go of a buffer that {@link own} built and no write used. */
+  private dropUnwritten(): void {
+    if (!this.hasStaged) this.buffer = undefined;
+  }
+
+  /**
+   * The value of state key `key`, or of the place `inside` it, for the step to EDIT.
+   *
+   * What {@link read} returns is there to be looked at. This returns the step's own copy: an edit made to it in
+   * place (`own('items')[0].done = true`) reaches nobody else, and every later read of the step sees it. A
+   * value the step wrote comes back as it is, as from a read.
+   *
+   * THE CALLER OWES ONE THING. An edit in place passes no {@link write}, so before the commit it asks
+   * {@link editedKeys} and stages each key it names. An edit that is not staged is not recorded.
+   *
+   * The key is resolved first (law 3: the address, then the root), then the way inside it. A key the step
+   * has only from the root is copied WHOLE to its address, so an edit there never reaches the root value.
+   * Counted as a read for the dates of the step (`sawAt`); no key name is noted.
+   */
+  own(key: string, inside: readonly (string | number)[] = []): unknown {
+    if (this.#committed) this.release();
+    const at = this.at([], key);
+    const elsewhere = this.peek(at) === undefined;
+    const value = this.readValue([], key);
+    if (value === null || typeof value !== 'object') return inside.length === 0 ? value : undefined;
+    const buffer = this.getTransactionBuffer();
+    if (elsewhere) buffer.inherit(at, value);
+    else buffer.hold(at);
+    return buffer.get([...at, ...inside]);
+  }
+
+  /**
+   * The state keys the step edited in place through {@link own} and has not written. Stage each one before
+   * the commit: `write(at([], key), own(key), 'set', scrub)`. In the order the keys were first handed out.
+   */
+  editedKeys(): string[] {
+    return this.buffer?.editedPaths().map((path) => String(path[path.length - 1])) ?? [];
   }
 
   /**
@@ -403,8 +450,11 @@ export class RecordFrame {
     const address = this._address;
     const at = this.at(path, key as string);
     resetLocationCandidate(observation);
+    if (this.buffer?.isFromRoot(at, address.length + 1)) return this.readInherited(at, observation);
     const fromSnapshot = this.buffer
-      ? this.buffer.get(at, undefined, observation)
+      ? this.borrowedReads
+        ? this.buffer.peek(at, observation)
+        : this.buffer.get(at, undefined, observation)
       : nativeGet(this.firstTouch(), at, undefined, observation);
     if (typeof fromSnapshot !== 'undefined' || this.buffer?.hasHardWrite(at)) {
       if (observation) observation.selectedAddress = address;
@@ -416,8 +466,23 @@ export class RecordFrame {
     this.sawAt(this.log?.length);
     const live = this.state.getValue(this._address, path, key, observation);
     // Tier 2 after the first write: keep the diff base exact (see above).
-    if (this.buffer && live !== null && typeof live === 'object') this.buffer.detachBase(at);
+    if (this.buffer && !this.borrowedReads && live !== null && typeof live === 'object') this.buffer.detachBase(at);
     return live;
+  }
+
+  /**
+   * A read of a root value the step took its own copy of ({@link own}). The answer is the copy, with the step's
+   * edits. It is still a read of the ROOT, and is observed as one; `own` dated it when it took the copy.
+   */
+  private readInherited(at: string[], observation?: NativeReadObservation): unknown {
+    const [key, ...inside] = at.slice(this._address.length);
+    const root = [...this._address, key];
+    const copy = this.borrowedReads ? this.buffer?.peek(root) : this.buffer?.get(root);
+    if (observation) {
+      observation.selectedAddress = [];
+      observation.live = true;
+    }
+    return nativeGet({ [key]: copy }, [key, ...inside], undefined, observation);
   }
 
   /**
@@ -541,6 +606,7 @@ export class RecordFrame {
 
   #commit(stampOf: () => CommitStamp, attempt?: CommitAttempt): void {
     const evaluationAt = this.#captureEvaluations ? this.#pinnedAt ?? this.log?.length : undefined;
+    this.dropUnwritten(); // a step that was only handed copies commits like one that only read
     const payload = this.buffer?.commit();
     // View dating is independent of the step's reads. See RecordFrame/README.md.
     const viewAt = payload?.trace.some(isViewRow) ? this.#pinnedAt : undefined;
