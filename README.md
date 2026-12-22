@@ -4,11 +4,27 @@ Execution records and the tools to read them: replay, time travel, slices, and e
 
 This package extracts FootPrint's established record layer. It does not introduce a second writer or a different replay law. The first release preserves the frozen record fixtures from footprintjs 9.48.1 and includes the coordinated 9.48.2 copy-safety correction: an own `__proto__` payload field stays data, never the copy's prototype. See the [changelog](CHANGELOG.md) for the limited rich-value behavior change.
 
-Foottrace owns the record layer used by footprintjs 10. Older stored records remain readable without installing their original engine.
+Foottrace owns the record layer used by footprintjs since version 10. Older stored records remain readable without installing their original engine.
 
-**Start here:** [Install](#install) · [Write and replay](#write-and-replay) · [Record contract](docs/guides/record-contract.md).
-Part of the [FootprintJS ecosystem](https://footprintjs.github.io/): this package owns execution records and their
-readers; workflow execution and user interfaces stay in separate packages.
+**Start here:** [Where it fits](#where-it-fits-in-the-ecosystem) · [Install](#install) · [Write and replay](#write-and-replay) · [Record contract](docs/guides/record-contract.md).
+
+## Where it fits in the ecosystem
+
+foottrace owns the record, and the readers of the record, for the [FootprintJS ecosystem](https://footprintjs.github.io/). Running a flow and drawing a screen stay in other packages. A record can come about in two different ways:
+
+- **There is a plan.** Your code is a flow: it says which stage can come next, and an engine runs it. Each stage that runs leaves a commit in the record.
+- **Nobody has to follow a plan.** The app is already there. A person or an AI agent acts in it, or the app changes by itself. Each action that takes effect, and each change that the app reports, leaves a commit in the record. An action that was refused or failed, or that the app has not reported on yet, may leave none.
+
+A commit has the same shape in both: which step it was, and what it wrote. If the writer is set to record it, each write also names what the step had read before. So the same readers work for both. You can go back to any commit, ask why a value is what it is, or follow a value forward, as far as the recorded reads go.
+
+| Library | One step is | What it does with foottrace |
+| --- | --- | --- |
+| [**footprintjs**](https://footprintjs.github.io/footPrint/) · [code](https://github.com/footprintjs/footPrint) · [npm](https://www.npmjs.com/package/footprintjs) | a stage of a flow | Its engine writes the record while the flow runs. |
+| [**agentfootprint**](https://agentfootprint.dev/) · [code](https://github.com/footprintjs/agentfootprint) · [npm](https://www.npmjs.com/package/agentfootprint) | a stage of an agent's flow, for example a model call | An agent is a footprintjs flow, so its run has a record too. Its debugging tools read that record. |
+| [**HACI Footprint**](https://footprintjs.github.io/hcifootprint/) (`hcifootprint`) · [code](https://github.com/footprintjs/hcifootprint) · [npm](https://www.npmjs.com/package/hcifootprint) | an action that took effect in a web app, or a change that the app reported | Its session writes the record itself, without a flow, and reads it to say why the app is in this state. Who acted is in the session's own list of transitions, which has the same IDs as the commits. |
+| [**VizFootprint**](https://footprintjs.github.io/vizfootprint/) · [code](https://github.com/footprintjs/vizfootprint) | a stage of the analysis behind a chart | It reads the record of that analysis. What people and agents do on the charts is not in a foottrace record: VizFootprint keeps it in its own log. |
+
+To look at a recorded run, there are React components: [Flow Lens](https://footprintjs.github.io/explainable-ui/) ([npm](https://www.npmjs.com/package/footprint-explainable-ui)) for flows, and [Why Lens](https://github.com/footprintjs/agentfootprint-lens) ([npm](https://www.npmjs.com/package/agentfootprint-lens)) for agents. To write a record from your own program, start at [Write and replay](#write-and-replay).
 
 ## Install
 
