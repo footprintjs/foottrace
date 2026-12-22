@@ -54,8 +54,6 @@
   "src/lib/memory/scrub.ts": 2,
   "src/lib/memory/sink.ts": 0,
   "src/lib/memory/staged.ts": 1,
-  "src/lib/memory/copyData.ts": 1,
-  "src/lib/memory/ownValues.ts": 2,
   "src/lib/memory/types.ts": 0,
   "src/lib/memory/utils.ts": 1,
   "src/lib/memory/verbs.ts": 1,

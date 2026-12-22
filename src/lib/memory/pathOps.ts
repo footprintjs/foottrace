@@ -147,13 +147,6 @@ export function ownChild(parent: unknown, key: string | number): unknown {
     : undefined;
 }
 
-/** `parent[key]` when `parent` is a container that owns `key`, whatever its name: for a walk of listed fields, never of a path. */
-export function ownField(parent: unknown, key: string): unknown {
-  return isContainer(parent) && Object.prototype.hasOwnProperty.call(parent, key)
-    ? (parent as Record<string, unknown>)[key]
-    : undefined;
-}
-
 /** True for an own key of an array that is an array INDEX (`'0'`, `'12'`), not a name (`arr.note`). */
 function isArrayIndexKey(key: string): boolean {
   const n = Number(key);
@@ -179,8 +172,8 @@ function namedArrayKeys(array: unknown[]): string[] {
  *   - a plain object (or a null-prototype one): its own enumerable keys, in
  *     order, by spread — an own `__proto__` key stays a key; the result has
  *     `Object.prototype`, as a clone's does;
- *   - an array: its indices, holes and length AND any named property a
- *     nested write hung off it;
+ *   - an array: its indices, holes and length (`slice`) AND any named
+ *     property a nested write hung off it (`slice` alone would drop those);
  *   - anything else — a `Date`, `Map`, `Set`, typed array, a class instance —
  *     is deep-cloned, which is what the whole-state clone did to it; and the
  *     own enumerable properties the clone cannot carry (an expando a nested
@@ -189,16 +182,9 @@ function namedArrayKeys(array: unknown[]): string[] {
  */
 export function shallowCopy<T extends object>(container: T): T {
   if (Array.isArray(container)) {
-    const from = container as unknown as Record<string, unknown>;
-    let names = namedArrayKeys(container);
-    let copy: unknown[];
-    if (names.includes('constructor') || names.includes('slice')) {
-      // `slice` cannot be asked of an array that has data under one of these names.
-      copy = [];
-      copy.length = container.length;
-      names = Object.keys(container);
-    } else copy = container.slice();
-    for (const key of names) putOwn(copy as unknown as Record<string, unknown>, key, from[key]);
+    const copy = container.slice() as unknown as Record<string, unknown>;
+    for (const key of namedArrayKeys(container))
+      putOwn(copy, key, (container as unknown as Record<string, unknown>)[key]);
     return copy as unknown as T;
   }
   if (isPlainObject(container)) return { ...container };
@@ -280,20 +266,6 @@ export function adopt(tree: unknown, owned: WeakSet<object>): void {
     if (!isContainer(value) || owned.has(value)) continue;
     owned.add(value);
     for (const key of Object.keys(value)) stack.push((value as Record<string, unknown>)[key]);
-  }
-}
-
-/**
- * Give up a value the writer owns, because it is handed to a caller who may edit it: a later write through it copies
- * again. An owned container sits in owned ones, so the walk ends at the first container that is not. (The exception is a
- * value from `read` that the caller wrote inside another: see `RecordFrame/README.md`, take it with `own` first.)
- */
-export function disown(value: unknown, owned: WeakSet<object>): void {
-  const stack: unknown[] = [value];
-  while (stack.length > 0) {
-    const at = stack.pop();
-    if (!isContainer(at) || !owned.delete(at)) continue;
-    for (const key of Object.keys(at)) stack.push((at as Record<string, unknown>)[key]);
   }
 }
 
