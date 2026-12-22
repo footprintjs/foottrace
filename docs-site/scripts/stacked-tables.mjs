@@ -1,11 +1,24 @@
 /**
- * Tables on a phone. A table with more than two columns, and too many words for a narrow window, is shown there as cards:
- * the values of a row one under the other, each with the name of its column (src/styles/custom.css). The build adds what a card
- * needs: the name on each cell, and the roles of a table, which a browser may forget when a table is not drawn as one.
+ * Tables on a phone. A table that a narrow window cannot hold gets a name that tells the styles (src/styles/custom.css) what
+ * to do where there is no room for it. `pairs`: two columns, the second one goes under the first. `stacks`: more columns, a row
+ * becomes a card, so the build writes the name of its column on each value. A browser may forget that this is a table when it is
+ * not drawn as one: the roles say so.
+ *
+ * What a narrow window holds, in letters: a row of three or more columns, and the longest words of all columns side by side.
  */
-const FITS = 60;
+const ROW = 60;
+const WORDS = 32;
+const GAP = 4; // the space between two columns
 
 const inside = (node, tag) => node.children.filter((child) => child.tagName === tag);
+const longest = (texts) => Math.max(...texts.map((text) => text.length));
+
+/** Is there room for this table? `rows` holds the words of each cell, the names of the columns first. */
+export function fits([names, ...rows]) {
+  const columns = names.map((_, i) => longest([names, ...rows].flatMap((row) => row[i].split(/[\s/–—-]+/))));
+  const words = columns.reduce((sum, column) => sum + column, GAP * (columns.length - 1));
+  return words <= WORDS && (names.length < 3 || longest(rows.map((row) => row.join(' '))) <= ROW);
+}
 
 const plugin = {
   name: 'stacked-tables',
@@ -17,17 +30,17 @@ const plugin = {
       const top = inside(head, 'tr')[0];
       const names = inside(top, 'th');
       const rows = inside(body, 'tr').map((row) => ({ row, cells: inside(row, 'td') }));
-      const longest = Math.max(...rows.map(({ cells }) => cells.map((cell) => ctx.textContent(cell)).join(' ').length));
-      if (names.length < 3 || longest <= FITS) return;
+      if (fits([names, ...rows.map(({ cells }) => cells)].map((cells) => cells.map((cell) => ctx.textContent(cell))))) return;
+      const cards = names.length > 2;
       const role = (node, name) => ctx.setProperty(node, 'role', name);
-      ctx.setProperty(table, 'className', ['stacks']);
+      ctx.setProperty(table, 'className', [cards ? 'stacks' : 'pairs']);
       role(table, 'table');
       for (const part of [head, body]) role(part, 'rowgroup');
       for (const { row, cells } of [{ row: top, cells: [] }, ...rows]) {
         role(row, 'row');
         cells.forEach((cell, i) => {
           role(cell, 'cell');
-          ctx.setProperty(cell, 'data-column', ctx.textContent(names[i]));
+          if (cards) ctx.setProperty(cell, 'data-column', ctx.textContent(names[i]));
         });
       }
       for (const name of names) role(name, 'columnheader');

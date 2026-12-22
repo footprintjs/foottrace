@@ -19,14 +19,41 @@
 .expressive-code .frame {
   border-color: var(--sl-color-gray-5);
 }
-/* A wide table where there is little room: each row is a card, and each value has the name of its column (scripts/stacked-tables.mjs). */
+/* A column is as wide as its longest word. What happens to a table that has no room for that: scripts/stacked-tables.mjs. */
 .sl-markdown-content {
   container: words / inline-size;
 }
+.sl-markdown-content :is(th, td) code {
+  overflow-wrap: break-word;
+}
+/* Two columns: side by side from 30rem on, else one under the other. */
+.sl-markdown-content table.pairs :is(thead, tbody) {
+  display: block;
+}
+.sl-markdown-content table.pairs :is(tbody, tr, th, td) {
+  margin: 0;
+}
+.sl-markdown-content table.pairs tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 2rem;
+  padding-block: 0.6rem;
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+.sl-markdown-content table.pairs :is(th, td) {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.sl-markdown-content table.pairs :is(th, td):last-child {
+  flex-grow: 2;
+}
+.sl-markdown-content table.pairs td:first-child {
+  font-weight: 600;
+}
+/* More columns: each row is a card, and each value has the name of its column. */
 @container words (max-width: 42rem) {
-  .sl-markdown-content :is(th, td) code {
-    overflow-wrap: anywhere;
-  }
   .sl-markdown-content table.stacks :is(tbody, tr, td) {
     display: block;
     margin: 0;
@@ -45,6 +72,7 @@
   .sl-markdown-content table.stacks td {
     padding: 0.35rem 0 0;
     border: 0;
+    text-align: start !important;
   }
   .sl-markdown-content table.stacks td:first-child {
     font-weight: 600;

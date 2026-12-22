@@ -22,15 +22,17 @@ for (const [page, text] of html) {
     else if (anchor && !ids.get(file)?.has(anchor)) wrong.push(`${page}: ${raw} has no such place on its page`);
   }
 }
-let cards = 0;
+const tables = { pairs: 0, stacks: 0 };
 for (const [page, text] of html) {
-  for (const [table] of text.matchAll(/<table class="stacks".*?<\/table>/gs)) {
-    cards += 1;
-    const [cells, named] = [table.match(/<td\b/g), table.match(/<td role="cell" data-column="[^"]+"/g)].map((found) => found?.length ?? 0);
-    if (cells !== named) wrong.push(`${page}: ${cells - named} of ${cells} values do not name their column`);
+  for (const [table, kind] of text.matchAll(/<table class="(pairs|stacks)".*?<\/table>/gs)) {
+    tables[kind] += 1;
+    const cells = table.match(/<td\b[^>]*>/g) ?? [];
+    const good = kind === 'stacks' ? / role="cell" data-column="[^"]+"/ : / role="cell"/;
+    const bad = cells.filter((cell) => !good.test(cell)).length;
+    if (bad || !cells.length) wrong.push(`${page}: ${bad} of ${cells.length} values in a table (${kind}) do not say what they are`);
   }
 }
-if (cards < 7) wrong.push(`only ${cards} tables turn into cards on a phone`);
+if (tables.pairs < 4 || tables.stacks < 9) wrong.push(`only ${tables.pairs} + ${tables.stacks} tables make room on a phone`);
 if (pages.length < 16) wrong.push(`only ${pages.length} pages`);
 console.log(`${pages.length} pages, ${links} links to the site itself${wrong.length ? '' : ', all of them good'}`);
 if (wrong.length) { console.error([...new Set(wrong)].join('\n')); process.exitCode = 1; }
