@@ -32,7 +32,7 @@ const strip = [1600, 400] as const;
 <section class="can" aria-labelledby="why">
   <div>
     <h2 id="why">Ask why.</h2>
-    <p>Start at one value. foottrace goes back through what each step had read, and through the decisions, to where the value comes from.</p>
+    <p>Start at one value. foottrace goes back through what each step had read, to where the value comes from. If the run kept its decisions, it goes through those too.</p>
     <p>The answer is short text. You can read it, and you can give it to an AI agent.</p>
     <p class="more"><code>sliceForKey</code> <a href={guide('walk-back')}>Walk back and forward</a></p>
   </div>
@@ -57,7 +57,8 @@ const strip = [1600, 400] as const;
 <section class="can" aria-labelledby="kept">
   <div>
     <h2 id="kept">Keep it when the program dies.</h2>
-    <p>Each commit can go to a file as soon as its step is done. We ran the same program again and killed it in its fourth step. The first three were in the file.</p>
+    <p>Each commit can go to a file as soon as its step is done. We ran the same program again and killed it half a second into its fourth step. The first three were in the file. A commit that is still on its way to the disk would be lost.</p>
+    <p>footprintjs wrote this file. foottrace reads what is left of it.</p>
     <p class="more"><code>readStoredRecord</code> <a href={`${guide('record-contract')}#a-stored-record`}>A stored record</a></p>
   </div>
   <div>
@@ -69,7 +70,7 @@ const strip = [1600, 400] as const;
 <section class="can" aria-labelledby="secret">
   <div>
     <h2 id="secret">Keep secrets out.</h2>
-    <p>Mark a value as secret when you write it. The program works with the real one, and the record never gets it.</p>
+    <p>Mark a value as secret when you write it. The program works with the real one, and the entry holds REDACTED instead. The mark is for this one write, so mark every copy too.</p>
     <p class="more"><code>foottrace/write</code> <a href={`${guide('record-contract')}#writing-a-record`}>Writing a record</a></p>
   </div>
   <dl class="large"><div><dt>In the program</dt><dd><code>{secret.inProgram}</code></dd></div><div><dt>In the record</dt><dd><code>{secret.inRecord}</code></dd></div></dl>
@@ -78,7 +79,8 @@ const strip = [1600, 400] as const;
 <section class="can" aria-labelledby="honest">
   <div>
     <h2 id="honest">Hear what it does not know.</h2>
-    <p>A record holds what was written down, and nothing more. When the way back leaves the record, the answer says so. There are {CODES} such notes, each with one sentence that explains it.</p>
+    <p>A record holds what was written down, and nothing more. When a step used something that its writer marks as outside, such as the input of the run, the answer says so. A constant in the code or a clock leaves no mark.</p>
+    <p>The library has {CODES} codes for how sure an answer is, and one sentence for each.</p>
     <p class="more"><code>HONESTY_CODES</code> <a href={`${base}/how-it-works/#ends`}>Where the tracks end</a></p>
   </div>
   <div>
@@ -93,7 +95,7 @@ const strip = [1600, 400] as const;
     <p>A record is JSON. Put it in a file, a table or a bug report, and read it somewhere else. The library to read it needs no engine, no AI provider and no other package.</p>
     <p class="more"><a href={guide('record-contract')}>The record contract</a></p>
   </div>
-  <dl class="large"><div><dt>This whole night</dt><dd>{size.toLocaleString('en-US')} characters</dd></div><div><dt>Other packages it needs</dt><dd>0</dd></div></dl>
+  <dl class="large"><div><dt>This whole night, with its reads and decisions</dt><dd>{size.toLocaleString('en-US')} characters</dd></div><div><dt>Other packages it needs</dt><dd>0</dd></div></dl>
 </section>
 
 <section class="guides" aria-labelledby="guides">

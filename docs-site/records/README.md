@@ -20,5 +20,8 @@ npm install --no-package-lock
 node save.mjs
 ```
 
-The words on the pages are checked against these files while the site is built: `agrees` in `src/snow/story.ts`, and
-`agree` in `src/how/shown.ts` and `src/features/shown.ts`. If a word and a record disagree, there is no site.
+`save.mjs` saves a record only if its start and its commits give the state that the program itself had at the end.
+
+What the pages say about these runs is checked while the site is built: `agrees` in `src/snow/story.ts`, and `agree` in
+`src/how/shown.ts` and `src/features/shown.ts`. Which steps ran, what each one wrote, who acted and what the answers say
+must be what the files hold, or there is no site. The other sentences on the site are not checked by a program.

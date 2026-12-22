@@ -4,16 +4,17 @@ import eveningCode from '../../records/evening.mjs?raw';
 import nightCode from '../../records/night.mjs?raw';
 import { region } from '../code.ts';
 import { after, evening, night, onward, why } from '../snow/answers.ts';
+import { NOT_TAKEN } from '../snow/story.ts';
 
-export const code = { flow: region(nightCode, 'flow').replace('export ', ''), actions: region(eveningCode, 'actions') };
+export const code = { flow: [region(nightCode, 'flow'), region(nightCode, 'run')].join('\n\n').replaceAll('export ', ''), actions: region(eveningCode, 'actions') };
 
-/** The entry of the step that loaded the sled, without its empty fields. */
-const { stage, runtimeStageId, overwrite, trace } = night.record.commitLog[4]!;
+/** The entry of the step that loaded the sled. */
+const loading = night.record.commitLog[4]!;
 export const entry = {
-  id: runtimeStageId,
-  wrote: `loaded: ${JSON.stringify(overwrite['loaded'])}`,
-  read: trace[0]!.readKeys!.join(),
-  text: JSON.stringify({ runtimeStageId, stage, overwrite, trace }, null, 2),
+  id: loading.runtimeStageId,
+  wrote: `loaded: ${JSON.stringify(loading.overwrite['loaded'])}`,
+  read: loading.trace[0]!.readKeys!.join(),
+  text: JSON.stringify(loading, null, 2),
 };
 
 const state = (saved: typeof night, n: number) => `// after ${saved.record.commitLog[n]!.runtimeStageId}\n${JSON.stringify(after(saved, n), null, 2)}`;
@@ -42,7 +43,9 @@ export function agree(): void {
   must(!('sled' in after(night, 2)) && after(night, 3)['sled'] === 'North', 'when the sled was chosen');
   must(after(evening, 2)['town.Mia'] === 'South' && after(evening, 3)['town.Mia'] === '', 'when the town went');
   must(/read by Load the sled .*\n.*fed \[exact\] 'loaded'/.test(onward(night, 'sled')) && after(night, 4)['loaded'] === 'parcel 4: North', 'where the sled went');
-  must((onward(evening, 'open').match(/^ {2}read by .*$/gm) ?? []).join() === ['  read by list.set-town (list.set-town#2) @2', '  read by list.remove-old (list.remove-old#3) @3', '  read by list.send-list (list.send-list#4) @4'].join(), 'who needed the open list');
+  must((onward(evening, 'open').match(/^ {2}read by .*$/gm) ?? []).join() === ['  read by list.set-leo (list.set-leo#2) @2', '  read by list.remove-old (list.remove-old#3) @3', '  read by list.send-list (list.send-list#4) @4'].join(), 'who needed the open list');
+  must(!/⚠/.test(why(evening, 'town.Mia').text) && !/20[12]\d/.test(JSON.stringify(evening.record)), 'the years are not in the record, and the answer does not mention them');
+  must(code.flow.includes(`'${NOT_TAKEN}'`), 'the way that was not taken');
 }
 
 /** What the mark at the end of a way back means, in the words of the library. */

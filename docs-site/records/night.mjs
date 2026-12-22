@@ -25,6 +25,8 @@ export const chart = flowChart('Take the list', (scope) => {
   .build();
 // #endregion
 
+// #region run
+// What each step read, and what each decision said, are kept only when you ask for them.
 export async function night(list) {
   const executor = new FlowChartExecutor(chart, { writeProvenance: 'reads-prefix' });
   const decisions = controlDepRecorder();
@@ -32,3 +34,4 @@ export async function night(list) {
   await executor.run({ input: { list } });
   return { ...executor.getSnapshot(), controlDeps: decisions.toSnapshot().data.controlDeps };
 }
+// #endregion

@@ -36,6 +36,8 @@ Run it with `node price.mjs`. It prints:
 
 The first line is everything that was there after the first step. The other lines go back from the total: `discount` wrote it, and it had read the sum that `add-up` wrote.
 
+The way back ends at `add-up`. It had read `price` and `parcels`, and no step wrote those: the program began with them. This text does not mention it, but the data of the answer does, as `preRunReads`.
+
 ## Let a library write it for you
 
 Most programs do not need to write the record themselves:

@@ -1,5 +1,5 @@
 /**
- * The guides of the site are the library's own files: docs/*.md and the README of each folder in src/lib.
+ * The guides of the site are files of the library itself: the ones in GUIDES, out of docs/ and the READMEs in src/lib.
  * Before a build, each one is copied to src/content/docs/guides with a title, and its links are pointed at the site.
  * The copies are not in git. Change the file in the library, not the copy.
  */

@@ -1,34 +1,45 @@
 // Runs the evening and then the night, and saves the record of each as plain data. See README.md.
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readRecordFile } from 'footprintjs/sinks';
-import { commitValueAt, keysReadFromExecutionTree } from 'foottrace';
-import { evening, start } from './evening.mjs';
+import { keysReadFromExecutionTree, stateAt } from 'foottrace';
+import { act, app, EVENING } from './evening.mjs';
 import { night } from './night.mjs';
 
 const version = (name) => JSON.parse(readFileSync(new URL(`node_modules/${name}/package.json`, import.meta.url), 'utf8')).version;
 const made = (...names) => ({ on: new Date().toISOString().slice(0, 10), with: Object.fromEntries(names.map((name) => [name, version(name)])) });
 const save = (name, what) => writeFileSync(new URL(`${name}.json`, import.meta.url), `${JSON.stringify(what, null, 2)}\n`);
+/** A record is only saved if its start and its commits give the state that the program itself had at the end. */
+function whole(record, state) {
+  assert.deepEqual(stateAt(record, record.commitLog.length - 1).state, state);
+  return record;
+}
 
-const session = await evening();
-const log = session.commitLog();
+// The pages say that three of the actions needed an open list. So the app has to refuse them while it is closed.
+const closed = await app();
+for (const [action, ...how] of EVENING.slice(1)) assert.equal(await act(closed, action, ...how), false, `${action} in a closed list`);
+
+const session = await app();
+const initialState = structuredClone(session.state());
+for (const [action, ...how] of EVENING) assert.equal(await act(session, action, ...how), true, action);
+const after = session.state();
 save('evening', {
   made: made('hcifootprint', 'foottrace'),
-  record: { initialState: start, commitLog: log },
+  record: whole({ initialState, commitLog: session.commitLog() }, after),
   reads: Object.fromEntries(session.readsByStep()),
   // HACI Footprint keeps who acted in its own rows, joined to the commits by their id.
   who: Object.fromEntries(session.transitions().map(({ id, cause }) => [id, cause.principal])),
 });
 
-const town = (name) => commitValueAt(log, log.length - 1, `town.${name}`) ?? start[`town.${name}`];
-const list = Object.fromEntries(['Ben', 'Ada', 'Leo', 'Mia', 'Zoe'].map((name) => [name, town(name)]));
-const { initialState, commitLog, executionTree, controlDeps } = await night(list);
+const list = Object.fromEntries(Object.entries(after).filter(([key]) => key.startsWith('town.')).map(([key, town]) => [key.slice('town.'.length), town]));
+const { sharedState, controlDeps, executionTree, ...run } = await night(list);
 const reads = keysReadFromExecutionTree(executionTree);
 save('night', {
   made: made('footprintjs', 'foottrace'),
-  record: { initialState, commitLog },
-  reads: Object.fromEntries(commitLog.map(({ runtimeStageId }) => [runtimeStageId, reads.lookup(runtimeStageId)]).filter(([, keys]) => keys?.length)),
+  record: whole({ initialState: run.initialState, commitLog: run.commitLog }, sharedState),
+  reads: Object.fromEntries(run.commitLog.map(({ runtimeStageId }) => [runtimeStageId, reads.lookup(runtimeStageId)]).filter(([, keys]) => keys?.length)),
   controlDeps,
 });
 

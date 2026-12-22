@@ -16,8 +16,8 @@ export const moments = NIGHT.map(({ id, name }, n) => {
 export const left = [...readStoredRecord(cut.entries).logs.values()][0]!;
 export const secret = { inProgram: String(inProgram), inRecord: String(inRecord) };
 export const answers = { back: sled.text, forward: onward(night, 'sled'), mark: MARK };
-/** The night as one line of JSON. */
-export const size = JSON.stringify(night.record).length;
+/** The night as one line of JSON, with what the answers on this page need: what each step read, and the decisions. */
+export const size = JSON.stringify({ ...night.record, reads: night.reads, controlDeps: night.controlDeps }).length;
 export const CODES = Object.keys(HONESTY_CODES).length;
 
 /** Stops the build if a word on the page is not what the records and the library say. */

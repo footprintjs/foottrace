@@ -34,3 +34,6 @@ console.log(stateAt(record, 0).state);
 // Ask why: where does the total come from?
 console.log(formatSlice(sliceForKey(record.commitLog, 'total', keysReadFromMap(reads))));
 // #endregion
+
+/** The same answer as data. The page says what is in it and not in the text. */
+export const answer = sliceForKey(record.commitLog, 'total', keysReadFromMap(reads));

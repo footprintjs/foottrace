@@ -1,4 +1,4 @@
-// A secret in a record: the program works with the real value, and the record never gets it. "Features" shows both.
+// A secret in a record: the program works with the real value, and this entry holds REDACTED. The mark is for one write. "Features" shows both.
 import { EventLog, RecordFrame, SharedMemory } from 'foottrace/write';
 
 const state = new SharedMemory(undefined, {});

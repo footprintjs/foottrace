@@ -43,7 +43,7 @@ const roles = [
     <h2 id="marked">The marked way: a program</h2>
     <p>Your code is a flow. It says which step can come next, so the poles stand before anybody walks.</p>
     <p>When the flow runs, footprintjs makes one commit for each step that ran. The pole without a track is a way that was not taken.</p>
-    <p>A flow also keeps its decisions. “First sled” ran because the answer was “No town”, and a walk back can follow that too.</p>
+    <p>A flow can keep its decisions too, if you switch that on. “First sled” ran because the answer was “No town”, and then a walk back can follow that as well.</p>
     <details><summary>The code of this flow</summary><pre tabindex="0"><code>{code.flow}</code></pre></details>
   </div>
   <Shot kind="marked" />
@@ -53,7 +53,7 @@ const roles = [
   <div>
     <h2 id="open">The open field: an app</h2>
     <p>Here nobody has to follow a plan. You name what can be done in the app, what each action may change, and when it is allowed.</p>
-    <p>A person or an AI agent picks one. When it has taken effect, the session of HACI Footprint makes the commit. Who acted is kept beside the record, under the same ID.</p>
+    <p>A person or an AI agent picks one. When it has taken effect, the session of HACI Footprint makes the commit. Who acted is kept beside the record, under the same ID. In this example, a script plays the AI agent: no model runs.</p>
     <p>Charts are an open field too. VizFootprint keeps what people and agents do on them in a log of its own, and uses foottrace to read the analysis behind a chart.</p>
     <details><summary>The actions of this app</summary><pre tabindex="0"><code>{code.actions}</code></pre></details>
   </div>
@@ -79,10 +79,11 @@ const roles = [
 </section>
 
 <section class="ends" aria-labelledby="ends">
-  <h2 id="ends">Where the tracks end, it says so.</h2>
+  <h2 id="ends">Where the tracks end.</h2>
   <p>The list came into the night from outside. No step of the night wrote it, so the walk back stops there. The answer does not hide that. It carries a mark:</p>
   <p class="mark"><code>{MARK}</code></p>
   <p>To go on, you take the question to the record of the evening yourself. foottrace does not join the two for you.</p>
+  <p>But something has to set such a mark. The AI agent removed Mia’s town because nobody had confirmed it for two years. Those years are in the code of the app, and nothing told the record about them. So the answer does not have them, and it does not say that they are missing.</p>
   <details><summary>What this mark means</summary><p>{MEANING}</p><p>The library has {CODES} such codes, and one sentence for each.</p></details>
 </section>
 
