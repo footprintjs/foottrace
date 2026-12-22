@@ -9,6 +9,7 @@
  * the call site instead: `(id) => recorder.getByKey(id)?.keysRead ?? []`.
  */
 
+import { kindOf } from '../capture/valueKinds.js';
 import type { KeysReadLookup } from '../memory/backtrack.js';
 import type { ExecutionTree } from '../memory/types.js';
 import { type UnsetReads, withAbsentNames } from '../memory/absentReads.js';
@@ -135,9 +136,10 @@ export function keysReadFromMap(
   // influenced strings; without it, an id like 'constructor' would read
   // through the prototype chain (the same hardening posture as the engine's
   // nativeGet/prototype-pollution guards).
+  // A Map by its brand, not `instanceof`: one from another realm (`structuredClone`'s under Jest) is a Map too.
   const get: (id: string) => readonly string[] | undefined =
-    map instanceof Map
-      ? (id) => map.get(id)
+    kindOf(map) === 'map'
+      ? (id) => (map as ReadonlyMap<string, readonly string[]>).get(id)
       : (id) =>
           Object.prototype.hasOwnProperty.call(map, id) ? (map as Record<string, readonly string[]>)[id] : undefined;
   return {
