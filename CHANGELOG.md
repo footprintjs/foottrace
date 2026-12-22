@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.5.0 — 2026-12-22
+
+### Added
+
+- `RecordFrame.own(key, inside?)` hands a step its own copy of a value to edit in place, and `RecordFrame.editedKeys()` names the keys it changed that way. The caller stages each one with `write(at([], key), own(key), 'set')` before the commit. An edit that is not staged is not recorded, as before.
+- `RecordEncoding.borrowedReads: true` tells the frame that the caller never edits what a read returned, so a read after a write makes no private copy. Without it, reads are unchanged. Some results can differ when it is on; `RecordFrame/README.md` lists them.
+- The private copy of plain data is made without `structuredClone`, with the same result. Most plain data takes less time. An object with thousands of fields, and a value with a `Date` or a `Map` in it, take somewhat more.
+- Fixed: a value read after the step's first write was still shared with committed state in a field named `constructor`, `prototype` or `__proto__`.
+
+### Documentation
+
+- Two facts that the notes of 4.4.0 leave out. A reader older than 4.4.0 does not always show a merged `Date` or `Map` as `{}`: when an object was there before, it shows that old object. And 4.4.0 also fixed `deepEqual` for a class of which one instance cannot be copied, because it holds a function. After such an instance was compared, plain instances of that class counted as unreadable: equal content gave `false`, and different content gave `true` with `'copies'`.
+
 ## 4.4.0 — 2026-12-22
 
 ### Fixed
