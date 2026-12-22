@@ -77,10 +77,13 @@ import type { OpVerb } from './deltaEncoding.js';
 import type { Derivation } from './derivation.js';
 import { hiddenDerivedOutputs, type StagedDerivation } from './derivedWrites.js';
 import { copyData } from './copyData.js';
+import type { CopiedFrom } from './equality.js';
 import { hardWriteCovers } from './hardWriteCoverage.js';
 import { relation } from './keyPaths.js';
 import { OwnValues } from './ownValues.js';
 import {
+  adopt,
+  disown,
   isContainer,
   isDeniedSegment,
   nativeGet as _get,
@@ -88,6 +91,7 @@ import {
   own,
   ownChild,
   ownedRootOf,
+  ownField,
   ownSpine,
   shallowCopy,
 } from './pathOps.js';
@@ -129,11 +133,12 @@ export class TransactionBuffer {
   private readonly readKeysProvider?: () => string[];
 
   /**
-   * The containers this buffer CREATED for itself, in `workingCopy` and in
-   * `updatePatch`: the root copy, the path copies its writes made and the merge
-   * results it built. A write edits these in place. Everything else in them is
-   * SHARED — with the committed generation the stage first touched, with a value
-   * the stage staged, or with the caller a private copy was handed to — and is
+   * The containers this buffer CREATED, in `workingCopy` and in `updatePatch`:
+   * the root copy, the path copies its writes made, the merge results it built,
+   * and every container of the private copies its reads took. A write edits
+   * these in place. Everything else in them is SHARED — with the committed
+   * generation the stage first touched, with a value the stage staged, or with
+   * the caller a value was handed to for editing ({@link handOver}) — and is
    * copied before a write passes through it ({@link ownSpine}).
    */
   private owned = new WeakSet<object>();
@@ -183,8 +188,10 @@ export class TransactionBuffer {
   private nestedOps = 0;
   private declare sourceStaging?: SourceStaging;
   private ambiguousPath = false;
-  /** The state keys the stage was handed to edit ({@link hold}). */
+  /** The state keys the stage was handed to edit ({@link handOver}). */
   private ownValues?: OwnValues;
+  /** What the parts of the private copies were copied from, for the parts no reader can compare by content. */
+  private originals: CopiedFrom = new WeakMap();
 
   constructor(
     base: any,
@@ -431,34 +438,41 @@ export class TransactionBuffer {
   }
 
   /**
-   * The stage is handed the value of the state key at `path`, or a place inside it, to EDIT ({@link get} makes the
-   * copy). What the key held is remembered, so that {@link editedPaths} finds what the stage changed.
+   * The value of the state key at `path`, or of the place `inside` it, for the stage to EDIT. What the key held is
+   * remembered, so that {@link editedPaths} finds what the stage changed.
    */
-  hold(path: (string | number)[]): void {
+  handOver(path: (string | number)[], inside: readonly (string | number)[]): unknown {
     (this.ownValues ??= new OwnValues()).hold(path, _get(this.baseSnapshot, path), false);
+    const whole = [...path, ...inside];
+    this.privatise(whole, true);
+    const value = _get(this.workingCopy, whole);
+    // The caller's from here on: a later write below it copies what it passes, and leaves this as it was handed out.
+    disown(value, this.owned);
+    return value;
   }
 
   /**
-   * {@link hold} for a key the stage has only from the ROOT: give it its own copy of the root value `from` at
-   * `path`, under its address. Nothing is staged: the copy is recorded only when the stage edits it.
+   * Put the stage's own copy of a LIVE value, one its view lacks, under the state key at `path`, for {@link handOver}.
+   * `fromRoot`: the value is a root one, and the stage has its own address. Nothing is staged: the copy is recorded
+   * only when the stage edits it.
    */
-  inherit(path: (string | number)[], from: object): void {
-    (this.ownValues ??= new OwnValues()).hold(path, from, true);
+  adoptLive(path: (string | number)[], from: object, fromRoot: boolean): void {
+    (this.ownValues ??= new OwnValues()).hold(path, from, fromRoot);
     ownSpine(this.workingCopy, path, this.owned);
-    _set(this.workingCopy, path, this.privateCopyOf(from));
+    _set(this.workingCopy, path, this.privateCopyOf(from, true));
   }
 
-  /** Is the state key of `path`, its first `depth` names, a copy of a root value ({@link inherit}), with no write of the stage on it? */
+  /** Is the state key of `path`, its first `depth` names, a copy of a root value ({@link adoptLive}), with no write of the stage on it? */
   isFromRoot(path: readonly string[], depth: number): boolean {
     return this.ownValues?.isFromRoot(path, depth) ?? false;
   }
 
   /** The state keys the stage edited in place and has not written, by path. */
   editedPaths(): readonly (readonly (string | number)[])[] {
-    return this.ownValues?.edited(this.opTrace, this.workingCopy) ?? [];
+    return this.ownValues?.edited(this.opTrace, this.workingCopy, this.originals) ?? [];
   }
 
-  /** Has the stage staged a write since the last commit? A buffer can exist without one ({@link hold}). */
+  /** Has the stage staged a write since the last commit? A buffer can exist without one ({@link handOver}). */
   get hasOps(): boolean {
     return this.opTrace.length > 0;
   }
@@ -527,7 +541,7 @@ export class TransactionBuffer {
    * reads after its first write. A stage that never reads after writing pays
    * nothing; a read before the first write never reaches the buffer.
    */
-  private privatise(path: (string | number)[]): void {
+  private privatise(path: (string | number)[], toEdit = false): void {
     if (path.length === 0) return;
     // Resolve first: a read that lands on nothing (a missing key, a refused
     // segment, a primitive) returns nothing and must copy nothing.
@@ -544,11 +558,10 @@ export class TransactionBuffer {
       const k = path[i];
       const atBase = ownChild(base, k);
       let value = chain[i];
-      if (this.privateTrees.has(value)) return;
       if (!this.owned.has(value)) {
         if (value !== atBase || this.staged.has(value)) return;
         if (i === path.length - 1) {
-          putOwn(parent, k, this.privateCopyOf(value));
+          putOwn(parent, k, this.privateCopyOf(value, toEdit));
           return;
         }
         value = shallowCopy(value);
@@ -558,7 +571,7 @@ export class TransactionBuffer {
       parent = value;
       base = atBase;
     }
-    this.privatiseBelow(parent, base);
+    this.privatiseBelow(parent, base, toEdit);
   }
 
   /**
@@ -568,18 +581,19 @@ export class TransactionBuffer {
    * committed state. Walks owned containers only; marks each one finished
    * ({@link privateTrees}), so a container is scanned once per stage.
    */
-  private privatiseBelow(container: object, base: unknown): void {
+  private privatiseBelow(container: object, base: unknown, toEdit: boolean): void {
     const work: Array<[object, unknown]> = [[container, base]];
     while (work.length > 0) {
       const [node, nodeBase] = work.pop()!;
       if (this.privateTrees.has(node)) continue;
       for (const key of Object.keys(node)) {
-        const child = ownChild(node, key);
+        // Read as the listed own fields they are: a field named `constructor` is private too, though no path names it.
+        const child = (node as Record<string, unknown>)[key];
         if (!isContainer(child)) continue;
-        const atBase = ownChild(nodeBase, key);
+        const atBase = ownField(nodeBase, key);
         if (this.owned.has(child)) work.push([child, atBase]);
         else if (child === atBase && !this.staged.has(child)) {
-          putOwn(node as Record<string, unknown>, key, this.privateCopyOf(child));
+          putOwn(node as Record<string, unknown>, key, this.privateCopyOf(child, toEdit));
         }
       }
       this.privateTrees.add(node);
@@ -587,11 +601,12 @@ export class TransactionBuffer {
   }
 
   /**
-   * A private deep copy of a committed container, to be handed out. It is not {@link owned}: a write below it copies
-   * the containers on its way, as it does for any shared one, so what the caller was handed stays as it was handed.
+   * A private deep copy of a committed container, owned through and through. Not when it is made to be edited:
+   * {@link handOver} would only give up what was owned here, and the two walks take longer than the copy.
    */
-  private privateCopyOf(value: object): object {
-    const copy = copyData(value);
+  private privateCopyOf(value: object, toEdit: boolean): object {
+    const copy = copyData(value, this.originals);
+    if (!toEdit) adopt(copy, this.owned);
     this.privateTrees.add(copy);
     return copy;
   }
@@ -644,6 +659,7 @@ export class TransactionBuffer {
     this.staged = new WeakSet();
     this.privateTrees = new WeakSet();
     this.ownValues = undefined;
+    this.originals = new WeakMap();
     this.stagedMerges = 0;
     this.nestedOps = 0;
 

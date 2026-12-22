@@ -335,8 +335,11 @@ export class RecordFrame {
    * The value of state key `key`, or of the place `inside` it, for the step to EDIT.
    *
    * What {@link read} returns is there to be looked at. This returns the step's own copy: an edit made to it in
-   * place (`own('items')[0].done = true`) reaches nobody else, and every later read of the step sees it. A
-   * value the step wrote comes back as it is, as from a read.
+   * place (`own('items')[0].done = true`) reaches nobody else, and every later read of the step sees it. A later
+   * write below it leaves it as it was handed out, so call `own` again after one.
+   *
+   * A value the step WROTE comes back as it is. So a value that is written under another key and may be edited there
+   * has to come from `own` too: what `read` returned can be the committed value itself.
    *
    * THE CALLER OWES ONE THING. An edit in place passes no {@link write}, so before the commit it asks
    * {@link editedKeys} and stages each key it names. An edit that is not staged is not recorded.
@@ -348,13 +351,13 @@ export class RecordFrame {
   own(key: string, inside: readonly (string | number)[] = []): unknown {
     if (this.#committed) this.release();
     const at = this.at([], key);
-    const elsewhere = this.peek(at) === undefined;
-    const value = this.readValue([], key);
+    const inView = this.peek(at) !== undefined;
+    const answered: NativeReadObservation = { dataOnly: true };
+    const value = this.readValue([], key, answered);
     if (value === null || typeof value !== 'object') return inside.length === 0 ? value : undefined;
     const buffer = this.getTransactionBuffer();
-    if (elsewhere) buffer.inherit(at, value);
-    else buffer.hold(at);
-    return buffer.get([...at, ...inside]);
+    if (!inView) buffer.adoptLive(at, value, answered.selectedAddress?.length !== this._address.length);
+    return buffer.handOver(at, inside);
   }
 
   /**
@@ -478,10 +481,7 @@ export class RecordFrame {
     const [key, ...inside] = at.slice(this._address.length);
     const root = [...this._address, key];
     const copy = this.borrowedReads ? this.buffer?.peek(root) : this.buffer?.get(root);
-    if (observation) {
-      observation.selectedAddress = [];
-      observation.live = true;
-    }
+    if (observation) observation.selectedAddress = [];
     return nativeGet({ [key]: copy }, [key, ...inside], undefined, observation);
   }
 

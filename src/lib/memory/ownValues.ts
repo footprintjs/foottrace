@@ -9,8 +9,10 @@
  * Only a comparison finds the change: nothing here watches the value. The entry is the whole key, however deep
  * the place that was handed out: what the step was not handed is still the same object, and costs no comparison.
  */
-import { nativeGet, nativeSet, ownSpine } from './pathOps.js';
+import type { CopiedFrom } from './equality.js';
 import { relation } from './keyPaths.js';
+import { hasFields } from './merge.js';
+import { isContainer, nativeGet, nativeSet, ownChild, ownSpine } from './pathOps.js';
 import type { BufferOp } from './staged.js';
 import { deepEqual, normalisePath, pathSegments } from './utils.js';
 
@@ -20,7 +22,7 @@ interface OwnKey {
   readonly path: Path;
   /** The committed value the step's own one began as. */
   readonly before: unknown;
-  /** `before` is a ROOT value, and the step has its own address: there, the log holds nothing under this key. */
+  /** `before` is a ROOT value, and the step has its own address: there, state holds nothing under this key. */
   readonly inherited: boolean;
 }
 
@@ -52,8 +54,11 @@ export class OwnValues {
    * reads back there, so such a key is left out. A write below it is not an edit in place: it is applied to
    * `before` first. Below an inherited key it counts, because the log holds nothing around it at the step's
    * own address: the whole value has to be staged.
+   *
+   * `originals` says what the parts that cannot be compared by content were copied from. A `Blob` the step put in is
+   * the copy of none, so it is a change.
    */
-  edited(ops: readonly BufferOp[], working: unknown): Path[] {
+  edited(ops: readonly BufferOp[], working: unknown, originals: CopiedFrom): Path[] {
     const out: Path[] = [];
     for (const [key, { path, before, inherited }] of this.keys) {
       const inside: string[] = [];
@@ -66,21 +71,35 @@ export class OwnValues {
       if (whole) continue;
       const now = nativeGet(working, [...path]);
       const added = inherited && inside.length > 0;
-      if (added || !deepEqual(withWrites(before, inside, now), now, 'copies')) out.push(path);
+      if (added || !deepEqual(withWrites(before, inside, now), now, originals)) out.push(path);
     }
     return out;
   }
 }
 
-/** `before` with the step's own writes below it, each as the step reads it back. `before` is not edited. */
+/**
+ * `before` with the step's own writes below it, each as the step reads it back. `before` is not edited. `undefined`
+ * when a write has no place there: it goes below bytes or a `Date` that the step replaced in place.
+ */
 function withWrites(before: unknown, inside: readonly string[], now: unknown): unknown {
   if (inside.length === 0) return before;
   const box = { value: before };
   const owned = new WeakSet<object>([box]);
   for (const written of inside) {
     const path = ['value', ...pathSegments(written)];
+    if (!hasPlace(box, path)) return undefined;
     ownSpine(box, path, owned);
     nativeSet(box, path, nativeGet({ value: now }, path));
   }
   return box.value;
+}
+
+function hasPlace(root: unknown, path: readonly string[]): boolean {
+  let at = root;
+  for (const name of path.slice(0, -1)) {
+    at = ownChild(at, name);
+    if (!isContainer(at)) return true; // nothing there: the write makes its own containers
+    if (!hasFields(at)) return false;
+  }
+  return true;
 }

@@ -100,8 +100,15 @@ export function equalWithTextWork(a: unknown, b: unknown, spendText: (units: num
  *     (`borrowedMutation`), the record replayed against the read-back
  *     (`admission`): copies never share identity, so identity would call every
  *     opaque value changed.
+ *   - a map `copy → original` — `b` is a private copy of `a` that a step may
+ *     have edited (`ownValues`): a copied part is equal to the part it was
+ *     copied from, and a new object to nothing. It also says which object KEY
+ *     of a `Map` stands for which, since a copy never has the original's.
  */
-export type OpaqueRule = 'identity' | 'copies';
+export type OpaqueRule = 'identity' | 'copies' | CopiedFrom;
+
+/** The copy of a part that has no content to compare by → the part it is a copy of (`copyData.ts` fills it). */
+export type CopiedFrom = WeakMap<object, object>;
 
 /**
  * What a comparison knows about the object pairs it has met. Created lazily by
@@ -187,7 +194,8 @@ function equalPairs(a: any, b: any, seen: SeenPairs | undefined, opaque: OpaqueR
     case 'view':
       return equalViews(a, b);
     case 'opaque':
-      return opaque === 'copies' && tagOf(a) === tagOf(b); // `a === b` was answered above
+      // `a === b` was answered above
+      return typeof opaque === 'object' ? opaque.get(b) === a : opaque === 'copies' && tagOf(a) === tagOf(b);
     case 'plain':
     case 'array':
     case 'map':
@@ -352,9 +360,25 @@ function ownData(value: object, key: string): { value: unknown } | undefined {
 
 function equalMaps(a: Map<unknown, unknown>, b: Map<unknown, unknown>, seen: SeenPairs, opaque: OpaqueRule): boolean {
   if (a.size !== b.size) return false;
+  if (typeof opaque === 'object') return equalCopiedMap(a, b, seen, opaque);
   for (const [key, value] of a) {
     if (!b.has(key)) return false;
     if (!equalPairs(value, b.get(key), seen, opaque)) return false;
+  }
+  return true;
+}
+
+/** `b` is a copy of `a`: an object key stands for the key it was copied from, and may have been edited itself. */
+function equalCopiedMap(
+  a: Map<unknown, unknown>,
+  b: Map<unknown, unknown>,
+  seen: SeenPairs,
+  originals: CopiedFrom,
+): boolean {
+  for (const [key, value] of b) {
+    const from = typeof key === 'object' && key !== null ? originals.get(key) ?? key : key;
+    if (!a.has(from) || !equalPairs(from, key, seen, originals)) return false;
+    if (!equalPairs(a.get(from), value, seen, originals)) return false;
   }
   return true;
 }

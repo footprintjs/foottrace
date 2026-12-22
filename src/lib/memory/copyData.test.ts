@@ -36,6 +36,8 @@ describe('copyData gives what structuredClone gives', () => {
     ['an array with holes', holes],
     ['an array with a named property', named],
     ['an own __proto__ key', ownProto],
+    ['an array with data named constructor', Object.assign([1, , 2], { constructor: 'x' })],
+    ['an array with data named slice', Object.assign([1, , 2], { slice: 1 })],
     ['an object without a prototype', Object.assign(Object.create(null) as object, { a: { b: 1 } })],
     ['undefined, NaN, -0 and a bigint', { a: undefined, b: NaN, c: -0, d: 1n }],
     ['a Date in the tree', { at: new Date(5), rows: [{ a: 1 }] }],

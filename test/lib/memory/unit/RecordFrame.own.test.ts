@@ -5,7 +5,7 @@
  * not written, and the caller stages those keys (`stage` below is that caller). Committed state is frozen in every
  * case, so an edit that reached it would throw.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { deepFreeze } from '../../../../src/lib/capture/freeze';
 import { EventLog } from '../../../../src/lib/memory/EventLog';
@@ -293,5 +293,156 @@ it('borrowedReads: a read after a write is the value as it is, with no copy', ()
     const own = frame.own('cfg');
     expect(own).not.toBe(state.getState().cfg);
     expect(frame.read([], 'cfg')).toBe(own);
+  }
+});
+
+describe('what own hands out is never the committed value, and never changes under the caller', () => {
+  it('a field a path may not name is copied too', () => {
+    for (const name of ['constructor', 'prototype', '__proto__']) {
+      const car = JSON.parse(`{"speed": 1, "${name}": {"made": 1}}`) as Loose;
+      const { state, log, frame } = setup({ car });
+      frame.write(['car', 'speed'], 2, 'set');
+      const field = (value: unknown) => Object.getOwnPropertyDescriptor(value as object, name)?.value as Loose;
+      field(frame.own('car')).made = 2;
+      expect(stage(frame)).toEqual(['car']);
+      commit(frame);
+      expect(field(state.getState().car)).toEqual({ made: 2 });
+      expect(field((log.materialise() as Loose).car)).toEqual({ made: 2 });
+    }
+  });
+
+  it('a later write below it, the second one too, leaves it as it was handed out', () => {
+    const { state, log, frame } = setup({ cfg: { a: { n: 1 } } });
+    frame.write(['cfg', 'a', 'n'], 2, 'set');
+    const old = frame.own('cfg', ['a']);
+    frame.write(['cfg', 'a', 'n'], 3, 'set');
+    expect(old).toEqual({ n: 2 });
+    frame.write(['history'], [old], 'set');
+    commit(frame);
+    expect(state.getState()).toEqual({ cfg: { a: { n: 3 } }, history: [{ n: 2 }] });
+    expect(log.materialise()).toEqual(state.getState());
+  });
+
+  it('a value taken with own may be written under another key and edited there', () => {
+    const { state, log, frame } = setup({ draft: { title: 'a' } });
+    frame.write(['published'], frame.own('draft'), 'set');
+    (frame.own('published') as Loose).title = 'b';
+    stage(frame);
+    commit(frame);
+    expect(log.materialise()).toEqual(state.getState());
+  });
+});
+
+describe('editedKeys tells an edit from a copy, also for a value that cannot be compared by content', () => {
+  const seats = () => new Map([[{ row: 1 }, 'ann']]);
+  const odd: Record<string, () => unknown> = {
+    'a Map with object keys': seats,
+    'a Map with a Date key': () => new Map([[new Date(1), { n: 1 }]]),
+    'a Set of such Maps': () => new Set([seats()]),
+    'a Blob': () => ({ files: [new Blob(['old'])] }),
+    'a Blob inside a Map key': () => new Map([[{ file: new Blob(['old']) }, 1]]),
+    'an error whose cause is a Blob': () => new Error('x', { cause: new Blob(['old']) }),
+  };
+  it.each(Object.entries(odd))('%s that was only looked at is not an edit', (_name, make) => {
+    const { log, frame } = setup({ k: make() });
+    frame.own('k');
+    expect(stage(frame)).toEqual([]);
+    commit(frame);
+    expect(last(log).trace).toEqual([]);
+  });
+
+  it('an edit inside such a value is one', () => {
+    const edits: [unknown, (value: any) => void][] = [
+      [{ file: new Blob(['old']) }, (doc) => (doc.file = new Blob(['a new one']))],
+      [seats(), (map: Map<Loose, string>) => map.forEach((_, key) => (key.row = 2))],
+      [seats(), (map: Map<Loose, string>) => map.forEach((_, key) => map.set(key, 'bob'))],
+      [seats(), (map: Map<Loose, string>) => map.set({ row: 1 }, 'ann').delete([...map.keys()][0])],
+    ];
+    for (const [value, edit] of edits) {
+      const { frame } = setup({ k: value });
+      edit(frame.own('k'));
+      expect(frame.editedKeys()).toEqual(['k']);
+    }
+  });
+
+  it('bytes the step replaced in place, with a write below what replaced them', () => {
+    const { frame } = setup({ k: { b: new Uint8Array([5]) } });
+    (frame.own('k') as Loose).b = {};
+    frame.write(['k', 'b', '0', 'n'], 1, 'set');
+    expect(frame.editedKeys()).toEqual(['k']);
+  });
+});
+
+it('a live value at the frame’s own address is not a root value', () => {
+  const { state, log, frame } = setup({ k: { v: 'root' } }, CHILD);
+  frame.read([], 'first'); // the view is taken here
+  const other = new RecordFrame(state, log, CHILD);
+  other.write([...CHILD, 'k'], { v: 'child' }, 'set');
+  commit(other, 'other');
+  expect(frame.own('k')).toEqual({ v: 'child' });
+  frame.readTracked([], 'k');
+  frame.write([...CHILD, 'out'], 1, 'set');
+  commit(frame);
+  expect(last(log).trace[0].readKeys).toEqual(['runs\u001fc1\u001fk']);
+});
+
+describe('a read without own is what it was', () => {
+  it('the copy a read made is edited by a later write, and an edit in it is recorded with that write', () => {
+    const { state, frame } = setup({ k: { a: { deep: { n: 1 } } } });
+    frame.write(['k', 'a'], { x: 1 }, 'merge');
+    const held = frame.read(['k', 'a'], 'deep') as Loose;
+    frame.write(['k', 'a', 'deep', 'n'], 2, 'set');
+    expect(held.n).toBe(2);
+    held.z = 9;
+    commit(frame);
+    expect(state.getState()).toEqual({ k: { a: { deep: { n: 2, z: 9 }, x: 1 } } });
+  });
+
+  it('a Date a merge took from a read is private when it is read again', () => {
+    const { state, frame } = setup({ k: { d: new Date(0) } });
+    frame.write(['k'], { d: (frame.read([], 'k') as Loose).d, x: 1 }, 'merge');
+    (frame.read(['k'], 'd') as Date).setTime(5);
+    expect(((state.getState().k as Loose).d as Date).getTime()).toBe(0);
+  });
+});
+
+it('borrowedReads: a live value read after a write is not copied for the comparison', () => {
+  for (const borrowedReads of [false, true]) {
+    const { state, frame } = setup({ k: { at: new Date(0) } }, [], { borrowedReads });
+    frame.write(['k'], { at: undefined }, 'merge'); // the step's view has no answer, so state gives it
+    const clone = vi.spyOn(globalThis, 'structuredClone');
+    try {
+      expect(frame.read(['k'], 'at')).toBe((state.getState().k as Loose).at);
+      expect(clone).toHaveBeenCalledTimes(borrowedReads ? 0 : 1);
+    } finally {
+      clone.mockRestore();
+    }
+  }
+});
+
+it('own after a commit without a release starts from the state as it is now', () => {
+  const { state, log, frame } = setup({ k: 1 });
+  frame.write(['x'], 1, 'set');
+  frame.commit(() => ({ stage: 's', stageId: 's', runtimeStageId: 's#0' }));
+  commitElsewhere(state, log, 'k', { n: 1 });
+  expect(frame.own('k')).toEqual({ n: 1 });
+  commitElsewhere(state, log, 'y', 1);
+  frame.write(['x'], 2, 'set');
+  commit(frame);
+  // The step looked when the log held two commits, before the third.
+  expect(last(log)).toMatchObject({ beganAt: 2 });
+});
+
+it('an item taken with own and merged back into its own list is not added again', () => {
+  for (const borrowedReads of [false, true]) {
+    const { state, log, frame } = setup({ list: [{ id: 1 }, { id: 2 }] }, [], { borrowedReads });
+    frame.write(['x'], 1, 'set');
+    const list = frame.own('list') as Loose[];
+    frame.write(['list'], [list[0]], 'merge');
+    expect(frame.read([], 'list')).toEqual([{ id: 1 }, { id: 2 }]);
+    stage(frame);
+    commit(frame);
+    expect(state.getState().list).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(log.materialise()).toEqual(state.getState());
   }
 });

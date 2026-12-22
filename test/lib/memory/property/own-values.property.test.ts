@@ -12,8 +12,8 @@
  * Programs: 1 to 10 steps over the keys below. An edit picks a container inside a key's value and changes it the way
  * an app does (`x.f = v`, `delete x.f`, `push`, `splice`, `sort`, `length = 0`). A reference may be held and edited
  * again later. A write at the key or a merge into it ends the hold, and a write below the key ends it for the
- * containers on its way: the writer replaces those. Writes are a `set` of a key, a `set` inside one, a `merge` of
- * plain fields and a `delete`.
+ * containers on its way: the writer replaces those, and leaves each held one as it was. Writes are a `set` of a key,
+ * a `set` inside one, a `merge` of plain fields and a `delete`.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -146,6 +146,12 @@ function run(program: readonly Step[], options: { address: string[]; delta: bool
   const touched = new Set<string>();
   let held: { key: string; mine: any; theirs: any }[] = [];
   const release = (key: string) => (held = held.filter((one) => one.key !== key));
+  /** Write, and find every value the step holds as it was. */
+  const write: RecordFrame['write'] = (...args) => {
+    const was = held.map(({ mine }) => structuredClone(mine));
+    frame.write(...args);
+    held.forEach(({ mine }, i) => expect(mine).toEqual(was[i]));
+  };
 
   for (const one of program) {
     if (one.do === 'edit') {
@@ -163,7 +169,7 @@ function run(program: readonly Step[], options: { address: string[]; delta: bool
       apply(mine, one.change);
       apply(theirs, one.change);
     } else if (one.do === 'set') {
-      frame.write(frame.at([], one.key), structuredClone(one.value), 'set');
+      write(frame.at([], one.key), structuredClone(one.value), 'set');
       model[one.key] = structuredClone(one.value);
       touched.add(one.key);
       release(one.key);
@@ -173,7 +179,7 @@ function run(program: readonly Step[], options: { address: string[]; delta: bool
       if (!isContainer(parent)) continue;
       const name = Array.isArray(parent) ? 0 : 'v';
       if (address.length > 0) frame.own(one.key); // what a step in its own namespace owes a write inside a root value
-      frame.write([...frame.at([], one.key), ...names, name] as string[], structuredClone(one.value), 'set');
+      write([...frame.at([], one.key), ...names, name] as string[], structuredClone(one.value), 'set');
       (parent as Loose)[name] = structuredClone(one.value);
       const onTheWay = new Set(names.reduce<any[]>((way, at) => [...way, way[way.length - 1][at]], [model[one.key]]));
       held = held.filter(({ theirs }) => !onTheWay.has(theirs));
@@ -181,12 +187,12 @@ function run(program: readonly Step[], options: { address: string[]; delta: bool
     } else if (one.do === 'merge') {
       if (!isContainer(model[one.key]) || Array.isArray(model[one.key])) continue;
       if (address.length > 0) frame.own(one.key);
-      frame.write(frame.at([], one.key), { ...one.patch }, 'merge');
+      write(frame.at([], one.key), { ...one.patch }, 'merge');
       model[one.key] = { ...model[one.key], ...one.patch };
       touched.add(one.key);
       release(one.key);
     } else if (one.do === 'delete') {
-      frame.write(frame.at([], one.key), undefined, 'delete');
+      write(frame.at([], one.key), undefined, 'delete');
       delete model[one.key];
       touched.add(one.key);
       release(one.key);

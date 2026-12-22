@@ -71,13 +71,18 @@ frame.commit(stampOf);
 - A step with an address of its own may have a key only from the root. `own` copies that value whole to the step's
   address, and an edit is recorded there. The root value stays as it is. A read of the copy still counts as
   a read of the root until the step writes the key.
-- A write replaces the objects on its way with new ones, and a merge replaces what it merges into. After a write,
-  call `own` again for the objects it passed. Those beside its way stay in the step's view.
+- A write replaces the objects on its way with new ones, and a merge replaces what it merges into. An object you
+  already hold stays as it was, so after a write call `own` again for the objects it passed. Those beside its way
+  stay in the step's view.
+- `own` returns a value the step wrote as it is. If you write a value under another key and may edit it there, take
+  it with `own` first: `write(at([], 'published'), own('draft'), 'set')`. A value from `read` can be the committed
+  one, and an edit would then change committed state with no record of it.
 - `commit`, `release`, `discard` and `useAddress` end the hold. An edit made after that reaches nothing.
 
 Without `borrowedReads`, a `read` after the step's first write also returns a private copy, as in earlier releases, in
 case the caller edits it. A caller that takes everything it edits from `own` can set `borrowedReads: true` in
-`useEncoding`. Reads then never copy.
+`useEncoding`. Reads then never copy. One result can differ: a merge joins two lists by object identity, so an item
+taken from a `read` and merged back into its own list can be added a second time. Take such an item with `own`.
 
 `copyData.ts` makes the copies and `ownValues.ts` keeps what each value was; both are in the parent folder. The law
 is checked against plain JavaScript in `test/lib/memory/property/own-values.property.test.ts`.

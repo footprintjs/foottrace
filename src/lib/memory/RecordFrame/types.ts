@@ -21,7 +21,9 @@ export interface RecordEncoding {
   /**
    * What a read hands out once the step has written. Default false: a private copy, made once per value, in
    * case the caller edits it. True: the value as it is, with no copy. The caller then promises never to edit
-   * what a read returned, and asks `RecordFrame.own` for a value it hands on to be edited.
+   * what a read returned, and asks `RecordFrame.own` for a value it hands on to be edited, for one it writes under
+   * another key and may edit there, and for a list item it merges back into its own list (a merge tells items
+   * apart by identity).
    */
   readonly borrowedReads?: boolean;
 }
