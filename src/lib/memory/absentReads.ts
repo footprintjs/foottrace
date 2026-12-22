@@ -10,8 +10,10 @@
  * the key and looked again is on the list although it had the value. So a key is not said when it held a value as
  * the step began, or when the step wrote it and left it without one. What the recording does not hold still gets
  * through: the step had a value the log does not show (from before the run, or its own), cleared it and looked, and
- * then wrote a new one, or left no row and a tree that cannot tell (saved as JSON, which drops a cleared key, or
- * without write tracking). The text says "last read", which is true of these as well.
+ * then wrote one again, or left no row and a tree that cannot tell (saved as JSON, which drops a cleared key, or
+ * without write tracking). Without write tracking, a branch that puts back the value of its own earlier pass is said
+ * too: the log holds that value, but nothing says the step cleared it. The text says "last read", which is true of
+ * all of these.
  *
  * The names travel with the lookup made from a tree (`keysReadFromExecutionTree`), because every caller already
  * hands that function to the walk. A lookup from any other source has none, and the walk says nothing: an unknown
