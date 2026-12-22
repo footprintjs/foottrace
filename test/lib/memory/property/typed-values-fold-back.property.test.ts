@@ -78,7 +78,7 @@ const value: fc.Arbitrary<Build> = fc.oneof(
   { weight: 2, arbitrary: leaf.map((make) => () => [{ x: make() }]) },
 );
 
-const path = fc.constantFrom(
+const path: fc.Arbitrary<string[]> = fc.constantFrom(
   ['a'],
   ['b'],
   ['a', 'x'],
@@ -135,9 +135,11 @@ function check(base: Record<string, Build>, steps: Op[][], commitValues: 'full' 
         const committed = !frame.hasStaged;
         const got = frame.read(o.path.slice(0, -1), o.path[o.path.length - 1]);
         if (committed && got !== undefined) hand(got);
-      } else if (o.t === 'delete') frame.write(o.path, undefined, 'delete');
-      else if (o.t !== 'again') frame.write(o.path, hand(o.make()), o.t);
-      else if (handedIn.length > 0) frame.write(o.path, handedIn[o.of % handedIn.length].value, o.verb);
+      } else if ('make' in o) frame.write(o.path, hand(o.make()), o.t);
+      else if (o.t === 'delete') frame.write(o.path, undefined, 'delete');
+      else if (o.t === 'again' && handedIn.length > 0) {
+        frame.write(o.path, handedIn[o.of % handedIn.length].value, o.verb);
+      }
     }
     const wrote = new Set(ops.filter((o) => o.t !== 'read').map((o) => o.path[0]));
     const readBack = [...wrote].map((key) => [key, spell(frame.peek(frame.at([], key)))]);
