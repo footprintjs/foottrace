@@ -112,6 +112,32 @@ export interface CausalNode extends OutsideInputAdmission {
    * all of it. What the log cannot see here is only where part of it came from.
    */
   preRunView?: { code: RegisteredCode<'pre-run-view'>; keys: string[] };
+  /**
+   * The keys whose last read by this node got no value. ABSENT when every one had a value, or when nothing here
+   * can say: the lookup carries no such names (only the one from `keysReadFromExecutionTree` does, handed over as it
+   * is), or the tree holds none (reads were not tracked, a policy hides the key, a subflow's mapper read it). A key
+   * is left out when the record shows the step may have had its value first: it held one as the step began, or the
+   * step wrote it and left it without one.
+   */
+  absentReads?: AbsentReads;
+}
+
+/**
+ * Reads that found nothing, as the execution tree recorded them (`undefinedReadKeys`): the step's LAST read of
+ * each key returned no value. An earlier read of the step can have had one that neither the log nor the tree
+ * holds, when the step then cleared it and wrote a new one. A key can also be in `preRunReads`, which says only that no commit wrote it: that
+ * one covers a value from before the run too.
+ */
+export interface AbsentReads {
+  readonly keys: readonly string[];
+  /**
+   * For a key no earlier commit wrote: longer paths ending in the same name that held a value when the step
+   * began, at most three per key, and the step that last wrote each. A branch of a fork writes under its own
+   * namespace, so its value is there.
+   */
+  readonly elsewhere?: ReadonlyArray<{ readonly key: string; readonly path: string; readonly writer: string }>;
+  /** The keys that may have such paths, or further ones, that were not looked at. */
+  readonly moreElsewhere?: readonly string[];
 }
 
 /**

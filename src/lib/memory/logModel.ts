@@ -347,9 +347,27 @@ export class LogModel {
   // ── the value rule ───────────────────────────────────────────────────────
 
   /**
+   * Did a `delete` on `key` in commit `at` leave nothing there? Not when a container above it is a string: a
+   * `delete` cannot replace one, so the key still reads a character of it. Asked of the last commit that wrote each
+   * container; one with a row there that builds on what was before (a `merge`, an `append`) is not judged: no.
+   */
+  private deleteStands(key: string, ancestors: readonly PathNode[], at: number): boolean {
+    return ancestors.every((a) => {
+      const last = lastBefore(a.positions, at);
+      if (last === -1) return true;
+      const { trace } = this.log[last];
+      queryWork.units += trace.length;
+      const replaced = trace.every(({ path, verb }) => path !== a.path || verb === 'set' || verb === 'delete');
+      return replaced && !leavesStringAbove(this.log[last], key);
+    });
+  }
+
+  /**
    * The value of `key` after commit `idx` (inclusive). The fold of the rows under its top-level key — but
-   * when its last total row up to `idx` is a `set` ON the key and nothing around it was written since, only
-   * the rows on and inside the key from that `set` on can move it, and only they are folded.
+   * when its last total row up to `idx` is ON the key and nothing around it was written since, only the rows
+   * on and inside the key from that row on can move it, and only they are folded. A `delete` there needs one
+   * thing more: no string above the key (`deleteStands`). The same holds from the start of the log for a key with
+   * no total row (one a branch only ever updated) when nothing around it was written at all.
    */
   valueAt(key: string, idx: number): unknown {
     const segs = key.split(DELIM);
@@ -359,13 +377,13 @@ export class LogModel {
     if (node === undefined && ancestors.length === 0) return undefined;
     if (node !== undefined) {
       const anchor = lastBefore(node.totals, idx + 1);
+      const beforeFirst = anchor === -1 ? -1 : anchor - 1;
       if (
-        anchor !== -1 &&
-        lastTotalIsSet(this.log[anchor], key) &&
-        ancestors.every((a) => between(a.positions, anchor - 1, idx + 1).length === 0)
+        ancestors.every((a) => between(a.positions, beforeFirst, idx + 1).length === 0) &&
+        (anchor === -1 || lastTotalIsSet(this.log[anchor], key) || this.deleteStands(key, ancestors, anchor))
       ) {
         const rows: Touch[] = [];
-        for (const c of between(subtreePositions(node), anchor - 1, idx + 1)) {
+        for (const c of between(subtreePositions(node), beforeFirst, idx + 1)) {
           const trace = this.log[c].trace;
           for (let row = 0; row < trace.length; row++) {
             const r = relation(trace[row].path, key);
