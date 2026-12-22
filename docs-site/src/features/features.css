@@ -163,7 +163,7 @@
   visibility: visible;
 }
 /* Large letters on a small phone: five names have no room side by side, so they are a list under the picture. */
-@container moments (max-width: 15rem) {
+@container moments (max-width: 16rem) {
   .moment label {
     grid-row: calc(var(--i) + 2);
     grid-column: 1 / -1;
