@@ -117,12 +117,25 @@ function builtinKind(value: object): ValueKind | undefined {
   }
 }
 
+/**
+ * Is `value` a plain object of any realm (a literal, `JSON.parse`'s result, `Object.create(null)`): its prototype is
+ * `null`, or ends the chain as `Object.prototype` does?
+ *
+ * Never compared with this realm's `Object.prototype`: under Jest, or in any `vm` context, `structuredClone` is the
+ * outer realm's, so every object it hands back (all committed state) has the outer realm's prototype.
+ */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
+}
+
 /** Prototypes classified by a probe clone of their first instance (see {@link kindOf}). */
 const PROBED = new WeakMap<object, ValueKind>();
 
 /**
  * The kind of an object, as a record holds it. A plain object or an array — the bulk of state —
- * costs one `Array.isArray` and one `getPrototypeOf`; a built-in a tag and one brand-checked read.
+ * costs one `Array.isArray` and two `getPrototypeOf`; a built-in a tag and one brand-checked read.
  * The brand is the value's own slot, so a subclass (a `Map` subclass is a `'map'`, Node's `Buffer` a
  * `'view'`) and a value from another realm land on their kind.
  *
@@ -134,8 +147,8 @@ const PROBED = new WeakMap<object, ValueKind>();
  */
 export function kindOf(value: object): ValueKind {
   if (Array.isArray(value)) return 'array';
+  if (isPlainObject(value)) return 'plain';
   const proto = Object.getPrototypeOf(value);
-  if (proto === Object.prototype || proto === null) return 'plain';
   return builtinKind(value) ?? PROBED.get(proto) ?? probe(value, proto);
 }
 
@@ -151,10 +164,9 @@ function probe(value: object, proto: object): ValueKind {
   return kind;
 }
 
-/** The kind of a CLONE — a value of this realm, so its prototype or its brand decides it. */
+/** The kind of a CLONE: a plain object, an array or a built-in, so its prototype or its brand decides it. */
 function kindOfClone(clone: object): ValueKind {
   if (Array.isArray(clone)) return 'array';
-  const proto = Object.getPrototypeOf(clone);
-  if (proto === Object.prototype || proto === null) return 'plain';
+  if (isPlainObject(clone)) return 'plain';
   return builtinKind(clone) ?? 'opaque';
 }

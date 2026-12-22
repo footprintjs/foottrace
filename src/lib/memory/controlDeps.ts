@@ -14,15 +14,8 @@
  *   `controlDeps`. There is ONE way in: a function. A map is never accepted silently in its place.
  */
 
+import { isPlainObject } from '../capture/valueKinds.js';
 import type { ControlDepLookup, ControlDependency } from './backtrackTypes.js';
-
-function isPlainObject(value: unknown): value is object {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  // A literal, JSON.parse's result or Object.create(null): the prototype is the root of its chain. Comparing
-  // against `Object.prototype` itself would refuse an object made in another realm (a worker, a vm context).
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === null || Object.getPrototypeOf(prototype) === null;
-}
 
 /** What a value is, in a word a message can name; never throws (a hostile Proxy is just "an object"). */
 function kindOf(value: unknown): string {

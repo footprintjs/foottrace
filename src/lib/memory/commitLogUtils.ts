@@ -5,6 +5,7 @@
  * These helpers provide type-safe queries without (b: any) casts.
  */
 
+import { isPlainObject } from '../capture/valueKinds.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
 import { queryWork, relation, rootOf, writesOnlyInside } from './keyPaths.js';
@@ -73,9 +74,7 @@ function initialStatePresence(options: unknown, key: string): WindowedReadSource
     const base = Object.getOwnPropertyDescriptor(options, 'initialState');
     if (!base || !Object.hasOwn(base, 'value')) return 'unknown';
     let current: unknown = base.value;
-    if (!isContainer(current) || Array.isArray(current)) return 'unknown';
-    const prototype = Object.getPrototypeOf(current);
-    if (prototype !== Object.prototype && prototype !== null) return 'unknown';
+    if (!isPlainObject(current)) return 'unknown';
 
     const segments = pathSegments(key);
     for (const [index, segment] of segments.entries()) {
