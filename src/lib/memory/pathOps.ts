@@ -20,6 +20,7 @@
  */
 
 import { putOwn } from '../capture/ownData.js';
+import { isPlainObject } from '../capture/valueKinds.js';
 import { completeLocationCandidate, noteLocationSegment } from './readLocation.js';
 
 const DENIED = new Set(['__proto__', 'constructor', 'prototype']);
@@ -186,8 +187,7 @@ export function shallowCopy<T extends object>(container: T): T {
       putOwn(copy, key, (container as unknown as Record<string, unknown>)[key]);
     return copy as unknown as T;
   }
-  const proto = Object.getPrototypeOf(container);
-  if (proto === Object.prototype || proto === null) return { ...container };
+  if (isPlainObject(container)) return { ...container };
   const copy = structuredClone(container) as Record<string, unknown>;
   for (const key of Object.keys(container)) {
     if (!Object.prototype.hasOwnProperty.call(copy, key))

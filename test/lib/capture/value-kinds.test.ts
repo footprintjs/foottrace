@@ -189,6 +189,28 @@ describe('valueKinds — kindOf, by what the clone is', () => {
     expect(deepEqual(date, new Date(6))).toBe(false);
   });
 
+  it('a plain object from another realm is plain, and so is an instance whose clone is one', () => {
+    const foreign = vm.runInNewContext('({ a: { b: [1, { c: 2 }] } })') as object;
+    expect(kindOf(foreign)).toBe('plain');
+    expect(deepEqual(foreign, { a: { b: [1, { c: 2 }] } })).toBe(true);
+    expect(deepEqual(foreign, { a: { b: [1, { c: 3 }] } })).toBe(false);
+
+    // Under Jest, `structuredClone` is the outer realm's: what a probe clones comes back with its prototype.
+    const parse = vm.runInNewContext('(text) => JSON.parse(text)') as (text: string) => unknown;
+    vi.stubGlobal('structuredClone', (value: unknown) => parse(JSON.stringify(value)));
+    try {
+      expect(
+        kindOf(
+          new (class Fresh {
+            x = 1;
+          })(),
+        ),
+      ).toBe('plain');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a value the clone refuses is opaque: equal only to itself', () => {
     const live = { run: () => 1 };
     class Service {
