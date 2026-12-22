@@ -1,0 +1,50 @@
+/** What the page "How it works" shows of the two recordings: their code, one entry, and the answers of foottrace. */
+import { HONESTY_CODES } from 'foottrace';
+import eveningCode from '../../records/evening.mjs?raw';
+import nightCode from '../../records/night.mjs?raw';
+import { region } from '../code.ts';
+import { after, evening, night, onward, why } from '../snow/answers.ts';
+
+export const code = { flow: region(nightCode, 'flow').replace('export ', ''), actions: region(eveningCode, 'actions') };
+
+/** The entry of the step that loaded the sled, without its empty fields. */
+const { stage, runtimeStageId, overwrite, trace } = night.record.commitLog[4]!;
+export const entry = {
+  id: runtimeStageId,
+  wrote: `loaded: ${JSON.stringify(overwrite['loaded'])}`,
+  read: trace[0]!.readKeys!.join(),
+  text: JSON.stringify({ runtimeStageId, stage, overwrite, trace }, null, 2),
+};
+
+const state = (saved: typeof night, n: number) => `// after ${saved.record.commitLog[n]!.runtimeStageId}\n${JSON.stringify(after(saved, n), null, 2)}`;
+/** Three questions, each asked to both records: the answer in words, and what foottrace gives back. */
+export const questions = [
+  {
+    asks: 'What was there at that moment?', with: 'stateAt', lit: false,
+    marked: { says: 'After “Is there a town?”, no sled was chosen yet. After “First sled”, it was North.', gives: [2, 3].map((n) => state(night, n)).join('\n') },
+    open: { says: 'After “Write Leo’s town”, Mia’s town was still South. After “Remove old towns”, it was empty.', gives: [2, 3].map((n) => state(evening, n)).join('\n') },
+  },
+  {
+    asks: 'Why is it so?', with: 'sliceForKey', lit: true,
+    marked: { says: 'The sled is North because “First sled” wrote it. That step ran because there was no town in the list.', gives: why(night, 'sled').text },
+    open: { says: 'Mia’s town is empty because an AI agent removed it. It could do that because a person had opened the list.', gives: why(evening, 'town.Mia').text },
+  },
+  {
+    asks: 'Where did it go?', with: 'forwardSliceForKey', lit: false,
+    marked: { says: '“Load the sled” read the sled, and wrote it on the parcel.', gives: onward(night, 'sled') },
+    open: { says: 'Three actions needed the open list: “Write Leo’s town”, “Remove old towns” and “Send the list”.', gives: onward(evening, 'open') },
+  },
+] as const;
+
+/** Stops the build if an answer in words is not what the records give. `agrees` in ../snow/story.ts checks the walk back. */
+export function agree(): void {
+  const must = (true_: unknown, what: string) => { if (!true_) throw new Error(`How it works and the record disagree: ${what}`); };
+  must(!('sled' in after(night, 2)) && after(night, 3)['sled'] === 'North', 'when the sled was chosen');
+  must(after(evening, 2)['town.Mia'] === 'South' && after(evening, 3)['town.Mia'] === '', 'when the town went');
+  must(/read by Load the sled .*\n.*fed \[exact\] 'loaded'/.test(onward(night, 'sled')) && after(night, 4)['loaded'] === 'parcel 4: North', 'where the sled went');
+  must((onward(evening, 'open').match(/^ {2}read by .*$/gm) ?? []).join() === ['  read by list.set-town (list.set-town#2) @2', '  read by list.remove-old (list.remove-old#3) @3', '  read by list.send-list (list.send-list#4) @4'].join(), 'who needed the open list');
+}
+
+/** What the mark at the end of a way back means, in the words of the library. */
+export const MEANING = HONESTY_CODES['incomplete-sources'];
+export const CODES = Object.keys(HONESTY_CODES).length;

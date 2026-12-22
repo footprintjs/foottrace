@@ -1,0 +1,65 @@
+name: Website
+
+# Builds the website (docs-site/) and checks it: the words on its pages are compared with real runs, and each link is followed.
+# It is published when the site itself changes on main, and when a release lands there (a release changes CHANGELOG.md).
+# Other changes of the library wait for their release, because the pages describe what a reader can install.
+on:
+  pull_request:
+    paths: ['docs-site/**', 'docs/**', 'src/**', 'package.json', '.github/workflows/website.yml']
+  push:
+    branches: [main]
+    paths: ['docs-site/**', 'CHANGELOG.md', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+# `build` runs the packages of the site and may only read. `deploy` may write to Pages, and runs none of them.
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and check the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - run: npm install -g npm@11.19.0
+      - name: Install the library's tools and the site
+        run: npm ci && npm ci --prefix docs-site
+      - name: Compare the pages with the runs
+        run: npm test --prefix docs-site
+      - name: Build the pages and follow their links
+        run: npm run build --prefix docs-site
+      - name: Check the types
+        run: npx --no-install tsc -p docs-site/tsconfig.check.json
+      - name: Keep the pages for the deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs-site/dist
+
+  deploy:
+    name: Publish the website
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

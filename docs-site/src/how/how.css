@@ -1,0 +1,166 @@
+/* The page "How it works": one idea after the other, on the snow of ../snow/snow.css. Code and long answers are folded. */
+[data-snow] > :is(.one, .kind, .ask, .ends, .roles) {
+  padding-inline: max(1.25rem, 5vw, (100vw - 82rem) / 2);
+}
+:is(.one, .kind, .ask, .ends) :is(p, dt) {
+  color: var(--soft);
+}
+[data-snow] :is(.one, .kind, .ask, .ends) p {
+  margin-top: 1rem;
+}
+.one,
+.kind {
+  display: grid;
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+.one > *,
+.kind > * {
+  min-width: 0;
+}
+@media (min-width: 60rem) {
+  .one {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kind {
+    grid-template-columns: 2fr 3fr;
+  }
+  .kind.other {
+    grid-template-columns: 3fr 2fr;
+  }
+  .kind.other > .shot {
+    order: -1;
+  }
+}
+:is(.one, .kind, .ask) picture {
+  aspect-ratio: 1560 / 1196;
+  mask: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent) intersect, linear-gradient(transparent, #000 14%, #000 84%, transparent);
+}
+.one dl {
+  display: grid;
+  gap: 1rem;
+  margin: 1.75rem 0 1rem;
+}
+.one dd {
+  margin: 0;
+}
+[data-snow] .one dd code {
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+/* What is different: a table with nothing but its lines. */
+.table {
+  margin-top: 2rem;
+}
+.table > div {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr;
+  gap: 0.25rem clamp(1.5rem, 4vw, 4rem);
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--hair);
+}
+.table > div:first-child {
+  border: 0;
+}
+.table b {
+  font-weight: 600;
+}
+.table [role='rowheader'] {
+  color: var(--soft);
+}
+.ask > p {
+  max-width: 44rem;
+}
+[data-snow] .ask > p {
+  margin-top: 2rem;
+}
+.ask article {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+.ask h3 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.ask .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.5rem clamp(2rem, 5vw, 5rem);
+}
+.ask .pair > * {
+  min-width: 0;
+}
+[data-snow] .ask .pair p {
+  max-width: 34rem;
+  margin-top: 0.5rem;
+}
+.ask details {
+  margin-top: 0.5rem;
+}
+.ends > * {
+  max-width: 44rem;
+}
+[data-snow] .ends .mark code {
+  color: var(--amber);
+  font-size: clamp(0.9375rem, 0.8rem + 0.6vw, 1.25rem);
+}
+.roles ul {
+  margin-top: 2rem;
+}
+.roles li {
+  display: grid;
+  grid-template-columns: 11rem 10rem 1fr;
+  gap: 0 1.5rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--hair);
+}
+.roles li a {
+  font-weight: 600;
+}
+.roles li b {
+  font-weight: 400;
+}
+.roles li span {
+  color: var(--soft);
+}
+.on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  font-weight: 500;
+}
+[data-snow] .on {
+  margin-top: 2.5rem;
+}
+.on .go {
+  padding: 0.7rem 1.35rem;
+  border-radius: 99rem;
+  background: var(--ink);
+  color: var(--snow);
+  text-decoration: none;
+}
+@media (max-width: 50rem) {
+  .table > div:first-child {
+    display: none;
+  }
+  .table > div {
+    grid-template-columns: 1fr;
+  }
+  .table [role='cell']::before {
+    content: 'Marked way: ';
+    font-weight: 600;
+  }
+  .table [role='cell'] + [role='cell']::before {
+    content: 'Open field: ';
+  }
+  .roles li {
+    grid-template-columns: 1fr auto;
+  }
+  .roles li span {
+    grid-column: 1 / -1;
+  }
+}

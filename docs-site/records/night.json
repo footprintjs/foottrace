@@ -1,0 +1,126 @@
+{
+  "made": {
+    "on": "2026-12-22",
+    "with": {
+      "footprintjs": "15.4.1",
+      "foottrace": "4.6.0"
+    }
+  },
+  "record": {
+    "initialState": {},
+    "commitLog": [
+      {
+        "overwrite": {
+          "book": {
+            "Ben": "North",
+            "Ada": "South",
+            "Leo": "East",
+            "Mia": "",
+            "Zoe": ""
+          }
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "book",
+            "verb": "set",
+            "readKeys": []
+          }
+        ],
+        "stage": "Take the list",
+        "stageId": "take-list",
+        "runtimeStageId": "take-list#0",
+        "untrackedSources": [
+          "args"
+        ],
+        "idx": 0
+      },
+      {
+        "overwrite": {
+          "town": ""
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "town",
+            "verb": "set",
+            "readKeys": [
+              "book"
+            ]
+          }
+        ],
+        "stage": "Find the town",
+        "stageId": "find-town",
+        "runtimeStageId": "find-town#1",
+        "idx": 1
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "Is there a town?",
+        "stageId": "is-there-a-town",
+        "runtimeStageId": "is-there-a-town#2",
+        "idx": 2
+      },
+      {
+        "overwrite": {
+          "sled": "North"
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "sled",
+            "verb": "set",
+            "readKeys": []
+          }
+        ],
+        "stage": "First sled",
+        "stageId": "no-town",
+        "runtimeStageId": "no-town#3",
+        "idx": 3
+      },
+      {
+        "overwrite": {
+          "loaded": "parcel 4: North"
+        },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          {
+            "path": "loaded",
+            "verb": "set",
+            "readKeys": [
+              "sled"
+            ]
+          }
+        ],
+        "stage": "Load the sled",
+        "stageId": "load",
+        "runtimeStageId": "load#4",
+        "idx": 4
+      }
+    ]
+  },
+  "reads": {
+    "find-town#1": [
+      "book"
+    ],
+    "is-there-a-town#2": [
+      "town"
+    ],
+    "load#4": [
+      "sled"
+    ]
+  },
+  "controlDeps": {
+    "no-town#3": {
+      "deciderId": "is-there-a-town#2",
+      "label": "No town"
+    }
+  }
+}

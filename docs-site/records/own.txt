@@ -1,0 +1,4 @@
+{ price: 40, parcels: 3, sum: 120 }
+SLICE for 'total' — reads via: map
+discount (discount#1) [wrote: total]
+  add-up (add-up#0) ← via sum [wrote: sum]

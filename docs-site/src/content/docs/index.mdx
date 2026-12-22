@@ -1,0 +1,22 @@
+---
+title: foottrace
+description: Every step leaves a track. foottrace keeps a record of each step in a program, or in an app that people and AI agents use, so that you can go back and ask why.
+template: splash
+---
+
+import '../../styles/wide-page.css';
+import '../../snow/snow.css';
+import First from '../../snow/First.astro';
+import Start from '../../snow/Start.astro';
+import Walk from '../../snow/Walk.astro';
+import Ways from '../../snow/Ways.astro';
+import { agrees } from '../../snow/story.ts';
+
+{agrees()}
+
+<div class="not-content" data-snow data-wide-page>
+  <Start />
+  <Ways />
+  <Walk />
+  <First />
+</div>

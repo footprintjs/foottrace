@@ -1,5 +1,7 @@
 # foottrace
 
+**[Website](https://footprintjs.github.io/foottrace/)** · [How it works](https://footprintjs.github.io/foottrace/how-it-works/) · [Features](https://footprintjs.github.io/foottrace/features/) · [Quick start](https://footprintjs.github.io/foottrace/getting-started/quick-start/) · Created by [Sanjay Krishna Anbalagan](https://sanjay1909.github.io/)
+
 Execution records and the tools to read them: replay, time travel, slices, and evidence about where values came from. No flowchart engine, AI provider, or runtime dependency is required.
 
 This package extracts FootPrint's established record layer. It does not introduce a second writer or a different replay law. The first release preserves the frozen record fixtures from footprintjs 9.48.1 and includes the coordinated 9.48.2 copy-safety correction: an own `__proto__` payload field stays data, never the copy's prototype. See the [changelog](CHANGELOG.md) for the limited rich-value behavior change.

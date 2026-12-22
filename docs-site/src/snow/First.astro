@@ -1,0 +1,32 @@
+---
+/** How to begin: what to install, and which library writes the record for you. */
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const INSTALL = 'npm install foottrace';
+const begin = [
+  ['You write a new program', 'footprintjs', 'https://footprintjs.github.io/footPrint/', 'Build it as a flow. It records every run by itself.'],
+  ['Your app is already there', 'HACI Footprint', 'https://footprintjs.github.io/hcifootprint/', 'Name what people and agents can do in it. Its session records what they did.'],
+  ['You have something else', 'foottrace/write', `${base}/getting-started/quick-start/`, 'Write the record yourself, one commit for each step.'],
+] as const;
+---
+
+<section class="first" aria-labelledby="first">
+  <h2 id="first">Leave your first track.</h2>
+  <div class="install"><code>{INSTALL}</code><button type="button" data-copy={INSTALL} hidden><span aria-live="polite">Copy</span></button></div>
+  <ul>
+    {begin.map(([when, name, href, what]) => <li><h3>{when}</h3><p><a {href}>{name}</a> {what}</p></li>)}
+  </ul>
+</section>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    const says = button.firstElementChild!;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      // a browser may refuse: then the text is selected, ready for the keys
+      const copied = await navigator.clipboard?.writeText(button.dataset['copy']!).then(() => true, () => false);
+      if (!copied) getSelection()?.selectAllChildren(button.previousElementSibling!);
+      says.textContent = copied ? 'Copied' : 'Selected';
+      setTimeout(() => { says.textContent = 'Copy'; }, 1800);
+    });
+  }
+</script>

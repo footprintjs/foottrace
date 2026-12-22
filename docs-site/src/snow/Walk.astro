@@ -1,0 +1,52 @@
+---
+/** One question, and the way back to its answer: from the newest track down to the oldest, through both records. */
+import Picture from './Picture.astro';
+import spots from './spots.json';
+import { EVENING, MARK, NIGHT, lit, sled, town } from './story.ts';
+
+const parts = [
+  { name: 'The night, a flow', kept: 'Recorded by footprintjs', tracks: NIGHT, first: 5 },
+  { name: 'The evening before, an app', kept: 'Recorded by HACI Footprint', tracks: EVENING, first: 0 },
+].map((part) => ({ ...part, tracks: part.tracks.map((track, i) => ({ ...track, lit: lit(track), wide: spots.walk.prints[part.first + i]!, tall: spots['walk-tall'].prints[part.first + i]! })).reverse() }));
+const place = ({ wide, tall }: { wide: readonly number[]; tall: readonly number[] }) => `--wx: ${wide[0]}; --wy: ${wide[1]}; --tx: ${tall[0]}; --ty: ${tall[1]}`;
+---
+
+<section class="why" aria-labelledby="why">
+  <header>
+    <h2 id="why">Ask why, and walk back.</h2>
+    <p>Mia lives in the South. Her parcel went North. Why?</p>
+  </header>
+  <div class="walk" data-walk>
+    <div class="ground" aria-hidden="true">
+      <Picture name="walk-*" size={[2240, 3232]} class="wide" />
+      <Picture name="walk-*-tall" size={[780, 2840]} class="tall" />
+    </div>
+    {parts.map(({ name, kept, tracks }) => (
+      <div class="record">
+        <h3 style={place(tracks[0]!)}>{name} <span>{kept}</span></h3>
+        <ol reversed start={tracks.length}>
+          {tracks.map((track) => (
+            <li class:list={{ back: track.lit }} style={place(track)}>
+              {track.lit && <i class="light" aria-hidden="true" />}
+              <div><b>{track.name}</b>{track.says && <p>{track.says}</p>}{track.id === 'take-list#0' && <code>{MARK}</code>}</div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+  <div class="end">
+    <p>Six tracks lead to the answer. The other four are in the records too, but nothing leads from them to this answer.</p>
+    <details><summary>What foottrace prints</summary><pre tabindex="0"><code>{sled.text}{'\n\n'}{town.text}</code></pre></details>
+  </div>
+</section>
+
+<script>
+  // Each track on the way back lights up when it is reached. Without this script all of them are lit.
+  const walk = document.querySelector<HTMLElement>('[data-walk]')!;
+  walk.dataset['walk'] = 'on';
+  const seen = new IntersectionObserver((all) => {
+    for (const { target, isIntersecting } of all) if (isIntersecting) { target.classList.add('on'); seen.unobserve(target); }
+  }, { rootMargin: '0px 0px -30% 0px' });
+  for (const track of walk.querySelectorAll('.back > div')) seen.observe(track);
+</script>

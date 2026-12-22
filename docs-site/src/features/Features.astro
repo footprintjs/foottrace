@@ -1,0 +1,102 @@
+---
+/** What foottrace can do, one thing after the other. Each one shows a real answer. */
+import { GUIDES } from '../../scripts/repo-docs.mjs';
+import Picture from '../snow/Picture.astro';
+import Strip from './Strip.astro';
+import { agree, answers, CODES, left, moments, secret, size } from './shown.ts';
+
+agree();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const guide = (slug: string) => `${base}/guides/${slug}/`;
+const START = 3;
+const strip = [1600, 400] as const;
+---
+
+<section class="moments" aria-labelledby="moments">
+  <h1 id="moments">Go back to any moment.</h1>
+  <p>This is a real run of a small program: it chooses a sled for a parcel. Pick a step, and see everything that was there right after it.</p>
+  <fieldset>
+    <legend>A step of the night</legend>
+    <div class="strip" aria-hidden="true"><Picture name="row-*-plain" size={strip} /></div>
+    {moments.map(({ id, name, state }, i) => (
+      <div class="moment" style={`--i: ${i}`}>
+        <span class="track" aria-hidden="true"><Picture name="row-*" size={strip} /></span>
+        <label><input type="radio" name="moment" value={id} checked={i === START} /><span>{name}</span></label>
+        <dl>{state.map(({ key, value, fresh }) => <div class:list={{ fresh }}><dt>{key}</dt><dd><code>{value}</code></dd></div>)}</dl>
+      </div>
+    ))}
+  </fieldset>
+  <p class="more"><code>timeTravel</code> <code>stateAt</code> <a href={guide('time-travel')}>Time travel</a></p>
+</section>
+
+<section class="can" aria-labelledby="why">
+  <div>
+    <h2 id="why">Ask why.</h2>
+    <p>Start at one value. foottrace goes back through what each step had read, and through the decisions, to where the value comes from.</p>
+    <p>The answer is short text. You can read it, and you can give it to an AI agent.</p>
+    <p class="more"><code>sliceForKey</code> <a href={guide('walk-back')}>Walk back and forward</a></p>
+  </div>
+  <div>
+    <Strip tracks={['back', 'back', 'back', 'back', 'faint']} />
+    <details><summary>Why did the sled go North?</summary><pre tabindex="0"><code>{answers.back}</code></pre></details>
+  </div>
+</section>
+
+<section class="can" aria-labelledby="forward">
+  <div>
+    <h2 id="forward">See where it went.</h2>
+    <p>The other direction: which steps used a value later, and what they made of it.</p>
+    <p class="more"><code>forwardSliceForKey</code> <a href={guide('walk-back')}>Walk back and forward</a></p>
+  </div>
+  <div>
+    <Strip tracks={['faint', 'faint', 'faint', 'on', 'on']} />
+    <details><summary>Who used the sled?</summary><pre tabindex="0"><code>{answers.forward}</code></pre></details>
+  </div>
+</section>
+
+<section class="can" aria-labelledby="kept">
+  <div>
+    <h2 id="kept">Keep it when the program dies.</h2>
+    <p>Each commit can go to a file as soon as its step is done. We ran the same program again and killed it in its fourth step. The first three were in the file.</p>
+    <p class="more"><code>readStoredRecord</code> <a href={`${guide('record-contract')}#a-stored-record`}>A stored record</a></p>
+  </div>
+  <div>
+    <Strip tracks={['on', 'on', 'on', 'none', 'none']} />
+    <dl><div><dt>Steps in the file</dt><dd><code>{left.commitLog.length}</code></dd></div><div><dt>Did the run end?</dt><dd><code>complete: {String(left.complete)}</code></dd></div></dl>
+  </div>
+</section>
+
+<section class="can" aria-labelledby="secret">
+  <div>
+    <h2 id="secret">Keep secrets out.</h2>
+    <p>Mark a value as secret when you write it. The program works with the real one, and the record never gets it.</p>
+    <p class="more"><code>foottrace/write</code> <a href={`${guide('record-contract')}#writing-a-record`}>Writing a record</a></p>
+  </div>
+  <dl class="large"><div><dt>In the program</dt><dd><code>{secret.inProgram}</code></dd></div><div><dt>In the record</dt><dd><code>{secret.inRecord}</code></dd></div></dl>
+</section>
+
+<section class="can" aria-labelledby="honest">
+  <div>
+    <h2 id="honest">Hear what it does not know.</h2>
+    <p>A record holds what was written down, and nothing more. When the way back leaves the record, the answer says so. There are {CODES} such notes, each with one sentence that explains it.</p>
+    <p class="more"><code>HONESTY_CODES</code> <a href={`${base}/how-it-works/#ends`}>Where the tracks end</a></p>
+  </div>
+  <div>
+    <Strip tracks={['back', 'faint', 'faint', 'faint', 'faint']} />
+    <p class="mark"><code>{answers.mark}</code></p>
+  </div>
+</section>
+
+<section class="can" aria-labelledby="plain">
+  <div>
+    <h2 id="plain">Plain data, and nothing else to install.</h2>
+    <p>A record is JSON. Put it in a file, a table or a bug report, and read it somewhere else. The library to read it needs no engine, no AI provider and no other package.</p>
+    <p class="more"><a href={guide('record-contract')}>The record contract</a></p>
+  </div>
+  <dl class="large"><div><dt>This whole night</dt><dd>{size.toLocaleString('en-US')} characters</dd></div><div><dt>Other packages it needs</dt><dd>0</dd></div></dl>
+</section>
+
+<section class="guides" aria-labelledby="guides">
+  <h2 id="guides">And more</h2>
+  <ul>{GUIDES.map(([slug, title, , what]) => <li><a href={guide(slug)}>{title}</a><span>{what}</span></li>)}</ul>
+</section>
