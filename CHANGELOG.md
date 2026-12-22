@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.6.0 — 2026-12-22
+
+### Added
+
+- `RecordFrame.keep(key, inside?)` (`foottrace/write`): what the step has at a state key, asked right BEFORE a write that takes it away. It copies nothing. After the write, `peek()` looks at the value and `own()` gives the step's own copy with every edit it made there, to edit further or to write under another key. This is what `const items = own('items'); …; delete 'items'; write 'done' ← items` needs so that no edit is lost. A kept value counts as a read, at the moment it was kept, once it is asked for; a write alone reads nothing. The type is `KeptValue`.
+
+### Fixed
+
+- The ORDER of a `Map` and of a `Set` is part of its value, as it is for code that goes through one. Setting a key to the same entries in another order (`$setValue('queue', new Set([...queue].reverse()))`, or a delete and an add in place) was taken for no change: no row in the log, and the committed state kept the old order. It is a change now, for the writer, `RecordFrame.editedKeys`, element provenance and `deepEqual` itself, which they all ask: `deepEqual(new Set([1, 2]), new Set([2, 1]))` is `false`. The order of an OBJECT's keys still does not count, as in JSON.
+- `deepEqual(a, b, 'copies')` compares an object used as the key of a `Map` by content: two copies of one value never share it, so every such `Map` was taken for changed.
+- **Record bytes:** a run that only reorders a `Map` or a `Set` gets the row it was missing. A step that merges into a value, or writes inside one, that holds a `Map` with objects as keys keeps the `merge` row it wrote; it was taken for damaged and recorded as a `set` of the whole value. The state is the same.
+- The step's own copy (`RecordFrame.own`, and a read after the step's first write) of a value with a typed array or a `DataView` in it holds only the bytes the view shows. It held the whole buffer below the view, so a step that took 500 rows, each with a vector cut from one buffer of 2 MB, made 500 copies of the 2 MB. Still copied with the whole buffer: two views of one buffer inside one value (they go on sharing it), a view of a shared or resizable buffer, and a value that also holds a class instance, an error, a regular expression or a bare buffer. A plain `write` of a view is unchanged, and the log held only the visible bytes before too.
+- That copy is also made faster for a value that holds a `Date`, a `Map` or a `Set`.
+
 ## 4.5.0 — 2026-12-22
 
 ### Added
