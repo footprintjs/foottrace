@@ -49,6 +49,51 @@ existing poisoning behavior.
 The integration controls live in `test/lib/memory/unit/readSourcesFixes.test.ts`,
 `readSourcesLifecycle.test.ts` and `RecordFrame.canonicalReads.test.ts`.
 
+## A value handed out to be edited
+
+A value that `read` returns is there to be looked at. `own(key, inside?)` returns the step's own copy, which the
+step may edit in place. No write passes the frame for such an edit, so the caller finishes the job before the commit:
+
+```ts
+for (const item of frame.own('items') as Item[]) item.done = true;
+
+for (const key of frame.editedKeys()) {
+  frame.write(frame.at([], key), frame.own(key), 'set'); // plus the caller's scrub rule, if it has one
+}
+frame.commit(stampOf);
+```
+
+- `editedKeys()` compares each value handed out with what it was. It names a key once, and not when the edit was
+  undone or a write of the step already covers it. The frame never stages on its own: the caller decides what
+  the log may show.
+- The copy is made on the first `own` of a value. A later read of the step returns the same copy, so the step
+  reads back its edits.
+- A step with an address of its own may have a key only from the root. `own` copies that value whole to the step's
+  address, and an edit is recorded there. The root value stays as it is. A read of the copy still counts as
+  a read of the root until the step writes the key.
+- A write replaces the objects on its way with new ones, and a merge replaces what it merges into. An object you
+  already hold stays as it was, so after a write call `own` again for the objects it passed. Those beside its way
+  stay in the step's view.
+- `own` returns a value the step wrote as it is. If you write a value under another key, or put it inside a value
+  from `own`, and may edit it there, take it with `own` first: `write(at([], 'published'), own('draft'), 'set')`. A
+  value from `read` can be the committed one, and an edit would then change committed state with no record of it.
+- `commit`, `release`, `discard` and `useAddress` end the hold. An edit made after that reaches nothing.
+
+Without `borrowedReads`, a `read` after the step's first write also returns a private copy, as in earlier releases, in
+case the caller edits it. A caller that takes everything it edits from `own` can set `borrowedReads: true` in
+`useEncoding`. Reads then never copy. These results can differ from the default, and so can the log:
+
+- A value held from a `read` does not follow a later write below it. By default it can.
+- An object that sits under two names in one value changes only under the name that was written. By default it can
+  change under both.
+- A merge joins two lists by object identity, so an item taken from a `read` and merged back into its own list can be
+  added a second time. Take such an item with `own`.
+- A field written below a `Date`, a `Map`, a `Set` or an error shows in a later step's `read`. By default it is lost
+  there once that step has written.
+
+`copyData.ts` makes the copies and `ownValues.ts` keeps what each value was; both are in the parent folder. The law
+is checked against plain JavaScript in `test/lib/memory/property/own-values.property.test.ts`.
+
 ## Commit preparation and view dating
 
 Record what the frame staged (law 6): the buffer's payload first — none, the empty commit, when
