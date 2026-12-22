@@ -1,11 +1,11 @@
 ---
-/** The links of the header for small screens. Pages with a sidebar have them in its menu. */
+/** The links of the header for small screens. A page with a sidebar has the pages of the site in it, and "Ecosystem" is in the footer. */
 import Default from '@astrojs/starlight/components/Banner.astro';
 import { PAGES } from '../site.ts';
 const { hasSidebar } = Astro.locals.starlightRoute;
 ---
 
-{!hasSidebar && <nav class="small-nav print:hidden" aria-label="Pages" data-pagefind-ignore>{PAGES.map(([name, href]) => <a {href}>{name}</a>)}</nav>}
+{!hasSidebar && <nav class="small-nav" aria-label="Pages" data-pagefind-ignore>{PAGES.map(([name, href]) => <a {href}>{name}</a>)}</nav>}
 <Default {...Astro.props} />
 
 <style>
@@ -13,6 +13,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+    gap: 0 0.5rem;
     padding: 0 var(--sl-nav-pad-x);
     background: var(--sl-color-bg-nav);
     border-bottom: 1px solid var(--sl-color-hairline-shade);
@@ -29,7 +30,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   .small-nav a:hover {
     text-decoration: underline;
   }
-  @media (min-width: 60rem) {
+  @media print, (min-width: 60rem) {
     .small-nav {
       display: none;
     }

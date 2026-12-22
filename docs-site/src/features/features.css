@@ -72,10 +72,14 @@
 }
 
 /* Any moment: the steps are buttons of which one is chosen. Later steps have not happened yet, so their snow is untouched. */
+.moments {
+  container: moments / inline-size;
+}
 .moments fieldset {
   display: grid;
   position: relative;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 0;
   margin: 1.5rem 0 0;
   padding: 0;
   border: 0;
@@ -158,6 +162,34 @@
 .moment:has(:checked) dl {
   visibility: visible;
 }
+/* Large letters on a small phone: five names have no room side by side, so they are a list under the picture. */
+@container moments (max-width: 15rem) {
+  .moment label {
+    grid-row: calc(var(--i) + 2);
+    grid-column: 1 / -1;
+    grid-template-columns: auto 1fr;
+    align-content: center;
+    align-items: center;
+    justify-items: start;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    text-align: start;
+  }
+  .moment label span {
+    min-height: 0;
+  }
+  .moment label::after {
+    order: -1;
+    margin: 0;
+  }
+  .moments fieldset::after {
+    content: none;
+  }
+  .moment dl {
+    grid-row: 7;
+  }
+}
 :is(.moments, .can) dl {
   max-width: 44rem;
   margin: 1.5rem 0 0;
@@ -184,7 +216,7 @@
   color: var(--soft);
 }
 .can dl > div {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
 }
 .can dd code {
   font-size: 0.9375rem;
