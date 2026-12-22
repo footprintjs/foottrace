@@ -368,16 +368,21 @@ function equalMaps(a: Map<unknown, unknown>, b: Map<unknown, unknown>, seen: See
   return true;
 }
 
-/** `b` is a copy of `a`: an object key stands for the key it was copied from, and may have been edited itself. */
+/**
+ * `b` is a copy of `a`: an object key stands for the key it was copied from, and may have been edited itself. Two keys
+ * of `b` can stand for one of `a` (the copy, and the original put back beside it), and then another of `a` is gone.
+ */
 function equalCopiedMap(
   a: Map<unknown, unknown>,
   b: Map<unknown, unknown>,
   seen: SeenPairs,
   originals: CopiedFrom,
 ): boolean {
+  const matched = new Set<unknown>();
   for (const [key, value] of b) {
     const from = typeof key === 'object' && key !== null ? originals.get(key) ?? key : key;
-    if (!a.has(from) || !equalPairs(from, key, seen, originals)) return false;
+    if (!a.has(from) || matched.has(from) || !equalPairs(from, key, seen, originals)) return false;
+    matched.add(from);
     if (!equalPairs(a.get(from), value, seen, originals)) return false;
   }
   return true;

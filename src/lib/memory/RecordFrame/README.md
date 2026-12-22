@@ -74,15 +74,20 @@ frame.commit(stampOf);
 - A write replaces the objects on its way with new ones, and a merge replaces what it merges into. An object you
   already hold stays as it was, so after a write call `own` again for the objects it passed. Those beside its way
   stay in the step's view.
-- `own` returns a value the step wrote as it is. If you write a value under another key and may edit it there, take
-  it with `own` first: `write(at([], 'published'), own('draft'), 'set')`. A value from `read` can be the committed
-  one, and an edit would then change committed state with no record of it.
+- `own` returns a value the step wrote as it is. If you write a value under another key, or put it inside a value
+  from `own`, and may edit it there, take it with `own` first: `write(at([], 'published'), own('draft'), 'set')`. A
+  value from `read` can be the committed one, and an edit would then change committed state with no record of it.
 - `commit`, `release`, `discard` and `useAddress` end the hold. An edit made after that reaches nothing.
 
 Without `borrowedReads`, a `read` after the step's first write also returns a private copy, as in earlier releases, in
 case the caller edits it. A caller that takes everything it edits from `own` can set `borrowedReads: true` in
-`useEncoding`. Reads then never copy. One result can differ: a merge joins two lists by object identity, so an item
-taken from a `read` and merged back into its own list can be added a second time. Take such an item with `own`.
+`useEncoding`. Reads then never copy. Three results can differ from the default, and so can the log:
+
+- A value held from a `read` does not follow a later write below it. By default it can.
+- An object that sits under two names in one value changes only under the name that was written. By default it can
+  change under both.
+- A merge joins two lists by object identity, so an item taken from a `read` and merged back into its own list can be
+  added a second time. Take such an item with `own`.
 
 `copyData.ts` makes the copies and `ownValues.ts` keeps what each value was; both are in the parent folder. The law
 is checked against plain JavaScript in `test/lib/memory/property/own-values.property.test.ts`.

@@ -365,6 +365,22 @@ describe('editedKeys tells an edit from a copy, also for a value that cannot be 
     }
   });
 
+  it('a Map key put back beside its own copy does not hide the key that was removed', () => {
+    const two = new Map([
+      [{ row: 1 }, 'ann'],
+      [{ row: 2 }, 'bob'],
+    ]);
+    const { state, log, frame } = setup({ k: two });
+    const [first] = [...(frame.read([], 'k') as typeof two).keys()];
+    const map = frame.own('k') as typeof two;
+    map.delete([...map.keys()][1]);
+    map.set(first, 'ann');
+    expect(stage(frame)).toEqual(['k']);
+    commit(frame);
+    expect([...(state.getState().k as typeof two).keys()]).toEqual([{ row: 1 }, { row: 1 }]);
+    expect(log.materialise()).toEqual(state.getState());
+  });
+
   it('bytes the step replaced in place, with a write below what replaced them', () => {
     const { frame } = setup({ k: { b: new Uint8Array([5]) } });
     (frame.own('k') as Loose).b = {};
@@ -403,6 +419,30 @@ describe('a read without own is what it was', () => {
     frame.write(['k'], { d: (frame.read([], 'k') as Loose).d, x: 1 }, 'merge');
     (frame.read(['k'], 'd') as Date).setTime(5);
     expect(((state.getState().k as Loose).d as Date).getTime()).toBe(0);
+  });
+});
+
+describe.each([
+  [false, 2],
+  [true, 1],
+])('where borrowedReads can change a result (borrowedReads: %s)', (borrowedReads, seen) => {
+  it('a value held from a read, and a later write below it', () => {
+    const { log, frame } = setup({ order: { total: { n: 1 } } }, [], { borrowedReads });
+    frame.write(['status'], 'open', 'set');
+    const before = frame.read(['order'], 'total');
+    frame.write(['order', 'total', 'n'], 2, 'set');
+    frame.write(['audit'], { before }, 'set');
+    commit(frame);
+    expect((log.materialise() as Loose).audit).toEqual({ before: { n: seen } });
+  });
+
+  it('an object under two names in one value, and a write under one of them', () => {
+    const shared = { n: 1 };
+    const { frame } = setup({ k: { a: shared, b: shared } }, [], { borrowedReads });
+    frame.write(['status'], 'open', 'set');
+    frame.read([], 'k');
+    frame.write(['k', 'a', 'n'], 2, 'set');
+    expect(frame.read(['k'], 'b')).toEqual({ n: seen });
   });
 });
 

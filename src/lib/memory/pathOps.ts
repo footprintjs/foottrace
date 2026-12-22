@@ -285,7 +285,8 @@ export function adopt(tree: unknown, owned: WeakSet<object>): void {
 
 /**
  * Give up a value the writer owns, because it is handed to a caller who may edit it: a later write through it copies
- * again. An owned container only ever sits in owned ones, so the walk ends at the first container that is not.
+ * again. An owned container sits in owned ones, so the walk ends at the first container that is not. (The exception is a
+ * value from `read` that the caller wrote inside another: see `RecordFrame/README.md`, take it with `own` first.)
  */
 export function disown(value: unknown, owned: WeakSet<object>): void {
   const stack: unknown[] = [value];
