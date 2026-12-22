@@ -81,13 +81,15 @@ frame.commit(stampOf);
 
 Without `borrowedReads`, a `read` after the step's first write also returns a private copy, as in earlier releases, in
 case the caller edits it. A caller that takes everything it edits from `own` can set `borrowedReads: true` in
-`useEncoding`. Reads then never copy. Three results can differ from the default, and so can the log:
+`useEncoding`. Reads then never copy. These results can differ from the default, and so can the log:
 
 - A value held from a `read` does not follow a later write below it. By default it can.
 - An object that sits under two names in one value changes only under the name that was written. By default it can
   change under both.
 - A merge joins two lists by object identity, so an item taken from a `read` and merged back into its own list can be
   added a second time. Take such an item with `own`.
+- A field written below a `Date`, a `Map`, a `Set` or an error shows in a later step's `read`. By default it is lost
+  there once that step has written.
 
 `copyData.ts` makes the copies and `ownValues.ts` keeps what each value was; both are in the parent folder. The law
 is checked against plain JavaScript in `test/lib/memory/property/own-values.property.test.ts`.
