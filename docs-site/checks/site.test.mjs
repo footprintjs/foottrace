@@ -121,3 +121,25 @@ test('the tracks of the film come one after the other, and its light goes back o
   // while somebody guesses, the snow is empty
   NIGHT.forEach((one, i) => assert.ok(depth(one, i, true, T.title - 0.5) < 0.01));
 });
+
+test('on a phone the signs of the first picture stand under its words', async () => {
+  const { eye } = await load('src/home-film/scene/eye.ts');
+  const { POLES, high } = await load('src/home-film/plan.ts');
+  const { BEATS } = await load('src/home-film/script.ts');
+  // the upper edge of a sign: its pole leans back a little, see scene/things.ts
+  const [lean, up, front] = [-0.16, 1.5 + 0.42 * 2.04, 0.14];
+  const [rises, back] = [up * Math.cos(lean) - front * Math.sin(lean), up * Math.sin(lean) + front * Math.cos(lean)];
+  // how wide and high the picture is, and where the words end, as measured in Safari's engine
+  for (const [wide, tall, words] of [[320, 544, 314], [360, 544, 276], [375, 544, 279], [390, 563, 283], [393, 558, 283], [412, 659, 287], [430, 638, 291], [600, 799, 321], [768, 853, 262]]) {
+    const { camera, look, resize } = eye();
+    resize(wide, tall, words);
+    for (let t = 0; t < BEATS[0].to; t += 0.2) {
+      const at = look(t, t);
+      camera.updateMatrixWorld();
+      for (const [x, z] of POLES) {
+        const { y } = at.set(x, high(x, z) + rises, z + back).project(camera);
+        assert.ok(((1 - y) / 2) * tall > words + 5, `${wide} x ${tall} at ${t.toFixed(1)} s`);
+      }
+    }
+  }
+});

@@ -37,7 +37,7 @@ export interface Eye {
 }
 export function eye(): Eye {
   const camera = new PerspectiveCamera(30, 1, 0.5, 420);
-  let [wide, tall, onTop, lower] = [1, 1, false, 0];
+  let [wide, tall, onTop, first, later] = [1, 1, false, 0, 0];
   const [shown, to] = [new Vector3(), new Vector3()];
   return {
     camera,
@@ -46,7 +46,8 @@ export function eye(): Eye {
       const aspect = width / height;
       // the way is wide, so a window that is less wide sees more of the height
       camera.fov = onTop ? lerp(46, 35, win(0.55, 0.95, aspect)) : MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(15)) * Math.max(1, 1.7 / aspect)));
-      lower = onTop ? clamp(words + 10 - height * 0.25, 0, height * 0.17) : 0;
+      // the first picture has the most words above it, so it can go down more than the others
+      [first, later] = [0.25, 0.17].map((most) => (onTop ? clamp(words + 10 - height * 0.25, 0, height * most) : 0)) as [number, number];
     },
     look(t, clock) {
       const keys = onTop ? PHONE : EYE;
@@ -56,7 +57,7 @@ export function eye(): Eye {
       to.set(x - aside, up, z);
       camera.position.set(to.x + Math.sin(a) * Math.cos(e) * far, up + Math.sin(e) * far, z + Math.cos(a) * Math.cos(e) * far);
       camera.lookAt(to);
-      camera.setViewOffset(wide, tall, 0, -lower, wide, tall);
+      camera.setViewOffset(wide, tall, 0, -lerp(first, later, win(T.asks, T.asks + 1.8, t)), wide, tall);
       return shown.set(x, up, z);
     },
   };
