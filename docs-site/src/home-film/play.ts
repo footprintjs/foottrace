@@ -16,7 +16,8 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
   const button = root.querySelector<HTMLButtonElement>('[data-play]')!;
   const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')];
   const stops = [...root.querySelectorAll<HTMLButtonElement>('[data-stop]')];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wish = matchMedia('(prefers-reduced-motion: reduce)');
+  let calm = wish.matches; // kept here: Chrome tells no change of a wish that is read again in every frame
   let film: Film;
   try {
     film = open(canvas, tale);
@@ -26,12 +27,11 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
   }
 
   // when less motion is asked for, it opens on a still and each stop is one
-  let [t, clock, before, frame, playing, now] = [calm.matches ? BEATS[0]!.still : 0, 0, 0, 0, !calm.matches, -2];
+  let [t, clock, before, frame, playing, now] = [calm ? BEATS[0]!.still : 0, 0, 0, 0, !calm, -2];
   let [there, low, whole, asked] = [true, true, true, false];
-  const mine = () => low || whole || asked;
-  const seen = () => there && mine();
+  const seen = () => there && (low || whole || asked);
   /** The button says what the film does, and not only what was asked of it. */
-  const runs = () => playing && t < T.end && mine();
+  const runs = () => playing && t < T.end && seen();
   let pace = playing ? 1 : 0; // of what moves by itself: it comes to rest softly
   let moved = false; // the pictures of the page wait for this, see ../shots/play.ts
   const say = () => {
@@ -57,7 +57,7 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
     const passed = Math.min(0.05, (at - before) / 1000 || 0);
     before = at;
     const moves = playing && t < T.end;
-    pace = calm.matches ? 0 : clamp(pace + (moves ? passed : -passed) / 0.8);
+    pace = calm ? 0 : clamp(pace + (moves ? passed : -passed) / 0.8);
     clock += passed * pace;
     if (moves) {
       t = Math.min(T.end, t + passed);
@@ -91,12 +91,13 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
     say();
     wake();
   }, { rootMargin: margin, threshold: part }).observe(root);
-  watch('-90px 0px 0px', 0, (is) => { there = is; }); // under the header of the site nobody sees it
+  watch('-90px 0px 0px', 0, (is) => { [there, asked] = [is, is && asked]; }); // under the header of the site nobody sees it
   // when it has left the lower half of the window, it is the turn of the pictures below it, unless somebody asks for it
   watch('-45% 0px 0px', 0, (is) => { [low, asked] = [is, false]; });
   // in a very high window it never reaches the lower half, but there it can be seen whole
   watch('0px', 0.98, (is) => { whole = is; });
   document.fonts.addEventListener('loadingdone', wake); // the signs are written again
+  canvas.addEventListener('webglcontextrestored', wake); // the browser had thrown the picture away, so a film at rest is drawn again
   button.addEventListener('click', () => {
     const on = !runs();
     asked = true;
@@ -104,11 +105,14 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
   });
   stops.forEach((stop, i) => stop.addEventListener('click', () => {
     asked = true;
-    go(calm.matches ? BEATS[i]!.still : BEATS[i]!.from);
+    go(calm ? BEATS[i]!.still : BEATS[i]!.from);
   }));
   // a link that has the focus must not leave while it is about to be pressed
   root.querySelector('.film-cards')!.addEventListener('focusin', () => go(t, false));
-  calm.addEventListener('change', () => { if (calm.matches) go(t, false); });
+  wish.addEventListener('change', () => {
+    calm = wish.matches;
+    if (calm) go(t, false);
+  });
   // for tools that look at one moment of it
   root.addEventListener('film:to', (event) => go((event as CustomEvent<number>).detail, false));
   say();
