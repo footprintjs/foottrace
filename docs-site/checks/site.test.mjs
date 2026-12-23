@@ -1,4 +1,4 @@
-/** Do the pages say what the saved runs hold? What is compared, and what is not: records/README.md. From docs-site: npm test */
+/** Do the pages, the film and the pictures say what the saved runs hold? What is compared, and what is not: records/README.md. From docs-site: npm test */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -62,24 +62,84 @@ test('the answer of the quick start has what the program began with, and its tex
   assert.doesNotMatch(read('records/own.txt').split('\nSLICE ')[1], /price|parcels/);
 });
 
-test('the pictures light the tracks that foottrace names', async () => {
-  const { EVENING, NIGHT, lit } = await load('src/snow/story.ts');
-  const numbers = (tracks) => tracks.flatMap((track, i) => (lit(track) ? [i] : [])).join();
-  const [, ...made] = read('pictures/make.sh').match(/^evening=(\S+); night=(\S+); both=(\S+)$/m);
-  assert.deepEqual(made, [numbers(EVENING), numbers(NIGHT), numbers([...EVENING, ...NIGHT])]);
+// ---- The film and the pictures. They are drawn before the site is built, so their words are kept, and compared here.
+test('the film and the pictures light the tracks that foottrace names', async () => {
+  (await load('src/home-film/tale.ts')).agrees();
+  const { agrees } = await load('src/home-film/tale.ts', { 'night.json': (run) => { delete run.controlDeps['no-town#3']; } });
+  assert.throws(agrees, /way back of the records/);
 });
 
-test('every picture is there, by day and by night', () => {
-  const each = { start: ['', '-plain', '-tall', '-tall-plain'], walk: ['', '-lit', '-tall', '-tall-lit'], open: ['', '-lit'], marked: ['', '-lit'], row: ['', '-lit', '-plain'], one: [''] };
-  const names = Object.entries(each).flatMap(([name, kinds]) => ['day', 'night'].flatMap((light) => kinds.flatMap((kind) => ['avif', 'webp'].map((file) => `${name}-${light}${kind}.${file}`))));
-  assert.deepEqual(readdirSync(at('src/snow/pictures')).sort(), names.sort());
+test('the words in the pictures are what the saved runs hold', async () => {
+  const { words } = await load('src/shots/words.ts');
+  assert.deepEqual(json('src/shots/shots.json').words, JSON.parse(JSON.stringify(words())));
+  const { words: other } = await load('src/shots/words.ts', { 'night.json': (run) => { run.record.commitLog[4].overwrite.loaded = 'parcel 5: North'; } });
+  assert.notDeepEqual(json('src/shots/shots.json').words, JSON.parse(JSON.stringify(other())));
 });
 
-test('the tracks stand where the pages put their words', () => {
-  const { open, marked, row, walk, 'walk-tall': tall } = json('src/snow/spots.json');
-  for (const { prints } of [open, marked, row, walk, tall]) for (const [x, y] of prints) assert.ok(x > 4 && x < 96 && y > 2 && y < 98, `${x}, ${y}`);
-  // the newest track is the highest one
-  for (const { prints } of [walk, tall]) prints.slice(1).forEach(([, y], i) => assert.ok(y < prints[i][1]));
-  // one track in each fifth of the row
-  row.prints.forEach(([x], i) => assert.ok(Math.abs(x - (10 + 20 * i)) < 1, `${x}`));
+test('every step of every picture is there, and lies inside of its picture', async () => {
+  const { shots } = json('src/shots/shots.json');
+  const { SHOTS } = await load('pictures/shots.ts');
+  assert.deepEqual(Object.fromEntries(Object.entries(shots).map(([name, { size, parts }]) => [name, [...size, parts.length + 1]])), Object.fromEntries(Object.keys(shots).map((name) => [name, [...SHOTS[name].size, SHOTS[name].steps]])));
+  assert.deepEqual(Object.keys(shots).sort(), Object.keys(SHOTS).sort());
+  const files = Object.entries(shots).flatMap(([name, { parts }]) => ['', ...parts].flatMap((_, step) => ['avif', 'webp'].map((kind) => `${name}-${step}.${kind}`)));
+  assert.deepEqual(readdirSync(at('src/shots/pictures')).sort(), files.sort());
+  for (const { size: [wide, high], parts, ground } of Object.values(shots)) {
+    assert.match(ground, /^#[0-9a-f]{6}$/);
+    for (const [x, y, w, h] of parts) assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= wide && y + h <= high);
+  }
+  const { seen } = await load('src/shots/seen.ts');
+  assert.deepEqual(Object.keys(seen).sort(), Object.keys(shots).sort());
+});
+
+test('the film has words for every moment, and time to read them', async () => {
+  const { BEATS, T, sentences } = await load('src/home-film/script.ts');
+  assert.equal(BEATS[0].from, 0);
+  assert.equal(new Set(BEATS.map(({ id }) => id)).size, BEATS.length);
+  BEATS.forEach(({ from, to, still, h, s, name }, i) => {
+    const next = BEATS[i + 1]?.from ?? T.end;
+    assert.ok(from < Math.min(to, T.end) && to <= (BEATS[i + 1]?.from ?? Infinity), `${name}: when it is shown`);
+    assert.ok(still >= from && still <= Math.min(to, T.end), `${name}: its still is one of its own`);
+    // four words in a second, and one second to find them
+    assert.ok(Math.min(to, next) - from >= 1 + `${h} ${s}`.trim().split(/\s+/).length / 4 || i === BEATS.length - 1, `${name}: too short`);
+    assert.equal(sentences(h).flat().map(({ word }) => word).join(' '), h);
+  });
+});
+
+test('the tracks of the film come one after the other, and its light goes back over them', async () => {
+  const { EVENING, NIGHT, REACHED, depth, light } = await load('src/home-film/plan.ts');
+  const { BACK, T } = await load('src/home-film/script.ts');
+  for (const all of [NIGHT, EVENING]) all.slice(1).forEach(({ at: when }, i) => assert.ok(when > all[i].at));
+  for (const [kind, all] of [['night', NIGHT], ['evening', EVENING]]) {
+    const night = kind === 'night';
+    all.forEach((one, i) => {
+      assert.equal(depth(one, i, night, one.at - 0.01), 0);
+      assert.ok(depth(one, i, night, T.end) > 0.99);
+      assert.equal(light(i, night, T.end) === 1, BACK[kind].includes(i));
+    });
+    REACHED[kind].slice(1).forEach((when, i) => assert.ok(when > REACHED[kind][i]));
+  }
+  // while somebody guesses, the snow is empty
+  NIGHT.forEach((one, i) => assert.ok(depth(one, i, true, T.title - 0.5) < 0.01));
+});
+
+test('on a phone the signs of the first picture stand under its words', async () => {
+  const { eye } = await load('src/home-film/scene/eye.ts');
+  const { POLES, high } = await load('src/home-film/plan.ts');
+  const { BEATS } = await load('src/home-film/script.ts');
+  // the upper edge of a sign: its pole leans back a little, see scene/things.ts
+  const [lean, up, front] = [-0.16, 1.5 + 0.42 * 2.04, 0.14];
+  const [rises, back] = [up * Math.cos(lean) - front * Math.sin(lean), up * Math.sin(lean) + front * Math.cos(lean)];
+  // how wide and high the picture is, and where the words end, as measured in Safari's engine
+  for (const [wide, tall, words] of [[320, 544, 314], [360, 544, 276], [375, 544, 279], [390, 563, 283], [393, 558, 283], [412, 659, 287], [430, 638, 291], [600, 799, 321], [768, 853, 262]]) {
+    const { camera, look, resize } = eye();
+    resize(wide, tall, words);
+    for (let t = 0; t < BEATS[0].to; t += 0.2) {
+      const at = look(t, t);
+      camera.updateMatrixWorld();
+      for (const [x, z] of POLES) {
+        const { y } = at.set(x, high(x, z) + rises, z + back).project(camera);
+        assert.ok(((1 - y) / 2) * tall > words + 5, `${wide} x ${tall} at ${t.toFixed(1)} s`);
+      }
+    }
+  }
 });

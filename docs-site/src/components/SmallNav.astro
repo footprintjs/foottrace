@@ -9,6 +9,10 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 <Default {...Astro.props} />
 
 <style>
+  /* How high this row is. The film of the home page leaves room for it. */
+  :root {
+    --small-nav: calc(2.75rem + 1px);
+  }
   .small-nav {
     display: flex;
     flex-wrap: wrap;
@@ -21,7 +25,7 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   .small-nav a {
     display: grid;
     align-content: center;
-    min-height: 2.75rem;
+    min-height: calc(var(--small-nav) - 1px);
     color: var(--sl-color-text);
     font-size: 0.875rem;
     font-weight: 500;
@@ -31,6 +35,9 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     text-decoration: underline;
   }
   @media print, (min-width: 60rem) {
+    :root {
+      --small-nav: 0px;
+    }
     .small-nav {
       display: none;
     }

@@ -1,0 +1,20 @@
+---
+/** A coloured tile: a picture, and its words. On the home page all of it leads to its place on the page Features. */
+import Shot from '../shots/Shot.astro';
+import list from '../shots/shots.json';
+import type { Can } from './can.ts';
+interface Props { can: Can; wide?: boolean; leads?: boolean }
+const { can: { id, shot, name, what, call, says }, wide, leads } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<article class:list={['tile', { wide, leads }]} id={leads ? undefined : id} style={`--ground:${list.shots[shot].ground}`} data-tile>
+  <Shot name={shot} />
+  <div class="words">
+    {leads ? <h3><a href={`${base}/features/#${id}`}>{name}</a></h3> : <h2>{name}</h2>}
+    <slot><p>{what}</p></slot>
+    <code class="call">{call}</code>
+    {says && <div class="said">{says.map((one, i) => <p data-said class:list={{ on: i === says.length - 1 }}>{one}</p>)}</div>}
+    <slot name="after" />
+  </div>
+</article>

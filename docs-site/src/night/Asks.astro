@@ -1,0 +1,20 @@
+---
+/** What foottrace can do, each thing as a small picture with a real answer. */
+import { CAN } from './can.ts';
+import Tile from './Tile.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<section aria-labelledby="can">
+  <header>
+    <h2 id="can">What the tracks can tell.</h2>
+    <p>The words and values in these pictures come from runs that were recorded. Only one picture moves at a time.</p>
+  </header>
+  <div class="bento">{CAN.map((can, i) => <Tile {can} leads wide={i === 0 || i === CAN.length - 1} />)}</div>
+  <p class="on"><a href={`${base}/features/`}>All of it, with the answers</a> <a href={`${base}/how-it-works/`}>How it works</a></p>
+</section>
+
+<script>
+  import { play } from '../shots/play.ts';
+  play(document);
+</script>

@@ -12,5 +12,5 @@
     "paths": { "foottrace": ["../src/index.ts"], "foottrace/*": ["../src/*.ts"] }
   },
   "files": [".astro/types.d.ts", "src/env.d.ts"],
-  "include": ["src/**/*.ts", "records/*.ts"]
+  "include": ["src/**/*.ts", "records/*.ts", "pictures/*.ts"]
 }

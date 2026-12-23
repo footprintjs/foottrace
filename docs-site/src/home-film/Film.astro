@@ -1,0 +1,48 @@
+---
+/** The film at the top of the home page: a question, and the way back to its answer. It plays by itself and can be paused. */
+import '../film/film.css';
+import Live from '../film/Live.astro';
+import { AUTHOR } from '../site.ts';
+import { BEATS, sentences } from './script.ts';
+import { agrees, tale } from './tale.ts';
+agrees();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<section class="film" aria-label="Every step leaves a track: a short film" data-film>
+  <Live />
+  <div class="film-stage">
+    <canvas aria-hidden="true"></canvas>
+    <ol class="film-cards">
+      {BEATS.map(({ id, h, s }, i) => {
+        const Title = i ? 'h2' : 'h1';
+        return (
+          <li data-card class:list={[id, { on: i === 0 }]}>
+            <Title>{sentences(h).map((words) => <><span>{words.map(({ word, n }) => <><span style={`--n:${n}`}>{word}</span>{' '}</>)}</span>{' '}</>)}</Title>
+            {s && <p>{s}</p>}
+            {(i === 0 || i === BEATS.length - 1) && (
+              <>
+                <div class="film-links"><a href={`${base}/how-it-works/`}>See how it works</a><a href={`${base}/getting-started/quick-start/`}>Quick start</a></div>
+                <p class="made">Created by <a href={AUTHOR.site} rel="author">{AUTHOR.name}</a></p>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    <div class="film-rail">
+      <button type="button" class="film-play" data-play data-state="playing" aria-label="Pause the film"><i aria-hidden="true"></i></button>
+      <div class="film-stops">
+        {BEATS.map(({ name }) => <button type="button" data-stop aria-label={`Go to: ${name}`}><span>{name}</span></button>)}
+      </div>
+    </div>
+  </div>
+  <script type="application/json" data-tale set:html={JSON.stringify(tale()).replaceAll('<', '\\u003c')} />
+</section>
+
+<script>
+  import { play } from './play.ts';
+  import { tracks } from './scene/scene.ts';
+  const root = document.querySelector<HTMLElement>('[data-film]');
+  if (root) play(root, JSON.parse(root.querySelector('[data-tale]')!.textContent!), tracks);
+</script>

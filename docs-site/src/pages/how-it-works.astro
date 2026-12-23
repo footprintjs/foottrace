@@ -3,7 +3,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import How from '../how/How.astro';
 import { agrees } from '../snow/story.ts';
 import '../styles/wide-page.css';
-import '../snow/snow.css';
+import '../night/night.css';
 import '../how/how.css';
 
 // Which steps ran, what they wrote and what the answers say is compared with the two recordings while the site is built.
@@ -17,7 +17,7 @@ agrees();
   prev: false,
   next: false,
 }}>
-  <div class="not-content" data-snow data-wide-page>
+  <div class="not-content" data-night data-wide-page>
     <How />
   </div>
 </StarlightPage>

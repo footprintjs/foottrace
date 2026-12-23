@@ -1,0 +1,244 @@
+{
+ "shots": {
+  "dies": {
+   "size": [960, 640],
+   "ground": "#4c6a90",
+   "parts": [
+    [30, 346, 230, 91],
+    [30, 314, 401, 123],
+    [30, 314, 573, 123],
+    [30, 161, 930, 276],
+    [0, 161, 960, 356]
+   ]
+  },
+  "ends": {
+   "size": [960, 640],
+   "ground": "#675b97",
+   "parts": [
+    [568, 121, 392, 347],
+    [335, 121, 625, 378],
+    [8, 121, 952, 378]
+   ]
+  },
+  "forward": {
+   "size": [960, 640],
+   "ground": "#3e8697",
+   "parts": [
+    [0, 138, 621, 419],
+    [0, 113, 947, 444],
+    [0, 113, 947, 444]
+   ]
+  },
+  "marked": {
+   "size": [1320, 880],
+   "ground": "#3e5caa",
+   "parts": [
+    [30, 489, 213, 89],
+    [30, 463, 429, 115],
+    [30, 463, 641, 125],
+    [30, 463, 869, 181],
+    [30, 422, 1290, 222],
+    [30, 380, 1290, 330],
+    [30, 306, 1290, 404],
+    [30, 277, 1290, 433],
+    [0, 277, 1320, 433]
+   ]
+  },
+  "moment": {
+   "size": [960, 640],
+   "ground": "#4162b2",
+   "parts": [
+    [0, 185, 495, 338],
+    [91, 158, 607, 318],
+    [248, 181, 634, 337],
+    [489, 162, 471, 323],
+    [596, 184, 364, 336]
+   ]
+  },
+  "one": {
+   "size": [1320, 1010],
+   "ground": "#4466b7",
+   "parts": [
+    [0, 174, 1320, 836]
+   ]
+  },
+  "open": {
+   "size": [1320, 880],
+   "ground": "#884d7b",
+   "parts": [
+    [37, 506, 206, 129],
+    [37, 506, 460, 252],
+    [37, 198, 750, 560],
+    [37, 198, 975, 560],
+    [37, 198, 1259, 560],
+    [37, 198, 1283, 560],
+    [37, 198, 1283, 628]
+   ]
+  },
+  "plain": {
+   "size": [1290, 860],
+   "ground": "#b17562",
+   "parts": [
+    [0, 498, 621, 347],
+    [0, 97, 1290, 748]
+   ]
+  },
+  "secret": {
+   "size": [960, 640],
+   "ground": "#9a4f8d",
+   "parts": [
+    [99, 136, 739, 388],
+    [99, 136, 739, 388],
+    [99, 126, 861, 478]
+   ]
+  },
+  "why": {
+   "size": [1290, 860],
+   "ground": "#5a52af",
+   "parts": [
+    [824, 252, 466, 367],
+    [560, 243, 730, 419],
+    [222, 207, 1068, 455],
+    [0, 207, 1290, 455]
+   ]
+  }
+ },
+ "words": {
+  "night": [
+   {
+    "name": "Take the list",
+    "says": "The list came from outside. This record ends here, and it says so. You take the question to the next one."
+   },
+   {
+    "name": "Find the town",
+    "says": "Mia’s town was empty."
+   },
+   {
+    "name": "Is there a town?",
+    "says": "The answer was: No town."
+   },
+   {
+    "name": "First sled",
+    "says": "It wrote North."
+   },
+   {
+    "name": "Load the sled"
+   }
+  ],
+  "evening": [
+   {
+    "name": "The page is ready",
+    "by": "the app"
+   },
+   {
+    "name": "Open the list",
+    "by": "a person",
+    "says": "A person had opened it."
+   },
+   {
+    "name": "Write Leo’s town",
+    "by": "a person"
+   },
+   {
+    "name": "Remove old towns",
+    "by": "an AI agent",
+    "says": "An AI agent had emptied Mia’s town."
+   },
+   {
+    "name": "Send the list",
+    "by": "a person"
+   }
+  ],
+  "notTaken": "Sled of that town",
+  "mark": "⚠ also consumed args — slice may be incomplete here",
+  "towns": [
+   [
+    [
+     "Leo",
+     ""
+    ],
+    [
+     "Mia",
+     "South"
+    ],
+    [
+     "Zoe",
+     "South"
+    ]
+   ],
+   [
+    [
+     "Leo",
+     ""
+    ],
+    [
+     "Mia",
+     "South"
+    ],
+    [
+     "Zoe",
+     "South"
+    ]
+   ],
+   [
+    [
+     "Leo",
+     "East"
+    ],
+    [
+     "Mia",
+     "South"
+    ],
+    [
+     "Zoe",
+     "South"
+    ]
+   ],
+   [
+    [
+     "Leo",
+     "East"
+    ],
+    [
+     "Mia",
+     ""
+    ],
+    [
+     "Zoe",
+     ""
+    ]
+   ],
+   [
+    [
+     "Leo",
+     "East"
+    ],
+    [
+     "Mia",
+     ""
+    ],
+    [
+     "Zoe",
+     ""
+    ]
+   ]
+  ],
+  "sled": "North",
+  "loaded": "parcel 4: North",
+  "killed": "SIGKILL",
+  "secret": {
+   "inProgram": "555-0142",
+   "inRecord": "REDACTED"
+  },
+  "commit": [
+   "{",
+   "  \"runtimeStageId\": \"load#4\",",
+   "  \"stage\": \"Load the sled\",",
+   "  \"overwrite\": {",
+   "    \"loaded\": \"parcel 4: North\"",
+   "  }",
+   "  …",
+   "}"
+  ]
+ }
+}
