@@ -3,7 +3,7 @@
  * One of the pictures of the pages. Its steps lie over the first picture, and one after the other appears (play.ts).
  * Without a script, or when less motion is asked for, the last step is there.
  */
-import { seen, type Name } from './seen.ts';
+import { lit, seen, type Name } from './seen.ts';
 import list from './shots.json';
 
 interface Props {
@@ -26,7 +26,7 @@ const place = (step: number) => {
 const steps = Array.from({ length: to - from }, (_, i) => from + 1 + i);
 ---
 
-<div class="shot" role="img" aria-label={seen[name]} data-shot={still ? undefined : ''} style={`--wide:${wide};--high:${high};--ground:${list.shots[name].ground}`}>
+<div class="shot" role="img" aria-label={(from > 0 && lit[name]) || seen[name]} data-shot={still ? undefined : ''} style={`--wide:${wide};--high:${high};--ground:${list.shots[name].ground}`}>
   <picture><source srcset={file(0, 'avif')} type="image/avif" /><img src={file(0, 'webp')} width={wide} height={high} alt="" loading="lazy" decoding="async" /></picture>
   {from > 0 && <picture style={place(from)}><source srcset={file(from, 'avif')} type="image/avif" /><img src={file(from, 'webp')} alt="" loading="lazy" decoding="async" /></picture>}
   {steps.map((step) => (

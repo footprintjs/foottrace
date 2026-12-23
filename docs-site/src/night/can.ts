@@ -39,7 +39,7 @@ export const CAN: readonly Can[] = [
     call: 'forwardSliceForKey', on: ['guides/walk-back/', 'Walk back and forward'], says: rows(answers.forward, 1, 4), asks: ['Who used the sled?', answers.forward],
   },
   {
-    id: 'honest', shot: 'ends', name: 'Hear what it does not know.', what: 'A record holds what was written down, and nothing more. Where a step used something from outside, the answer says so.',
+    id: 'honest', shot: 'ends', name: 'Hear what it does not know.', what: 'A record holds what was written down, and nothing more. Where a step used something that its writer marked as outside, the answer says so.',
     more: ['A record holds what was written down, and nothing more. When a step used something that its writer marks as outside, such as the input of the run, the answer says so. A constant in the code or a clock leaves no mark.', `The library has ${CODES} codes for how sure an answer is, and one sentence for each.`],
     call: 'HONESTY_CODES', on: ['how-it-works/#ends', 'Where the tracks end'], says: rows(answers.back, 3, 6),
   },

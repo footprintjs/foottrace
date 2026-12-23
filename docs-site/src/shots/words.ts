@@ -11,7 +11,7 @@ export const words = () => ({
   loaded: String(after(night, 4)['loaded']),
   killed: cut.signal,
   secret: { inProgram: String(inProgram), inRecord: String(inRecord) },
-  /** A part of one commit, as it is in the file. */
-  commit: JSON.stringify({ runtimeStageId, stage, overwrite }, null, 2).split('\n'),
+  /** One commit, as it is in the file. Three of its fields are shown, and the dots stand for the others. */
+  commit: JSON.stringify({ runtimeStageId, stage, overwrite }, null, 2).replace(/\n}$/, '\n  …\n}').split('\n'),
 });
 export type Words = ReturnType<typeof words>;

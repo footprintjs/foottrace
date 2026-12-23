@@ -1,7 +1,7 @@
 /**
  * Plays the pictures of a page. Only one of them moves at a time, so that the eye can rest: each one shows its steps, stays
  * as it is at the end, and then it is the turn of the next one in the window. When all of them had their turn, nothing
- * moves for a while.
+ * moves for a while. While the film of the page moves, they wait.
  */
 const [STEP, REST, QUIET] = [1500, 1600, 6000];
 
@@ -31,7 +31,7 @@ export function play(page: ParentNode) {
   };
   const next = () => {
     clearTimeout(wait);
-    if (!on || calm.matches || document.hidden) return;
+    if (!on || calm.matches || document.hidden || page.querySelector('[data-moves]')) return;
     if (now && step < now.steps.length) {
       show(now, (step += 1));
       wait = window.setTimeout(next, step === now.steps.length ? REST : STEP);
@@ -91,5 +91,6 @@ export function play(page: ParentNode) {
   }));
   calm.addEventListener('change', () => { finish(); say(); next(); });
   document.addEventListener('visibilitychange', () => { finish(); next(); });
+  page.addEventListener('film:turn', () => { finish(); next(); });
   say();
 }
