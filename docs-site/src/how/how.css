@@ -1,58 +1,83 @@
-/* The page "How it works": one idea after the other, on the snow of ../snow/snow.css. Code and long answers are folded. */
-[data-snow] > :is(.one, .kind, .ask, .ends, .roles) {
-  padding-inline: max(1.25rem, 5vw, (100vw - 82rem) / 2);
-}
-:is(.one, .kind, .ask, .ends) :is(p, dt) {
-  color: var(--soft);
-}
-[data-snow] :is(.one, .kind, .ask, .ends) p {
-  margin-top: 1rem;
-}
-.one,
-.kind {
-  display: grid;
-  gap: 2rem clamp(2rem, 5vw, 5rem);
-  align-items: center;
-}
-.one > *,
-.kind > * {
+/* The page "How it works", in the look of the home page (../night/night.css): one idea after the other. Code and long answers are folded. */
+.panel > :not(.shot) {
   min-width: 0;
+  padding: 0 clamp(20px, 3.5vw, 48px) clamp(20px, 3.5vw, 40px);
 }
-@media (min-width: 60rem) {
-  .one {
-    grid-template-columns: 1fr 1fr;
-  }
-  .kind {
-    grid-template-columns: 2fr 3fr;
-  }
-  .kind.other {
-    grid-template-columns: 3fr 2fr;
-  }
-  .kind.other > .shot {
-    order: -1;
-  }
+.panel .shot {
+  mask: linear-gradient(#000 80%, transparent);
+  overflow-anchor: none; /* the browser must not hold on to a picture when something opens beside it */
 }
-:is(.one, .kind, .ask) picture {
-  aspect-ratio: 1560 / 1196;
-  mask: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent) intersect, linear-gradient(transparent, #000 14%, #000 84%, transparent);
+.panel h2 {
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.6rem);
 }
-.one dl {
+[data-night] .one h1 {
+  font-size: clamp(2.1rem, 1.2rem + 3.3vw, 3.9rem);
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+[data-night] .panel p {
+  max-width: 40rem;
+  margin-top: 1rem;
+  color: rgb(255 255 255 / 0.88);
+}
+.panel dl {
   display: grid;
-  gap: 1rem;
-  margin: 1.75rem 0 1rem;
+  gap: 0.9rem;
+  margin: 1.5rem 0 1rem;
 }
-.one dd {
-  margin: 0;
+.panel dt {
+  color: rgb(255 255 255 / 0.85);
 }
-[data-snow] .one dd code {
+[data-night] .panel dd code {
+  color: var(--gold);
   font-size: 1.125rem;
   font-weight: 500;
 }
+.panel details {
+  margin-top: 0.75rem;
+}
+[data-night] .panel .mark code {
+  color: var(--gold);
+  font-size: clamp(0.9375rem, 0.85rem + 0.4vw, 1.125rem);
+}
+.kinds {
+  display: grid;
+  gap: 16px;
+}
+[data-night] > .kinds {
+  padding-top: 16px;
+}
+.kinds .pause {
+  justify-self: start;
+  margin: 0.25rem 0 0;
+}
+@media (min-width: 60rem) {
+  .panel {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  /* What opens makes the words longer, and the line that was pressed stays where it is. */
+  .panel:has(details) {
+    align-items: start;
+  }
+  .panel > :not(.shot) {
+    padding-block: clamp(28px, 4vw, 56px) clamp(24px, 3vw, 40px);
+  }
+  .panel .shot {
+    mask: linear-gradient(90deg, #000 90%, transparent), linear-gradient(#000 88%, transparent);
+    mask-composite: intersect;
+  }
+  .panel.other {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+  .panel.other .shot {
+    order: 1;
+    mask: linear-gradient(270deg, #000 94%, transparent), linear-gradient(#000 88%, transparent);
+    mask-composite: intersect;
+  }
+}
 
 /* What is different: a table with nothing but its lines. */
-.table {
-  margin-top: 2rem;
-}
 .table > div {
   display: grid;
   grid-template-columns: 1fr 2fr 2fr;
@@ -64,51 +89,43 @@
   border: 0;
 }
 .table b {
-  font-weight: 600;
+  font-weight: 650;
 }
 .table [role='rowheader'] {
   color: var(--soft);
-}
-.ask > p {
-  max-width: 44rem;
-}
-[data-snow] .ask > p {
-  margin-top: 2rem;
 }
 .ask article {
   margin-top: clamp(2.5rem, 5vw, 4rem);
 }
 .ask h3 {
-  margin: 0;
-  color: inherit;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 1.6rem;
 }
 .ask .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 0.5rem clamp(2rem, 5vw, 5rem);
+  gap: 16px;
 }
 .ask .pair > * {
   min-width: 0;
 }
-[data-snow] .ask .pair p {
-  max-width: 34rem;
-  margin-top: 0.5rem;
+.answer {
+  margin-top: 1rem;
+  overflow: clip;
+  border-radius: 14px;
+  background: linear-gradient(color-mix(in oklab, var(--ground) 52%, var(--night)), color-mix(in oklab, var(--ground) 34%, var(--night)));
+}
+.answer .shot {
+  mask: linear-gradient(#000 76%, transparent);
+  overflow-anchor: none;
+}
+[data-night] .answer p {
+  padding: 18px 22px 20px;
+}
+.answer .shot + p {
+  margin-top: -1.5rem !important;
 }
 .ask details {
   margin-top: 0.5rem;
-}
-.ends > * {
-  max-width: 44rem;
-}
-[data-snow] .ends .mark code {
-  color: var(--amber);
-  font-size: clamp(0.9375rem, 0.8rem + 0.6vw, 1.25rem);
-}
-.roles ul {
-  margin-top: 2rem;
 }
 .roles li {
   display: grid;
@@ -118,30 +135,28 @@
   border-top: 1px solid var(--hair);
 }
 .roles li a {
+  color: var(--gold);
   font-weight: 600;
 }
 .roles li b {
-  font-weight: 400;
+  font-weight: 500;
 }
 .roles li span {
   color: var(--soft);
 }
-.on {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  font-weight: 500;
-}
-[data-snow] .on {
-  margin-top: 2.5rem;
-}
-.on .go {
+[data-night] .on .go {
   padding: 0.7rem 1.35rem;
-  border-radius: 99rem;
-  background: var(--ink);
-  color: var(--snow);
+  border-radius: 8px;
+  background: var(--gold);
+  color: #221500;
+  font-weight: 650;
   text-decoration: none;
+}
+[data-night] .on .go:hover {
+  background: #ffd27a;
+}
+.on {
+  align-items: center;
 }
 @media (max-width: 50rem) {
   .table > div:first-child {
@@ -152,7 +167,7 @@
   }
   .table [role='cell']::before {
     content: 'Marked way: ';
-    font-weight: 600;
+    font-weight: 650;
   }
   .table [role='cell'] + [role='cell']::before {
     content: 'Open field: ';

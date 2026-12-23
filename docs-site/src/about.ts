@@ -14,7 +14,7 @@ const data = {
     { '@type': 'Person', '@id': person, name: AUTHOR.name, url: AUTHOR.site, sameAs: [AUTHOR.linkedin, AUTHOR.github] },
   ],
 };
-const card = { 'og:image': `${SITE}card.jpg`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'One line of footprints over fresh snow. Every step leaves a track.' };
+const card = { 'og:image': `${SITE}card.jpg`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Footprints in the snow at night, from one signpost to the next, and a sled with a parcel at the end. Every step leaves a track.' };
 
 export const head = [
   { tag: 'meta' as const, attrs: { name: 'author', content: AUTHOR.name } },

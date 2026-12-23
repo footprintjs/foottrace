@@ -1,12 +1,14 @@
 ---
 /** One kind of record for two ways to walk: what an entry holds, who writes it, and what can be asked. */
-import Picture from '../snow/Picture.astro';
-import Shot from '../snow/Shot.astro';
+import Pause from '../night/Pause.astro';
+import Shot from '../shots/Shot.astro';
+import list from '../shots/shots.json';
 import { MARK } from '../snow/story.ts';
 import { agree, code, CODES, entry, MEANING, questions } from './shown.ts';
 
 agree();
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const ground = (name: keyof typeof list.shots) => `--ground:${list.shots[name].ground}`;
 const says = [
   ['Which step it was', entry.id],
   ['What it wrote', entry.wrote],
@@ -29,49 +31,55 @@ const roles = [
 ---
 
 <section class="one">
-  <div>
-    <h1>How foottrace works</h1>
-    <p>When a step is done, one entry goes into the record. It is called a commit, and it says three things.</p>
-    <dl>{says.map(([what, value]) => <div><dt>{what}</dt><dd><code>{value}</code></dd></div>)}</dl>
-    <details><summary>The whole entry</summary><pre tabindex="0"><code>{entry.text}</code></pre></details>
+  <div class="panel" style={ground('one')}>
+    <Shot name="one" />
+    <div>
+      <h1>How foottrace works</h1>
+      <p>When a step is done, one entry goes into the record. It is called a commit, and it says three things.</p>
+      <dl>{says.map(([what, value]) => <div><dt>{what}</dt><dd><code>{value}</code></dd></div>)}</dl>
+      <details><summary>The whole entry</summary><pre tabindex="0"><code>{entry.text}</code></pre></details>
+    </div>
   </div>
-  <Picture name="one-*" size={[1560, 1196]} />
 </section>
 
-<section class="kind" aria-labelledby="marked">
-  <div>
-    <h2 id="marked">The marked way: a program</h2>
-    <p>Your code is a flow. It says which step can come next, so the poles stand before anybody walks.</p>
-    <p>When the flow runs, footprintjs makes one commit for each step that ran. The pole without a track is a way that was not taken.</p>
-    <p>A flow can keep its decisions too, if you switch that on. “First sled” ran because the answer was “No town”, and then a walk back can follow that as well.</p>
-    <details><summary>The code of this flow</summary><pre tabindex="0"><code>{code.flow}</code></pre></details>
+<section class="kinds" aria-label="The two kinds of runs">
+  <div class="panel other" style={ground('marked')}>
+    <Shot name="marked" to={5} />
+    <div>
+      <h2 id="marked"><span>The marked way:</span> <span>a program</span></h2>
+      <p>Your code is a flow. It says which step can come next, so the poles stand before anybody walks.</p>
+      <p>When the flow runs, footprintjs makes one commit for each step that ran. The pole without a track is a way that was not taken.</p>
+      <p>A flow can keep its decisions too, if you switch that on. “First sled” ran because the answer was “No town”, and then a walk back can follow that as well.</p>
+      <details><summary>The code of this flow</summary><pre tabindex="0"><code>{code.flow}</code></pre></details>
+    </div>
   </div>
-  <Shot kind="marked" />
-</section>
-
-<section class="kind other" aria-labelledby="open">
-  <div>
-    <h2 id="open">The open field: an app</h2>
-    <p>Here nobody has to follow a plan. You name what can be done in the app, what each action may change, and when it is allowed.</p>
-    <p>A person or an AI agent picks one. When it has taken effect, the session of HACI Footprint makes the commit. Who acted is kept beside the record, under the same ID. In this example, a script plays the person and the agent: no model runs.</p>
-    <p>Charts are an open field too. VizFootprint keeps what people and agents do on them in a log of its own, and uses foottrace to read the analysis behind a chart.</p>
-    <details><summary>The actions of this app</summary><pre tabindex="0"><code>{code.actions}</code></pre></details>
+  <div class="panel" style={ground('open')}>
+    <Shot name="open" to={5} />
+    <div>
+      <h2 id="open"><span>The open field:</span> <span>an app</span></h2>
+      <p>Here nobody has to follow a plan. You name what can be done in the app, what each action may change, and when it is allowed.</p>
+      <p>A person or an AI agent picks one. When it has taken effect, the session of HACI Footprint makes the commit. Who acted is kept beside the record, under the same ID. In this example, a script plays the person and the agent: no model runs.</p>
+      <p>Charts are an open field too. VizFootprint keeps what people and agents do on them in a log of its own, and uses foottrace to read the analysis behind a chart.</p>
+      <details><summary>The actions of this app</summary><pre tabindex="0"><code>{code.actions}</code></pre></details>
+    </div>
   </div>
-  <Shot kind="open" />
+  <Pause />
 </section>
 
 <section class="ask" aria-labelledby="ask">
-  <h2 id="ask">Two ways, one kind of record.</h2>
+  <header>
+    <h2 id="ask">Two ways, one kind of record.</h2>
+    <p>A commit has the same shape in both. So the tools that read it do not need to know who wrote it, and you can ask both the same questions.</p>
+  </header>
   <div class="table" role="table" aria-label="How the two ways differ">
     <div role="row"><span role="columnheader"><span class="sr-only">What differs</span></span><b role="columnheader">The marked way</b><b role="columnheader">The open field</b></div>
     {differences.map(([what, marked, open]) => <div role="row"><span role="rowheader">{what}</span><span role="cell">{marked}</span><span role="cell">{open}</span></div>)}
   </div>
-  <p>But a commit has the same shape in both. So the tools that read it do not need to know who wrote it, and you can ask both the same questions.</p>
   {questions.map(({ asks, with: name, lit, ...both }) => (
     <article>
       <h3>{asks}</h3>
       <div class="pair">
-        {(['marked', 'open'] as const).map((kind) => <div>{lit && <Shot {kind} lit />}<p>{both[kind].says}</p></div>)}
+        {(['marked', 'open'] as const).map((kind) => <div class="answer" style={ground(kind)}>{lit && <Shot name={kind} from={5} />}<p>{both[kind].says}</p></div>)}
       </div>
       <details><summary>What <code>{name}</code> gives back</summary><div class="pair">{(['marked', 'open'] as const).map((kind) => <pre tabindex="0"><code>{both[kind].gives}</code></pre>)}</div></details>
     </article>
@@ -79,16 +87,26 @@ const roles = [
 </section>
 
 <section class="ends" aria-labelledby="ends">
-  <h2 id="ends">Where the tracks end.</h2>
-  <p>The list came into the night from outside. No step of the night wrote it, so the walk back stops there. The answer does not hide that. It carries a mark:</p>
-  <p class="mark"><code>{MARK}</code></p>
-  <p>To go on, you take the question to the record of the evening yourself. foottrace does not join the two for you.</p>
-  <p>But something has to set such a mark. The AI agent removed Mia’s town because nobody had confirmed it for two years. Those years are in the code of the app, and nothing told the record about them. So the answer does not have them, and it does not say that they are missing.</p>
-  <details><summary>What this mark means</summary><p>{MEANING}</p><p>The library has {CODES} such codes, and one sentence for each.</p></details>
+  <div class="panel" style={ground('ends')}>
+    <Shot name="ends" />
+    <div>
+      <h2 id="ends">Where the tracks end.</h2>
+      <p>The list came into the night from outside. No step of the night wrote it, so the walk back stops there. The answer does not hide that. It carries a mark:</p>
+      <p class="mark"><code>{MARK}</code></p>
+      <p>To go on, you take the question to the record of the evening yourself. foottrace does not join the two for you.</p>
+      <p>But something has to set such a mark. The AI agent removed Mia’s town because nobody had confirmed it for two years. Those years are in the code of the app, and nothing told the record about them. So the answer does not have them, and it does not say that they are missing.</p>
+      <details><summary>What this mark means</summary><p>{MEANING}</p><p>The library has {CODES} such codes, and one sentence for each.</p></details>
+    </div>
+  </div>
 </section>
 
 <section class="roles" aria-labelledby="who">
-  <h2 id="who">Who writes, and who reads</h2>
+  <header><h2 id="who">Who writes, and who reads</h2></header>
   <ul>{roles.map(([name, href, role, what]) => <li><a {href}>{name}</a><b>{role}</b><span>{what}</span></li>)}</ul>
   <p class="on"><a class="go" href={`${base}/getting-started/quick-start/`}>Write your first record</a><a href={`${base}/guides/record-contract/`}>The record contract</a></p>
 </section>
+
+<script>
+  import { play } from '../shots/play.ts';
+  play(document);
+</script>

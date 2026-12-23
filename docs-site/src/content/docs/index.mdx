@@ -8,18 +8,18 @@ template: splash
 ---
 
 import '../../styles/wide-page.css';
-import '../../snow/snow.css';
-import First from '../../snow/First.astro';
-import Start from '../../snow/Start.astro';
-import Walk from '../../snow/Walk.astro';
-import Ways from '../../snow/Ways.astro';
+import '../../night/night.css';
+import Film from '../../home-film/Film.astro';
+import Asks from '../../night/Asks.astro';
+import First from '../../night/First.astro';
+import Ways from '../../night/Ways.astro';
 import { agrees } from '../../snow/story.ts';
 
 {agrees()}
 
-<div class="not-content" data-snow data-wide-page>
-  <Start />
+<div class="not-content"><Film /></div>
+<div class="not-content" data-night data-wide-page>
   <Ways />
-  <Walk />
+  <Asks />
   <First />
 </div>
