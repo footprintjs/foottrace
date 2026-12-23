@@ -27,14 +27,16 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
 
   // when less motion is asked for, it opens on a still and each stop is one
   let [t, clock, before, frame, playing, now] = [calm.matches ? BEATS[0]!.still : 0, 0, 0, 0, !calm.matches, -2];
-  let [there, turn, asked] = [true, true, false];
-  const seen = () => there && (turn || asked);
+  let [there, low, whole, asked] = [true, true, true, false];
+  const mine = () => low || whole || asked;
+  const seen = () => there && mine();
+  /** The button says what the film does, and not only what was asked of it. */
+  const runs = () => playing && t < T.end && mine();
   let pace = playing ? 1 : 0; // of what moves by itself: it comes to rest softly
   let moved = false; // the pictures of the page wait for this, see ../shots/play.ts
   const say = () => {
-    const ended = t >= T.end;
-    button.dataset['state'] = playing && !ended ? 'playing' : 'paused';
-    button.setAttribute('aria-label', playing && !ended ? 'Pause the film' : ended ? 'Watch the film again' : 'Play the film');
+    button.dataset['state'] = runs() ? 'playing' : 'paused';
+    button.setAttribute('aria-label', runs() ? 'Pause the film' : t >= T.end ? 'Watch the film again' : 'Play the film');
   };
   const draw = () => {
     film.draw(t, clock);
@@ -83,18 +85,22 @@ export function play(root: HTMLElement, tale: Tale, open: (canvas: HTMLCanvasEle
     draw();
   });
   for (const one of [canvas, ...cards]) sizes.observe(one); // the words can change place when the canvas keeps its size
-  const watch = (margin: string, tell: (is: boolean) => void) => new IntersectionObserver((entries) => {
-    tell(entries.at(-1)!.isIntersecting);
+  const watch = (margin: string, part: number, tell: (is: boolean) => void) => new IntersectionObserver((entries) => {
+    const { isIntersecting, intersectionRatio } = entries.at(-1)!;
+    tell(isIntersecting && intersectionRatio >= part);
+    say();
     wake();
-  }, { rootMargin: margin }).observe(root);
-  watch('-90px 0px 0px', (is) => { there = is; }); // under the header of the site nobody sees it
+  }, { rootMargin: margin, threshold: part }).observe(root);
+  watch('-90px 0px 0px', 0, (is) => { there = is; }); // under the header of the site nobody sees it
   // when it has left the lower half of the window, it is the turn of the pictures below it, unless somebody asks for it
-  watch('-45% 0px 0px', (is) => { [turn, asked] = [is, false]; });
+  watch('-45% 0px 0px', 0, (is) => { [low, asked] = [is, false]; });
+  // in a very high window it never reaches the lower half, but there it can be seen whole
+  watch('0px', 0.98, (is) => { whole = is; });
   document.fonts.addEventListener('loadingdone', wake); // the signs are written again
   button.addEventListener('click', () => {
+    const on = !runs();
     asked = true;
-    if (t >= T.end) go(0, true);
-    else go(t, !playing);
+    go(t >= T.end ? 0 : t, on);
   });
   stops.forEach((stop, i) => stop.addEventListener('click', () => {
     asked = true;
