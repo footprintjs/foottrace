@@ -11,25 +11,57 @@ import type { Adjacency, Attention, CauseGraph, Gap, GraphContext, NodeId } from
 
 /** Explicit complete maps record absence too; an omitted map means it was not collected. */
 export interface RecordScope {
+  /** Which run it is: `{ logRunId, drillPath: [] }`. The path leads to a flow inside of the run. */
   readonly address: LogAddress;
+  /** The entries of the record, one for each step, in their order. */
   readonly commitLog: readonly unknown[];
+  /** What was there before the first step. */
   readonly initialState?: Record<string, unknown>;
+  /** Which entry each read took its value from, when the writer kept that. */
   readonly readSources?: RecordReadSources;
-  /** Separately bounded child or contiguous resume witnesses. Never evidence of overall completeness. */
+  /**
+   * For a flow inside a run, and for a run that was paused. `recordScopesFromSnapshot()` gives it.
+   *
+   * Separately bounded child or contiguous resume witnesses. Never evidence of overall completeness.
+   */
   readonly derivationSources?: unknown;
-  /** Explicit, value-free crossings. Native snapshot inventories remain partial. */
+  /**
+   * Where this run went into a flow of its own, and where it came back. `recordScopesFromSnapshot()` gives it.
+   *
+   * Explicit, value-free crossings. Native snapshot inventories remain partial.
+   */
   readonly subflows?: RecordSubflows;
-  /** Optional value-free checks that cite an input to a recorded output. */
+  /**
+   * Checks of yours that say which output a step cites. They stand beside the answer, and do not change it.
+   *
+   * Optional value-free checks that cite an input to a recorded output.
+   */
   readonly sourceLinks?: RecordSourceLinks;
+  /** What each step had read: its id, and the names. Not needed when each write names what was read before it. */
   readonly reads?: Readonly<Record<string, readonly string[]>>;
-  /** Admitted filter tables by runtime execution, in this address only. */
+  /**
+   * What each decision looked at, by the id of its step.
+   *
+   * Admitted filter tables by runtime execution, in this address only.
+   */
   readonly decisionEvidence?: Readonly<Record<string, import('../run-evidence/kinds.js').StoredDecisionEvidence>>;
+  /** Which decision led to a step. `{}` says that none did. Without it, nobody knows, and the answer says so. */
   readonly controlDeps?: Readonly<Record<string, { readonly deciderId: string }>>;
+  /** Your marks: the id of a step, and what looked wrong there. `explain()` looks for them on the way back. */
   readonly attention?: Readonly<Record<string, readonly Attention[]>>;
+  /** Says that this is the whole record. Without it, no answer calls itself complete. */
   readonly complete?: boolean;
-  /** Optional producer note. Unknown or malformed versions do not remove record evidence. */
+  /**
+   * What the writer says that it kept. `graph.captureCoverage()` reads it.
+   *
+   * Optional producer note. Unknown or malformed versions do not remove record evidence.
+   */
   readonly capture?: unknown;
-  /** The record's own live identity and interval, obtained independently of capture. */
+  /**
+   * The run and the entries that `capture` is about, taken from the record and not from that note.
+   *
+   * The record's own live identity and interval, obtained independently of capture.
+   */
   readonly captureWitness?: CaptureWitness;
 }
 export interface RecordNode {

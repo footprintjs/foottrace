@@ -1,4 +1,8 @@
-/** Read a recorded execution: replay, time travel, slicing and attribution. */
+/**
+ * Read a recorded execution: replay, time travel, slicing and attribution.
+ *
+ * @module foottrace
+ */
 export type { CommitIdx, ExecutionCounter, ExecutionIndex, RuntimeStageId } from './lib/ids/runtimeStageId.js';
 export {
   buildRuntimeStageId,

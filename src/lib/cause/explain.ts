@@ -16,7 +16,16 @@ import { gap, graphName, nodeIds, graphOwn, uniqueGaps } from './validation.js';
 import { sourceLinkPage } from './sourceLinks/page.js';
 import { admitRanking, admitRootRanking } from './ranking.js';
 
-/** Read-only deterministic cause localisation and impact. No inference from timestamps or structural ancestry. */
+/**
+ * Goes back from one value to the first marked step that led to it, and forward to all that came of it. It says how
+ * sure it is.
+ *
+ * Read-only deterministic cause localisation and impact. No inference from timestamps or structural ancestry.
+ *
+ * @param graph The graph that `createRecordGraph()` made, or one of your own.
+ * @param nodeId The value to begin at: `graph.nodeId(address, { runtimeStageId, commitIdx, key })`.
+ * @param options Limits, and your own choice when several steps could be the cause.
+ */
 export async function explain(graph: CauseGraph, nodeId: NodeId, options: ExplainOptions = {}): Promise<CauseResult> {
   graphName(nodeId);
   const session = new Session(graph, options);
@@ -118,7 +127,14 @@ export async function explain(graph: CauseGraph, nodeId: NodeId, options: Explai
   }
 }
 
-/** Discover only bounded host seeds; this is not a global scan of arbitrary storage. */
+/**
+ * The marked steps that a graph knows, as places to begin.
+ *
+ * Discover only bounded host seeds; this is not a global scan of arbitrary storage.
+ *
+ * @param graph The graph that `createRecordGraph()` made, or one of your own.
+ * @param options Limits, and the steps to look at when you do not want all of them.
+ */
 export async function attentionList(
   graph: CauseGraph,
   options: AttentionListOptions = {},

@@ -51,6 +51,12 @@ export class SharedMemory {
 
   private context: { [key: string]: any } = {};
   private _defaultValues?: unknown;
+  /**
+   * The state of a run, as it is right now. Each commit makes the next version of it, and changes no older one.
+   *
+   * @param defaultValues What to begin with where `initialContext` has nothing.
+   * @param initialContext What is there before the first step. It is copied.
+   */
   constructor(defaultValues?: unknown, initialContext?: unknown) {
     this._defaultValues = defaultValues;
     const seed = mergeContextWins(initialContext || {}, defaultValues || {});

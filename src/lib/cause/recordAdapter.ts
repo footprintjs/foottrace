@@ -106,11 +106,23 @@ function recordGraph(loader: RecordScopeLoader, limits: ResolvedRecordGraphOptio
   });
 }
 
-/** A finished record already in memory; payload admission is lazy per requested scope. */
+/**
+ * Makes a graph out of records that you have in memory, for `explain()` to walk on.
+ *
+ * A finished record already in memory; payload admission is lazy per requested scope.
+ *
+ * @param scopes The records: the run, and each flow inside it that has a record of its own.
+ * @param options Limits, such as the most entries to read, and whether an answer may show the values that a
+ *   decision compared.
+ */
 export function createRecordGraph(
   scopes: readonly RecordScope[],
   options: RecordGraphOptions & {
-    /** Recover partial backward edges when an incomplete single snapshot exceeds the field budget. */
+    /**
+     * For one record that is not complete and too large for the limits: gives the way back in part, and not nothing.
+     *
+     * Recover partial backward edges when an incomplete single snapshot exceeds the field budget.
+     */
     readonly partialCommitReads?: boolean;
   } = {},
 ): CaptureAwareRecordGraph {

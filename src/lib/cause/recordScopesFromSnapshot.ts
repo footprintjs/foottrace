@@ -341,14 +341,26 @@ function visit(input: ScopeInput, state: Projection): void {
 }
 
 /**
+ * Takes the snapshot of a footprintjs run, and gives you what `createRecordGraph()` needs. Its `gaps` say what was
+ * missing.
+ *
  * Project bounded plain-data engine snapshots for `createRecordGraph`. Use the returned gaps
  * when showing what could not be projected. Pass the graph's explicit maxFields to bound commit operands
  * across scopes separately from discovery. Omission preserves the original shared allowance. This function never calls an accessor body.
  * Reflective operations can execute Proxy traps; parse inert JSON first when no caller code may run.
+ *
+ * @param snapshot What `executor.getSnapshot()` gave you, or the same as plain data from a file.
+ * @param options The most fields to read, `maxFields`.
  */
 export function recordScopesFromSnapshot(
   snapshot: unknown,
-  options: Pick<RecordGraphOptions, 'maxFields'> & { readonly decisionPolicy?: BooleanDecisionPolicy } = {},
+  options: Pick<RecordGraphOptions, 'maxFields'> & {
+    /**
+     * For one yes-or-no decision: its step, the value it looked at, and which rule was for `true`. Then `decisionMatch`
+     * says which rule won. Leave it out when that value is private, because the answer gives it away.
+     */
+    readonly decisionPolicy?: BooleanDecisionPolicy;
+  } = {},
 ): SnapshotRecordScopes {
   const query = decisionQuery(options);
   const unknown = query ? { decisionMatch: unknownMatch } : {};

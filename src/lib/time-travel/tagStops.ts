@@ -48,6 +48,8 @@ function tagsAt(log: readonly CommitBundle[], stop: Stop<unknown>): readonly str
 }
 
 /**
+ * Stops only at the steps that have one of these tags. Give it to `timeTravel()` as its `strategy`.
+ *
  * A {@link TimeTravelStrategy} whose stops are the stages that carry a
  * declared tag.
  *
@@ -70,6 +72,7 @@ function tagsAt(log: readonly CommitBundle[], stop: Stop<unknown>): readonly str
  * `commitStops`'s fold at the same commit index — a filtering axis moves the
  * stops, never the log.
  *
+ * @param tags The tags to look for. Without them, at every step that has a tag.
  * @example
  * ```typescript
  * import { flowChart } from 'footprintjs';

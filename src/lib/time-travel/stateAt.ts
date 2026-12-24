@@ -152,14 +152,21 @@ function describeFold(work: FoldMemo, state: Record<string, unknown>): FoldedSta
 }
 
 /**
+ * Everything that was there after one entry of the record. It plays the entries again, from the first up to that
+ * one.
+ *
  * Fold `source`'s log from its base up to and including `commitIdx`.
  *
- * @param source    A run snapshot (`commitLog` + `initialState`) or a subflow
+ * @param source    The record: `{ initialState, commitLog }`.
+ *
+ *                  A run snapshot (`commitLog` + `initialState`) or a subflow
  *                  subtree (`history` + `initialState`). Both spellings work,
  *                  and the rows may be unvalidated (`unknown[]`) — a row that
  *                  is not a commit bundle is skipped and REPORTED, by index,
  *                  in {@link FoldedState.skipped}, never crashed on.
- * @param commitIdx ARRAY INDEX of the last bundle to fold, inclusive. `-1`
+ * @param commitIdx The position of the entry, from 0. With `-1` you get what was there before the first one.
+ *
+ *                  ARRAY INDEX of the last bundle to fold, inclusive. `-1`
  *                  (or any negative) folds nothing and returns the base —
  *                  the state before the run's first commit. Past the end
  *                  clamps to the end; the result's `throughCommitIdx` reports

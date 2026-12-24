@@ -51,24 +51,41 @@ export interface ObservationEvidence {
   readonly gaps: readonly ObservationGap[];
 }
 export interface ObservationWriter {
-  /** Accepted for EventLog dispatch only; never a promise of durable storage or external delivery. */
+  /**
+   * Adds one thing that was seen. The answer says whether it was taken.
+   *
+   * Accepted for EventLog dispatch only; never a promise of durable storage or external delivery.
+   *
+   * @param input `{ event, observedAt, facts }`: what happened, when it was on which clock, and the details.
+   */
   note(
     input: unknown,
   ):
     | { readonly status: 'noted'; readonly sequence: number }
     | { readonly status: 'omitted'; readonly reason: ObservationOmission | 'closed' };
-  /** Once only. A later callback cannot change the sealed observation cut. */
+  /**
+   * Ends the list. Without it, a reader treats the list as not complete.
+   *
+   * Once only. A later callback cannot change the sealed observation cut.
+   */
   close(): void;
 }
 export interface ObservationRecordOptions {
+  /** Where the notes go, for example `memorySink()`. */
   readonly sink: RecordSink;
+  /** The address of this list. It is a log of its own, beside the run. */
   readonly address: LogAddress;
+  /** What was seen: which run, which step of it, and which call. */
   readonly subject: ObservationSubject;
+  /** Smaller limits than those in `OBSERVATION_LIMITS`. */
   readonly limits?: ObservationLimits;
 }
 export interface ObservationReadRequest {
+  /** The address of the list. */
   readonly address: LogAddress;
+  /** What the list must be about. One about something else is not read. */
   readonly subject: ObservationSubject;
+  /** Smaller limits than those in `OBSERVATION_LIMITS`. */
   readonly limits?: ObservationLimits;
 }
 export type ObservationErrorCode = 'invalid-options' | 'invalid-data' | 'byte-limit';

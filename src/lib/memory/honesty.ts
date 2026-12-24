@@ -49,6 +49,8 @@
  */
 
 /**
+ * Every code with which an answer says how sure it is, or what is missing, and the one sentence that explains it.
+ *
  * Every honesty code the trace readers (`foottrace`) speak, with the one sentence that says
  * what it means.
  *

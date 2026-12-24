@@ -140,7 +140,13 @@ export function bundleRefusal(row: unknown): string | undefined {
   return undefined;
 }
 
-/** `true` when `row` can be read as a {@link CommitBundle}. */
+/**
+ * Can this be read as an entry of a record? For data that comes from a file, or from somebody else.
+ *
+ * `true` when `row` can be read as a {@link CommitBundle}.
+ *
+ * @param row Anything.
+ */
 export function isCommitBundle(row: unknown): row is CommitBundle {
   return bundleRefusal(row) === undefined;
 }

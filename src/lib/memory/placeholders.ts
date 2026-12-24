@@ -27,6 +27,8 @@
  */
 
 /**
+ * The word that stands in the record where a value is hidden: `REDACTED`.
+ *
  * What the COMMIT LOG and the redacted MIRROR carry where a value was scrubbed.
  *
  * `memory/scrub.ts · scrubPatch` writes it into the patch the log records (both encodings), and the

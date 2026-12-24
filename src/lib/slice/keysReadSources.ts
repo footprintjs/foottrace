@@ -22,6 +22,8 @@ function isReadTreeObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * What each step had read, from a run of footprintjs: its record has the reads already, unless you turned them off.
+ *
  * Post-hoc reads from a finished run's execution tree — ZERO setup.
  *
  * WHY this works: a stage's `stageReads` records the keys it
@@ -57,6 +59,8 @@ function isReadTreeObject(value: unknown): value is Record<string, unknown> {
  * Cycles/shared objects are visited once; existing traversal order is retained.
  * Coverage counts observed nodes and nonempty read sets, not capture completeness.
  * This is an ordinary-data boundary, not a sandbox for hostile proxies/accessors.
+ *
+ * @param tree The `executionTree` of the run.
  */
 export function keysReadFromExecutionTree(tree: unknown): KeysReadSource {
   const byStep = new Map<string, string[]>();
@@ -126,8 +130,12 @@ export function keysReadFromExecutionTree(tree: unknown): KeysReadSource {
 }
 
 /**
+ * What each step had read, from a list that you kept: the id of a step, and the names that it read.
+ *
  * Reads from a prebuilt map — e.g. collected live from
  * `ScopeRecorder.onRead` events, or deserialized from a stored trace.
+ *
+ * @param map For each step its id, and the names of the values that it had read.
  */
 export function keysReadFromMap(
   map: ReadonlyMap<string, readonly string[]> | Readonly<Record<string, readonly string[]>>,

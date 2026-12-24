@@ -71,7 +71,14 @@ function admitTable(input: unknown, limits: ValueTableLimits): { snapshot: Value
   };
 }
 
-/** Verify every content id with SHA-256. A partial or unverifiable table never becomes a reader. */
+/**
+ * Opens the table alone. It checks that each name still fits its content, and refuses the table when one does not.
+ *
+ * Verify every content id with SHA-256. A partial or unverifiable table never becomes a reader.
+ *
+ * @param input The table, as it came from the file.
+ * @param requested Larger limits, for a large table.
+ */
 export async function readValueTable(input: unknown, requested?: Partial<ValueTableLimits>): Promise<ValueTableReader> {
   const limits = valueLimits(requested);
   const { snapshot, texts } = admitTable(input, limits);
@@ -94,8 +101,13 @@ export async function readValueTable(input: unknown, requested?: Partial<ValueTa
 }
 
 /**
+ * Opens such an object again, and checks its table. A record without a table comes back as it is.
+ *
  * Open the opt-in envelope. Older records pass through by identity, without crypto or payload inspection.
  * The opaque record remains caller-owned; only the selected envelope fields and table are snapshotted.
+ *
+ * @param input What you read from the file.
+ * @param limits Larger limits, for a large table.
  */
 export async function readValueRecord(input: unknown, limits?: Partial<ValueTableLimits>): Promise<OpenValueRecord> {
   let format: unknown;

@@ -7,7 +7,14 @@ import { observationLimits, OBSERVATION_VERSION } from './limits.js';
 import { ObservationError } from './types.js';
 import type { ObservationOmission, ObservationRecordOptions, ObservationWriter } from './types.js';
 
-/** Opt-in notes on an independent existing EventLog. The host serves/redacts input before this call. */
+/**
+ * Begins a list of what somebody else saw of one step: a gateway, a tool or a person. Take out what must stay
+ * secret before you give it.
+ *
+ * Opt-in notes on an independent existing EventLog. The host serves/redacts input before this call.
+ *
+ * @param options Where the list goes, and what it is about.
+ */
 export function createObservationRecord(options: ObservationRecordOptions): ObservationWriter {
   let config: Record<string, unknown>, sink: RecordSink, address, subject, limits;
   try {

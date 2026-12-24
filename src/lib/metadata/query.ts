@@ -36,8 +36,14 @@ interface Row {
 }
 
 /**
+ * Goes back from one name to the steps that it may come from. Without the values it cannot be sure, so it never
+ * calls its answer complete.
+ *
  * Read only explicit path occurrences/read anchors. The private adapter supplies no
  * state, inferred read position or value-aware writer; existing walk owns traversal.
+ *
+ * @param handle What `readTraceMetadata()` gave you.
+ * @param raw The question: which name, and where to begin.
  */
 export async function traceMetadata(handle: TraceMetadata, raw: TraceMetadataQuery): Promise<TraceMetadataResult> {
   const source = metadataOf(handle),

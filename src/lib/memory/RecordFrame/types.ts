@@ -39,9 +39,9 @@ export type WriteVerb = OpVerb;
  * mirror must not show. The engine decides it (`redaction.ts · decideWrite`); the frame only writes it.
  */
 export interface WriteScrub {
-  /** The whole value: `LOG_PLACEHOLDER` at the write's path. */
+  /** `true` hides the whole value: the record holds `REDACTED` (`LOG_PLACEHOLDER`) in its place. */
   readonly whole?: boolean;
-  /** Dot-paths INSIDE the value, relative to it: `LOG_PLACEHOLDER` at each one that holds a value. */
+  /** Hides only these parts of the value. Each is a path inside it, such as `card.number` (`LOG_PLACEHOLDER` at each one that holds a value). */
   readonly fields?: readonly string[];
 }
 

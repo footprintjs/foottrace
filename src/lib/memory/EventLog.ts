@@ -190,7 +190,11 @@ export class EventLog {
   private declare runNotes?: number;
 
   /**
-   * @param initialMemory The fold base — the state before the first commit (copied).
+   * The record itself: a list of entries, one for each commit. An entry in it never changes.
+   *
+   * @param initialMemory The state before the first step. It is copied.
+   *
+   *   The fold base.
    * @param options With a `sink`: every entry goes to it as it lands, under `address` — which also
    *   becomes this log's {@link address} — and `meta` rides the `opened` entry. The sink is told
    *   `opened` before the constructor returns. With `collects`, the log keeps run evidence (the module
@@ -202,9 +206,13 @@ export class EventLog {
   constructor(
     initialMemory: any,
     options?: {
+      /** Where each entry goes as soon as it lands, for example into a file. Without one, the record is in memory only. */
       readonly sink: RecordSink;
+      /** Which run it is: `{ logRunId, drillPath: [] }`. You choose the id. */
       readonly address: LogAddress;
+      /** What you want to say about the run. It goes out with the first entry. */
       readonly meta?: Meta;
+      /** `{ reads: 'keys' }` says that this log also keeps decisions, and what each step read. `readRunEvidence()` needs it. */
       readonly collects?: Pick<LogCollects, 'reads'>;
     },
   ) {
@@ -240,6 +248,8 @@ export class EventLog {
   }
 
   /**
+   * What was there before the first step. An entry holds only what changed, so a reader needs this too.
+   *
    * The fold BASE — the state as it stood before the first commit.
    *
    * This is the other half of the commit log: bundles are DIFFS, so a log
@@ -309,11 +319,17 @@ export class EventLog {
   }
 
   /**
+   * Writes down a decision, a stop or a loop, for `readRunEvidence()`. A log that was made without `collects`
+   * ignores it.
+   *
    * Note one `run.*` fact beside the log, stamped with the next `seq` — the twin of `record` stamping `idx`, so a note
    * lost on the way is a hole the reader sees. Inert on a log that keeps no evidence.
    *
    * Never throws. A kind outside the closed list is a writer's mistake: counted and reported, no `seq` spent. Data
    * that is not a plain object surviving `structuredClone`, or a sink that fails, is the same — and spends its `seq`.
+   *
+   * @param kind `'run.decision'`, `'run.stop'`, `'run.stage'` or `'run.loop'`.
+   * @param data What there is to say. Each kind has fields of its own.
    */
   noteRun<K extends RunNoteKind>(kind: K, data: RunNoteData[K]): void {
     if (this.collects === undefined) return;
@@ -335,6 +351,9 @@ export class EventLog {
   }
 
   /**
+   * Writes down something beside the entries as soon as it happens, such as a try that failed. It goes to the sink
+   * only.
+   *
    * Note something beside the log, in the sink, as it happens — for evidence that must survive a run
    * that never closes (an attempt that ended, before the next one starts). `kind` and `data` are the
    * writer's: opaque to the record. Notes never enter the log's bundles, so the log's bytes are the
@@ -344,6 +363,9 @@ export class EventLog {
    * {@link noteRun} writes those), `data` that is not a plain object surviving `structuredClone`, or a
    * sink that fails is counted in {@link sinkFailures} and reported to `sink.onFailure`. The sink keeps
    * its own copy of `data`.
+   *
+   * @param kind A word of yours that says what it is. It cannot begin with `run.`.
+   * @param data The note itself, as a plain object.
    */
   note(kind: string, data: Meta): void {
     if (this.sink === undefined) return;
@@ -356,6 +378,8 @@ export class EventLog {
   }
 
   /**
+   * Says how the run ended. A stored record without it counts as not complete.
+   *
    * Tell the sink this log ended — `outcome` and, for the reader's check that the stored log is
    * whole, how many commits it holds now, and how many `run.*` notes it wrote when it keeps evidence.
    * `meta` rides the entry, copied. Without a sink, nothing happens. The log itself stays as it is: a later `record` still lands, and still reaches the sink
@@ -363,6 +387,9 @@ export class EventLog {
    *
    * Never throws: an unknown outcome, a `meta` that is not a plain object surviving `structuredClone`,
    * or a sink that fails is counted in {@link sinkFailures} and reported to `sink.onFailure`.
+   *
+   * @param outcome `'ok'`, `'failed'` or `'paused'`.
+   * @param meta What you want to add. It goes out with this last entry.
    */
   close(outcome: LogOutcome, meta?: Meta): void {
     if (this.sink === undefined) return;
@@ -451,6 +478,8 @@ export class EventLog {
   }
 
   /**
+   * All entries so far, in their order. Nothing that you do with the list reaches the log.
+   *
    * Every recorded commit bundle, AS SERVED (9.44.2): a new array each call; a bundle freezing sealed
    * whole is the log's own (frozen) object, one holding a Date, Map, buffer … is a copy of its open
    * paths (`capture/freeze.ts · serveRecord`) — the reader's own, so no edit reaches the log.

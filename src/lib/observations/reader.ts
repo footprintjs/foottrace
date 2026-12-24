@@ -23,7 +23,14 @@ const result = (
 const absent = (code: ObservationGap['code']): ObservationEvidence =>
   result('not-collected', 'unmatched', noRows, [Object.freeze({ code })]);
 
-/** Read typed observations beside existing logs; collection completeness is never authenticity or causation. */
+/**
+ * Reads such a list. It tells you what was reported, and never that it is true.
+ *
+ * Read typed observations beside existing logs; collection completeness is never authenticity or causation.
+ *
+ * @param stored What `readStoredRecord()` gave you.
+ * @param request Which list, and what it must be about.
+ */
 export function readObservationRecord(stored: StoredRecord, request: ObservationReadRequest): ObservationEvidence {
   let address, subject, limits;
   try {

@@ -190,10 +190,15 @@ function result(value: unknown, budget: Budget): RequirementResult {
 }
 
 /**
+ * Reads your own list of checks: what an answer needs, what was found, and what is still open. It checks the form,
+ * and not whether it is true.
+ *
  * Atomically project detached, frozen reference-only records. This is structural admission only.
  * The host must authenticate producers, resolve authorized artifacts, verify current query/run/scope and
  * domain validity, and enforce every unresolved affects reference before rendering any factual claim.
  * Identifier grammar does not classify secrets; producers must supply non-secret identifiers only.
+ *
+ * @param value The list, as it came from the file.
  */
 export function readRequirementResults(value: unknown): readonly RequirementResult[] {
   const budget: Budget = { left: REQUIREMENT_RESULT_LIMITS.fields, characters: REQUIREMENT_RESULT_LIMITS.characters };

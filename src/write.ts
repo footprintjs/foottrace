@@ -28,6 +28,8 @@
  * (test/architecture/layering.test.ts). Its names and the bytes they write are promised under the
  * record fixtures' re-pin policy (test/fixtures/README.md): a refactor never moves a byte.
  *
+ * @module foottrace/write
+ *
  * @example
  * ```typescript
  * import { EventLog, RecordFrame, SharedMemory } from 'foottrace/write';

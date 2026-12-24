@@ -109,12 +109,24 @@ export interface RunEvidenceUnread {
 
 /** Everything one read of a run's stored logs can say about why it went as it did. */
 export interface RunEvidence {
+  /** Each decision that was made: what it chose, and the rules that it looked at. */
   readonly decisions: EvidenceChannel<StoredDecision>;
+  /** Where the run stopped early, and why: a step said so, it waits for an answer, or it failed. */
   readonly stops: EvidenceChannel<StoredStop>;
+  /** What each step had read, by name. */
   readonly reads: EvidenceChannel<StoredReads>;
+  /** What the writer marked as worth a look, for each step. */
   readonly attention: EvidenceChannel<StoredMarks>;
+  /** Every step, and the one that led to it. */
   readonly stages: EvidenceChannel<StoredStage>;
+  /** Which flows inside this run had not come to their end, for example because the program died. */
   readonly running: EvidenceChannel<StoredRunningSubflow>;
+  /**
+   * Which decision let this step run. When the record cannot tell, the answer says so.
+   *
+   * @param id The id of the step, such as `load#4`.
+   */
   control(id: string): RunControl;
+  /** What was in the file and could not be read, and why. */
   readonly unread: readonly RunEvidenceUnread[];
 }

@@ -72,47 +72,79 @@ export interface StoredNote {
   readonly data: Meta;
 }
 
-/** One log read back from a sink's entries. */
+/**
+ * One run, or one flow inside a run, read back from its entries.
+ *
+ * One log read back from a sink's entries.
+ */
 export interface StoredLog {
-  /** Which log this is: the run leg that owned it and the mounts it sits under (root: `drillPath: []`). */
+  /**
+   * Which run it is, or which flow inside a run: `{ logRunId, drillPath }`.
+   *
+   * Which log this is: the run leg that owned it and the mounts it sits under (root: `drillPath: []`).
+   */
   readonly address: LogAddress;
-  /** The fold base the `opened` entry carried; ABSENT when no readable `opened` entry was stored. */
+  /**
+   * What was there before the first step.
+   *
+   * The fold base the `opened` entry carried; ABSENT when no readable `opened` entry was stored.
+   */
   readonly initialState?: Record<string, unknown>;
   /**
+   * The entries of the record, one for each step, in their order.
+   *
    * The bundles, each at its own index (`bundle.idx`). An index with no readable bundle holds an empty
    * stand-in (it belongs to no stage and carries nothing) and is named in {@link gaps} — check `gaps`
    * before a causal query, which takes the bundles as they are; fold {@link source}, not this, so the
    * fold reports them.
    */
   readonly commitLog: readonly CommitBundle[];
-  /** Every index of {@link commitLog} that holds no readable bundle, with why — empty when the log is whole. */
+  /**
+   * Which entries are missing, and why. Empty when all of them are here.
+   *
+   * Every index of {@link commitLog} that holds no readable bundle, with why — empty when the log is whole.
+   */
   readonly gaps: readonly LogGap[];
   /**
+   * What was written down beside the entries, in order.
+   *
    * The notes, in arrival order. A store that delivers an entry twice as two copies repeats its note:
    * payloads are never compared (the very same object twice is listed in `unread` instead).
    */
   readonly notes: readonly StoredNote[];
   /**
+   * `true` when the run came to its end and every entry is here. `false` when it was cut off.
+   *
    * `true` when a `closed` entry covers every stored commit and the reader read the log whole: the
    * writer said it ended. `false` for a log that never closed — a crashed run, or one still going —
    * for one that went on after its last close, and for one the reader did not read whole (a limit
    * cut it, or reading stopped at the `entries` limit — see `StoredRecord.unread`).
    */
   readonly complete: boolean;
-  /** How the covering `closed` entry said the log ended; ABSENT while the log is not complete. */
+  /**
+   * How it ended: `'ok'`, `'failed'` or `'paused'`. It is there only when `complete` is `true`.
+   *
+   * How the covering `closed` entry said the log ended; ABSENT while the log is not complete.
+   */
   readonly outcome?: LogOutcome;
   /**
+   * What the writer said about the run, at its beginning and at its end.
+   *
    * What the writer put on the `opened` entry and on the covering `closed` entry (present only while
    * the log is complete) — opaque, never merged.
    */
   readonly meta: { readonly opened?: Meta; readonly closed?: Meta };
   /**
+   * The stored entries of this run themselves, in the order they came.
+   *
    * The entries this log was read from, in arrival order, as stored — the evidence the rest is read
    * from (each entry's `at`, every `closed` entry). An entry listed in `StoredRecord.unread` is not
    * here. A commit's bundle is the stored row: {@link gaps} names one that is not a readable bundle.
    */
   readonly entries: readonly RecordEntry[];
   /**
+   * The run as `timeTravel()` and `stateAt()` take it. Where an entry is missing, they say so.
+   *
    * The log as `timeTravel` and `stateAt` read it: `{ commitLog, initialState?, subflowResults? }`. A
    * gap is a row the fold refuses with the same reason {@link gaps} gives (`skipped`), so a fold that
    * crosses one says so. `subflowResults` holds every stored mount log of the run leg — this one too,
@@ -527,16 +559,20 @@ function mountsOf(groups: readonly ReadGroup[]): Record<string, unknown> | undef
 }
 
 /**
+ * Reads the stored entries back, also those of a run that never ended. What it could not read is in `unread`.
+ *
  * Read a sink's stored entries back into logs.
  *
  * Bounded on untrusted input: no recursion, no payload walk, work per entry bounded by the address
  * limits, at most `limits.missingCommits` gap rows across the record, and at most `limits.entries`
  * entries read — whatever a limit stops is listed in `unread` by name.
  *
- * @param entries What a `RecordSink` stored (`memorySink().entries`, or entries parsed back from a
+ * @param entries The stored entries, in the order they were written. Each one is checked, so parsed JSON is fine. What a `RecordSink` stored (`memorySink().entries`, or entries parsed back from a
  *   file or a table), in the order they were written — typed `unknown` because stored entries come
  *   back unvalidated; each is checked here.
- * @param limits Raise a default to read a larger record ({@link StoredRecordLimits}).
+ * @param limits Larger limits, for a very large record.
+ *
+ *   Raise a default to read a larger record ({@link StoredRecordLimits}).
  * @returns Every log by address, the run-leg roots, and every entry not read into a log.
  * @throws RangeError when a limit is not a non-negative integer or `Infinity`; TypeError when
  *   `entries` is not iterable; whatever the input's own iterator throws. Never for an entry that is

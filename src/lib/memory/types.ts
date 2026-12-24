@@ -113,31 +113,39 @@ export interface UnchangedSet {
   readonly derivation?: Derivation;
 }
 
-/** The atomic bundle produced by TransactionBuffer.commit(). */
+/**
+ * One entry of the record: which step it was, and what it changed.
+ *
+ * The atomic bundle produced by TransactionBuffer.commit().
+ */
 export interface CommitBundle {
-  /** Auto-assigned step index (set by EventLog.record). */
+  /** Its position in the record, from 0 (set by `EventLog.record`). */
   idx?: number;
-  /** Human-readable stage name. */
+  /** The name of the step, for people. */
   stage: string;
-  /** Stable stage identifier (matches spec node id). */
+  /** The id of the step, the same each time it runs (matches the node id of the spec). */
   stageId: string;
-  /** Unique per-execution-step identifier. Format: [subflowPath/]stageId#executionIndex */
+  /** The id of this one run of the step, such as `load#4`. Format: [subflowPath/]stageId#executionIndex */
   runtimeStageId: string;
-  /** Chronological write log for deterministic replay. */
+  /** Each write in its order: which value, how, and what the step had read before it, when that was kept. */
   trace: TraceEntry[];
   /**
+   * The writes that changed nothing, when the writer kept them.
+   *
    * Opt-in evidence beside the change rows. An empty list covers a commit
    * without equal assignments. Null withholds unsafe or incomplete evidence.
    * Absence gives no coverage. Replay and change queries use only the trace.
    */
   unchangedSets?: readonly UnchangedSet[] | null;
-  /** Paths that should be redacted in UI (sensitive data). */
+  /** The paths of the values that are hidden. The entry holds `REDACTED` in their place. */
   redactedPaths: string[];
-  /** Hard overwrite patches. */
+  /** The values that were replaced, each with its new one. */
   overwrite: MemoryPatch;
-  /** Deep merge patches. */
+  /** What was added to values that were there already. */
   updates: MemoryPatch;
   /**
+   * What the step used that leaves no read in the record: its input, its environment, or a read without a note.
+   *
    * RFC-003 D2 honesty markers — untracked read paths this stage consumed
    * (see {@link UntrackedSource}). ABSENT when the stage used none, so
    * charts that never touch those paths keep byte-identical commit logs.
@@ -146,9 +154,15 @@ export interface CommitBundle {
    * values smuggled through JS closures are undetectable.
    */
   untrackedSources?: ReadonlyArray<UntrackedSource>;
-  /** Public outside-input evidence stamped on the execution's first bundle. */
+  /**
+   * The names of what the step took from outside, such as a call to a service.
+   *
+   * Public outside-input evidence stamped on the execution's first bundle.
+   */
   outsideInputs?: OutsideInputs;
   /**
+   * The tags of the step. `tagStops()` looks for them.
+   *
    * Declared tags (9.21.0) — the names the author put on this stage at build
    * time (`FlowChartBuilder.tag` / `options.tags`), stamped here by the
    * traverser so a stored recording carries its own milestones without a
@@ -164,6 +178,8 @@ export interface CommitBundle {
    */
   tags?: readonly string[];
   /**
+   * Only on a second entry of the same step: why there is one.
+   *
    * Which CONTINUATION of a stage's execution this bundle is (9.39.0) —
    * stamped by the WRITER. THE LAW: the FIRST bundle per `runtimeStageId` is
    * the stage's own and carries NO `phase`; only a bundle after it can:
@@ -183,6 +199,8 @@ export interface CommitBundle {
    */
   phase?: CommitPhase;
   /**
+   * How many entries the record had at the first read of this step. Only for a step that ran beside others.
+   *
    * How many commits the log held at the EARLIEST moment one of this step's reads saw — stamped by
    * the writer (`RecordFrame`). A read answered from the view the step pinned saw the moment the view
    * was pinned; a read of live state saw the moment it was made. ABSENT when the step read nothing,
@@ -201,6 +219,8 @@ export interface CommitBundle {
    */
   beganAt?: number;
   /**
+   * How many entries the record had at the last read of this step. Only when there were more than at the first one.
+   *
    * How many commits the log held at the LATEST moment one of this step's reads saw. Present only
    * together with `beganAt` and only when greater: a read of the step saw state as it stood after
    * another step had committed. Commits `beganAt` to `sawUntil - 1` are the step's READ WINDOW: the
@@ -212,6 +232,9 @@ export interface CommitBundle {
    */
   sawUntil?: number;
   /**
+   * How many entries the record had when this step took its view of the state. Only for a step that ran beside
+   * others.
+   *
    * How many commits the log held when the step's VIEW of state was pinned — stamped by the writer
    * (`RecordFrame`) on a bundle that holds a `set` row it built on that view
    * (`TraceEntry.builtOnView`), and only when another step committed between that moment and this

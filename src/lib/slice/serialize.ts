@@ -45,10 +45,14 @@ import type {
 import { shownPath } from '../record-paths/codec.js';
 
 /**
+ * The answer as plain data, to save it or to send it. Each step is in it once.
+ *
  * Flat, JSON-safe projection: every DAG node exactly once (keyed by
  * runtimeStageId), edges as id references. Linear in node count — safe to
  * persist, send, or feed to structured consumers. Lossless for everything
  * except the in-memory object graph itself (rebuild adjacency from `edges`).
+ *
+ * @param slice The answer of `sliceForKey()`.
  */
 export function sliceToJSON(slice: VariableSlice): SliceJSON {
   const out: SliceJSON = {
@@ -102,6 +106,8 @@ export function sliceToJSON(slice: VariableSlice): SliceJSON {
 }
 
 /**
+ * The answer as short text, for a person or for an AI. It also says where the answer may be incomplete.
+ *
  * One bounded string for LLM triage tools (the `traceToolpack` consumption
  * pattern: tools return plain strings, never recursive objects). Wraps
  * `formatCausalChain` (which is budget-bounded by causalChain's
@@ -114,6 +120,8 @@ export function sliceToJSON(slice: VariableSlice): SliceJSON {
  *   explicit "⚠ reads were not recorded" instead of silently showing an
  *   anchor with no dependencies,
  * - truncation footers pass through from formatCausalChain.
+ *
+ * @param slice The answer of `sliceForKey()`.
  */
 export function formatSlice(slice: VariableSlice): string {
   const lines: string[] = [];
@@ -186,6 +194,8 @@ function nodeHeadline(node: ForwardNode): string {
 }
 
 /**
+ * The answer as plain data, to save it or to send it.
+ *
  * Flat, JSON-safe projection of a {@link ForwardSlice} — the forward twin of
  * {@link sliceToJSON}, linear in node count.
  *
@@ -194,6 +204,8 @@ function nodeHeadline(node: ForwardNode): string {
  * node is a (key, write) pair, so ONE stage that wrote two keys owns two
  * nodes and a runtimeStageId cannot key the map. Never parse the ids — join
  * on `runtimeStageId` / `commitIdx` / `key`, which every node carries.
+ *
+ * @param slice The answer of `forwardSliceForKey()`.
  */
 export function forwardSliceToJSON(slice: ForwardSlice): ForwardSliceJSON {
   const out: ForwardSliceJSON = {
@@ -277,6 +289,11 @@ const FED_WORDS: Record<FedBasis, string> = {
   'built-on-view': '[exact, built on the view]',
 };
 
+/**
+ * The answer as short text, for a person or for an AI. It also says where the answer may be incomplete.
+ *
+ * @param slice The answer of `forwardSliceForKey()`.
+ */
 export function formatForwardSlice(slice: ForwardSlice): string {
   const lines: string[] = [];
   const anchor = slice.before !== undefined ? ` (as of before commit ${slice.before})` : '';
@@ -333,9 +350,13 @@ export function formatForwardSlice(slice: ForwardSlice): string {
 const MOMENTS_RENDERED = 60;
 
 /**
+ * The list as short text, for a person or for an AI. When it leaves something out, it says so.
+ *
  * One bounded string for a {@link KeyTimeline} — the LLM/human projection.
  * (The timeline's JSON needs no helper: it is already flat and JSON-safe —
  * see the file header.) Truncation is stated, never silent.
+ *
+ * @param timeline The answer of `keyTimeline()`.
  */
 export function formatTimeline(timeline: KeyTimeline): string {
   const lines: string[] = [];

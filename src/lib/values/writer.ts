@@ -17,8 +17,12 @@ import type {
 } from './types.js';
 
 /**
+ * Stores each value once, under a short name that is made from its content.
+ *
  * One record's bounded dictionary. The caller explicitly supplies its inline serving/redaction law.
  * Admission owns a complete served JSON snapshot before crypto. No original value or exception text is retained.
+ *
+ * @param options What to hide before anything is stored, and how much the table may hold.
  */
 export function createValueTable(options: ValueTableOptions): ValueTableWriter {
   const fields = valueFields(options, ['redact', 'limits'], ['redact'], 'invalid-options');

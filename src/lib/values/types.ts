@@ -52,17 +52,34 @@ export interface ValueTableLimits {
   readonly digestTimeoutMs: number;
 }
 export interface ValueTableOptions {
-  /** The SAME serving/redaction law used for inline values. Called before admission or hashing. */
+  /**
+   * Your function that takes out what must not be stored. It gets each value first.
+   *
+   * The SAME serving/redaction law used for inline values. Called before admission or hashing.
+   */
   readonly redact: (value: unknown) => unknown;
+  /** How much the table may hold. Without it, `VALUE_TABLE_DEFAULTS`. */
   readonly limits?: Partial<ValueTableLimits>;
 }
 export type ValueWriteResult =
   | { readonly status: 'stored'; readonly reference: ValueReference; readonly reused: boolean }
   | { readonly status: 'omitted'; readonly reason: ValueOmissionReason };
 export interface ValueTableWriter {
+  /**
+   * Puts a value into the table. The answer is its short name, or the reason why it was left out.
+   *
+   * @param label A word or two that tell people what it is.
+   * @param value The value, as plain data.
+   */
   intern(label: string, value: unknown): Promise<ValueWriteResult>;
   snapshot(): ValueTableSnapshot;
-  /** Only completed writes are included; pending counts disclose an unfinished export. Payload stays caller-owned. */
+  /**
+   * Puts your record and the table into one object, ready for `JSON.stringify()`.
+   *
+   * Only completed writes are included; pending counts disclose an unfinished export. Payload stays caller-owned.
+   *
+   * @param record Your record, with the short names in the places of the values.
+   */
   record<T>(record: T): ValueRecord<T>;
 }
 export interface ValueTableReader {
