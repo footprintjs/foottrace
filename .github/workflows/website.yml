@@ -1,13 +1,13 @@
 name: Website
 
-# Builds the website (docs-site/) and checks it: what its pages say about the recorded runs is compared with them, and each link
-# from page to page is followed.
+# Builds the website (docs-site/) and checks it: what its pages say about the recorded runs is compared with them, each option of
+# the API needs a sentence in the code, and each link from page to page is followed.
 # It is published when the site itself changes on main, and when a release lands there (a release changes CHANGELOG.md).
 # A change of the library alone waits for its release, because the pages describe what a reader can install. A change of the
 # site takes the guides with it as they are on main.
 on:
   pull_request:
-    paths: ['docs-site/**', 'docs/**', 'src/**', 'package.json', '.github/workflows/website.yml']
+    paths: ['docs-site/**', 'docs/**', 'src/**', 'examples/**', 'package.json', 'typedoc.json', '.github/workflows/website.yml']
   push:
     branches: [main]
     paths: ['docs-site/**', 'CHANGELOG.md', '.github/workflows/website.yml']
@@ -38,6 +38,8 @@ jobs:
       - run: npm install -g npm@11.19.0
       - name: Install the library's tools and the site
         run: npm ci && npm ci --prefix docs-site
+      - name: Read the comments and the types of the library
+        run: npm run docs
       - name: Compare the pages with the runs
         run: npm test --prefix docs-site
       - name: Build the pages and follow their links

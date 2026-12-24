@@ -1,0 +1,63 @@
+---
+/** The page of one feature: its picture, its code, a real answer, its API, and where to read on. */
+import './feature.css';
+import { Code } from 'astro:components';
+import { region } from '../code.ts';
+import Pause from '../night/Pause.astro';
+import Shot from '../shots/Shot.astro';
+import { cardOf } from 'footprint-docs';
+import Card from 'footprint-docs/starlight/Card.astro';
+import { reference } from '../reference.ts';
+import { FEATURES, groundOf, hrefOf, shotOf, type Feature } from './list.ts';
+import Tracks from './Tracks.astro';
+interface Props { feature: Feature }
+const { feature } = Astro.props;
+const { slug, name, what, group, api, deeper } = feature;
+const shot = shotOf(feature);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+/** Each feature has a small program of its own. It runs while the site is built. */
+const file = `./samples/${slug}.ts`;
+const sample = import.meta.glob<{ answer: { title: string; lines: string[] } }>('./samples/*.ts')[file];
+const text = import.meta.glob<string>('./samples/*.ts', { query: '?raw', import: 'default' })[file];
+if (!sample || !text) throw new Error(`The feature “${name}” has no code. Write ${file}.`);
+const code = region(await text(), 'code');
+const { answer } = await sample();
+
+const others = FEATURES.filter((one) => one.group === group);
+const at = others.findIndex((one) => one.slug === slug);
+---
+
+<div class="not-content feature" style={`--ground:${groundOf(feature)}`} data-film-page>
+  <header data-tile>
+    {shot ? <Shot name={shot} /> : <Tracks />}
+    <div>
+      <p class="crumb"><a href={`${base}/features/`}>Features</a> · {group} · {at + 1} of {others.length}</p>
+      <p class="title" aria-hidden="true">{name}</p>
+      <p>{what}</p>
+      {shot && <Pause />}
+    </div>
+  </header>
+
+  <h2>Write it</h2>
+  <div class="card code"><Code {code} lang="ts" theme="css-variables" /></div>
+
+  <h2>{answer.title}</h2>
+  <div class="card answer"><pre>{answer.lines.map((line) => <span style={`--in:${/^ */.exec(line)![0].length}ch`}>{line.trimStart()}</span>)}</pre></div>
+
+  <h2>Its API, and what each option means</h2>
+  {api.map((one) => <Card card={cardOf(one, reference())} />)}
+
+  <h2>Go deeper</h2>
+  <ul class="deeper">{deeper.map(([title, path]) => <li><a href={`${base}/${path}`}>{title}</a></li>)}</ul>
+
+  <h2 data-pagefind-ignore>{group}</h2>
+  <ul class="chips" data-pagefind-ignore>
+    {others.map((one) => <li><a href={hrefOf(one)} style={`--ground:${groundOf(one)}`} aria-current={one.slug === slug ? 'page' : undefined}>{one.name}</a></li>)}
+  </ul>
+</div>
+
+<script>
+  import { play } from '../shots/play.ts';
+  play(document);
+</script>

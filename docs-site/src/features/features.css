@@ -43,6 +43,11 @@
 .tile details {
   margin-top: 0.6rem;
 }
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.4rem;
+}
 .more a {
   font-weight: 600;
 }

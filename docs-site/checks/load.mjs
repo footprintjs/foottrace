@@ -1,7 +1,7 @@
 /** Loads a module of the site. As on the site, `foottrace` is the source of this repository and not a published copy. */
 import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -12,6 +12,8 @@ export async function bundle(path, changes = {}) {
     name: 'files',
     setup({ onLoad, onResolve }) {
       onResolve({ filter: /\?raw$/ }, ({ path: file, resolveDir }) => ({ path: `${resolveDir}/${file.slice(0, -4)}`, namespace: 'raw' }));
+      // It looks for the guides from its own place, so it stays there.
+      onResolve({ filter: /repo-docs\.mjs$/ }, ({ path: file, resolveDir }) => ({ path: pathToFileURL(resolve(resolveDir, file)).href, external: true }));
       onLoad({ filter: /./, namespace: 'raw' }, async ({ path: file }) => ({ contents: await readFile(file, 'utf8'), loader: 'text' }));
       onLoad({ filter: /\.json$/ }, async ({ path: file }) => {
         const data = JSON.parse(await readFile(file, 'utf8'));

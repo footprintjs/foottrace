@@ -1,0 +1,24 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/index.ts",
+    "src/write.ts",
+    "src/cause.ts",
+    "src/metadata.ts",
+    "src/values.ts",
+    "src/prov.ts",
+    "src/paths.ts",
+    "src/canonical-json.ts"
+  ],
+  "entryPointStrategy": "resolve",
+  "sortEntryPoints": false,
+  "json": "api-docs.json",
+  "name": "foottrace",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeProtected": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "includeVersion": true,
+  "suppressCommentWarningsInDeclarationFiles": true
+}

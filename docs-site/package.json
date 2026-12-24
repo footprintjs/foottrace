@@ -13,6 +13,7 @@
     "@astrojs/mdx": "^8.0.3",
     "@astrojs/starlight": "^0.42.5",
     "astro": "^7.4.7",
+    "footprint-docs": "https://github.com/footprintjs/footprint-docs/releases/download/v0.1.0/footprint-docs-0.1.0.tgz",
     "three": "^0.187.0"
   },
   "devDependencies": {
