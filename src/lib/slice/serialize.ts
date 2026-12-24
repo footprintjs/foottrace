@@ -106,7 +106,8 @@ export function sliceToJSON(slice: VariableSlice): SliceJSON {
 }
 
 /**
- * The answer as short text, for a person or for an AI. It also says where the answer may be incomplete.
+ * The answer as short text, for a person or for an AI. When `keysRead` knows nothing of a step, it cannot say so. It
+ * names what a step took from outside, and says when a limit cut the way.
  *
  * One bounded string for LLM triage tools (the `traceToolpack` consumption
  * pattern: tools return plain strings, never recursive objects). Wraps

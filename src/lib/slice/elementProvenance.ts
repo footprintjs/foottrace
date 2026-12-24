@@ -79,7 +79,7 @@ function birthOf(index: number, touch: Touch, basis: AttributionBasis, value: un
 }
 
 /**
- * For each item of a list: which step put it there.
+ * For each item of a list: which step put it there. Its `basis` says how sure that is.
  *
  * Element-level provenance for one array-valued key: fold the key's commits
  * and return index-aligned birth records for every element.

@@ -139,7 +139,7 @@ export interface RecordSink {
    */
   note(entry: { readonly address: LogAddress; readonly at: number; readonly kind: string; readonly data: Meta }): void;
   /**
-   * The run has ended. The entry says how.
+   * The run has ended, or it paused. The entry says which.
    *
    * The log at `address` closed with `outcome`, holding `commits` bundles.
    */

@@ -206,13 +206,13 @@ export class EventLog {
   constructor(
     initialMemory: any,
     options?: {
-      /** Where each entry goes as soon as it lands, for example into a file. Without one, the record is in memory only. */
+      /** Where each entry goes as soon as it lands, for example into a file. The other options need it. Without options, the record is in memory only. */
       readonly sink: RecordSink;
       /** Which run it is: `{ logRunId, drillPath: [] }`. You choose the id. */
       readonly address: LogAddress;
       /** What you want to say about the run. It goes out with the first entry. */
       readonly meta?: Meta;
-      /** `{ reads: 'keys' }` says that this log also keeps decisions, and what each step read. `readRunEvidence()` needs it. */
+      /** `{ reads: 'keys' }` says that you also give it what each step read, and its decisions with `noteRun()`. `readRunEvidence()` needs it. */
       readonly collects?: Pick<LogCollects, 'reads'>;
     },
   ) {

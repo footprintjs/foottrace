@@ -37,7 +37,10 @@ export interface RecordScope {
    * Optional value-free checks that cite an input to a recorded output.
    */
   readonly sourceLinks?: RecordSourceLinks;
-  /** What each step had read: its id, and the names. Not needed when each write names what was read before it. */
+  /**
+   * What each step had read: its id, and the names. Needed for a decision that writes nothing, and when the writes do not
+   * name what was read before them.
+   */
   readonly reads?: Readonly<Record<string, readonly string[]>>;
   /**
    * What each decision looked at, by the id of its step.

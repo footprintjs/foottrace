@@ -12,10 +12,11 @@ const commits = night.commitLog.map((commit, commitIndex) => ({
   runtimeStageId: commit.runtimeStageId,
   trace: commit.trace.map((row, traceIndex) => ({
     path: row.path,
-    reads: {
-      kind: 'per-write', keys: row.readKeys ?? [],
+    // No list kept is not "read nothing".
+    ...(row.readKeys && { reads: {
+      kind: 'per-write', keys: row.readKeys,
       before: { commitIndex, traceIndex },
-    },
+    } }),
   })),
 }));
 const scope = { sourceId: 'night', runId: '1', invocationId: '1' };

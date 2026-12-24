@@ -198,9 +198,16 @@ test('the programs show what their pages say', () => {
   assert.match(told('plain-data'), /true$/);
   assert.match(told('store-each-value-once'), /reused: false[^]*reused: true[^]*the same text: true/);
   assert.match(told('share-it-without-its-values'), /First sled → sled[^]*complete: false/);
-  assert.match(told('hand-it-to-other-tools'), /'prov:wasGeneratedBy'/);
+  assert.match(told('hand-it-to-other-tools'), /'prov:wasGeneratedBy'[^]*complete: false\n- /);
   const [, less, more] = /(\d+) instead of (\d+)/.exec(told('store-each-value-once'));
   assert.ok(Number(less) < Number(more));
+});
+
+test('a program that a reader copies does not turn "not kept" into "none"', async () => {
+  // A writer keeps what was read before each write only when it is asked to.
+  const without = (run) => { for (const { trace } of run.record.commitLog) for (const row of trace) delete row.readKeys; };
+  const { lines } = (await load('src/by-feature/samples/share-it-without-its-values.ts', { 'night.json': without })).answer;
+  assert.match(lines.join('\n'), /reads-unknown/);
 });
 
 test('what must stay out of an answer is not in it', () => {

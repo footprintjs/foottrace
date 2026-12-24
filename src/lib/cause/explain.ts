@@ -17,8 +17,8 @@ import { sourceLinkPage } from './sourceLinks/page.js';
 import { admitRanking, admitRootRanking } from './ranking.js';
 
 /**
- * Goes back from one value to the first marked step that led to it, and forward to all that came of it. It says how
- * sure it is.
+ * Goes back from one value to the first marked step that led to it, and forward to what came of it. When it is not sure
+ * which one it is, `alternatives` has all it found.
  *
  * Read-only deterministic cause localisation and impact. No inference from timestamps or structural ancestry.
  *
@@ -128,12 +128,13 @@ export async function explain(graph: CauseGraph, nodeId: NodeId, options: Explai
 }
 
 /**
- * The marked steps that a graph knows, as places to begin.
+ * Goes forward from the steps that you name in `nodeIds`, and gives back each marked one that it comes to.
  *
  * Discover only bounded host seeds; this is not a global scan of arbitrary storage.
  *
  * @param graph The graph that `createRecordGraph()` made, or one of your own.
- * @param options Limits, and the steps to look at when you do not want all of them.
+ * @param options The steps to begin at, `nodeIds`, and limits. A graph of `createRecordGraph()` has no such steps of its
+ *   own, so without them the list is empty, and says `not-collected`.
  */
 export async function attentionList(
   graph: CauseGraph,

@@ -97,7 +97,7 @@ export interface KeyTimelineOptions {
 }
 
 /**
- * Every time that a value was written or read, in order, with the step that did it.
+ * Each step that changed a value or read it, in order.
  *
  * The life of one key as a chronological list of writes and reads.
  *

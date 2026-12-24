@@ -127,7 +127,7 @@ export interface CommitBundle {
   stageId: string;
   /** The id of this one run of the step, such as `load#4`. Format: [subflowPath/]stageId#executionIndex */
   runtimeStageId: string;
-  /** Each write in its order: which value, how, and what the step had read before it, when that was kept. */
+  /** Each change in its order: which value, how, and what the step had read before it, when that was kept. */
   trace: TraceEntry[];
   /**
    * The writes that changed nothing, when the writer kept them.
@@ -139,12 +139,13 @@ export interface CommitBundle {
   unchangedSets?: readonly UnchangedSet[] | null;
   /** The paths of the values that are hidden. The entry holds `REDACTED` in their place. */
   redactedPaths: string[];
-  /** The values that were replaced, each with its new one. */
+  /** The values that were set, each with its new value. With `commitValues: 'delta'`, only the new items of a list that grew. */
   overwrite: MemoryPatch;
-  /** What was added to values that were there already. */
+  /** What was merged into a value, in place of setting it. */
   updates: MemoryPatch;
   /**
-   * What the step used that leaves no read in the record: its input, its environment, or a read without a note.
+   * What the step used that leaves no read in the record, as its writer marked it: its input, its environment, or a read
+   * without a note.
    *
    * RFC-003 D2 honesty markers — untracked read paths this stage consumed
    * (see {@link UntrackedSource}). ABSENT when the stage used none, so
@@ -199,7 +200,7 @@ export interface CommitBundle {
    */
   phase?: CommitPhase;
   /**
-   * How many entries the record had at the first read of this step. Only for a step that ran beside others.
+   * The reads of this step saw the state after so many entries, or a later one. Only for a step that ran beside others.
    *
    * How many commits the log held at the EARLIEST moment one of this step's reads saw — stamped by
    * the writer (`RecordFrame`). A read answered from the view the step pinned saw the moment the view
@@ -219,7 +220,7 @@ export interface CommitBundle {
    */
   beganAt?: number;
   /**
-   * How many entries the record had at the last read of this step. Only when there were more than at the first one.
+   * The latest state that a read of this step saw: the one after so many entries. Only when it is later than `beganAt`.
    *
    * How many commits the log held at the LATEST moment one of this step's reads saw. Present only
    * together with `beganAt` and only when greater: a read of the step saw state as it stood after

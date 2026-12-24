@@ -292,6 +292,7 @@ export interface CausalChainOptions {
   weigh?: EdgeWeigher;
   /**
    * With `'per-write'`, only what a step had read before it wrote the value counts, and not all that the step read.
+   * `sliceForKey()` does so by itself.
    *
    * #P1 — how a node's expansion read-set is derived:
    *

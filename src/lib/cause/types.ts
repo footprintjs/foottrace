@@ -4,6 +4,7 @@ export type { AttentionReason, GapCode } from '../evidence/codes.js';
 
 /** Names and evidence references only. No state values, messages, credentials or business payloads. */
 export type NodeId = string;
+/** What kind of mark it is, such as `'error'` or `'timeout'`. It may be a word of your own. */
 export type AttentionKind =
   | 'error'
   | 'unknown-effect'
@@ -14,6 +15,7 @@ export type AttentionKind =
   | 'not-collected'
   | 'outlier'
   | (string & {});
+/** A mark on a step: what looked wrong there, and what shows it. */
 export interface Attention {
   readonly kind: AttentionKind;
   readonly reason: AttentionReason;
@@ -133,6 +135,7 @@ export interface TraversalLimits {
   /** How often it asks the graph, at most. Without it, 1,000 times for the whole question. */
   readonly maxCalls?: number;
 }
+/** How far one question may go, and how long it may take. */
 export interface WalkLimits extends TraversalLimits {
   /** How long it may take, in milliseconds. Without it, 1,000. */
   readonly timeoutMs?: number;
@@ -187,7 +190,10 @@ export interface ExplainOptions extends WalkLimits {
   /** Your own order for the steps that something came to. */
   readonly rankImpact?: ImpactStrategy;
 }
+/** Options for `attentionList()`. */
 export interface AttentionListOptions extends WalkLimits {
+  /** Stops the question when you abort it. */
   readonly signal?: AbortSignal;
+  /** The steps to begin at. A graph of `createRecordGraph()` has none of its own. */
   readonly nodeIds?: readonly NodeId[];
 }

@@ -10,7 +10,7 @@ import {
 const { commitLog } = night;
 const reads = keysReadFromMap(night.reads);
 
-// Everything that happened to the sled
+// Who changed the sled, and who read it
 const life = keyTimeline(commitLog, 'sled', reads);
 console.log(formatTimeline(life));
 

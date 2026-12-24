@@ -100,7 +100,8 @@ export interface StoredLog {
    */
   readonly commitLog: readonly CommitBundle[];
   /**
-   * Which entries are missing, and why. Empty when all of them are here.
+   * Which entries are missing, and why, as far as the record can tell. When it was cut off, it cannot tell what was
+   * lost at the end.
    *
    * Every index of {@link commitLog} that holds no readable bundle, with why — empty when the log is whole.
    */
@@ -113,7 +114,8 @@ export interface StoredLog {
    */
   readonly notes: readonly StoredNote[];
   /**
-   * `true` when the run came to its end and every entry is here. `false` when it was cut off.
+   * `true` when the writer said that the run ended or paused. It does not say that every entry is here: {@link gaps}
+   * does. `false` when the run was cut off, or still goes on.
    *
    * `true` when a `closed` entry covers every stored commit and the reader read the log whole: the
    * writer said it ended. `false` for a log that never closed — a crashed run, or one still going —
@@ -559,7 +561,8 @@ function mountsOf(groups: readonly ReadGroup[]): Record<string, unknown> | undef
 }
 
 /**
- * Reads the stored entries back, also those of a run that never ended. What it could not read is in `unread`.
+ * Reads the stored entries back, also those of a run that never ended. What it could not read is in `unread`, or in
+ * the `gaps` of its run.
  *
  * Read a sink's stored entries back into logs.
  *
@@ -567,9 +570,10 @@ function mountsOf(groups: readonly ReadGroup[]): Record<string, unknown> | undef
  * limits, at most `limits.missingCommits` gap rows across the record, and at most `limits.entries`
  * entries read — whatever a limit stops is listed in `unread` by name.
  *
- * @param entries The stored entries, in the order they were written. Each one is checked, so parsed JSON is fine. What a `RecordSink` stored (`memorySink().entries`, or entries parsed back from a
- *   file or a table), in the order they were written — typed `unknown` because stored entries come
- *   back unvalidated; each is checked here.
+ * @param entries The stored entries, in the order they were written. Each one is checked, so parsed JSON is fine.
+ *
+ *   What a `RecordSink` stored (`memorySink().entries`, or entries parsed back from a file or a table) —
+ *   typed `unknown` because stored entries come back unvalidated.
  * @param limits Larger limits, for a very large record.
  *
  *   Raise a default to read a larger record ({@link StoredRecordLimits}).

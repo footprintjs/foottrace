@@ -70,7 +70,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Walk back and forward', 'guides/walk-back/']],
   },
   {
-    slug: 'follow-one-value', name: 'Follow one value', what: 'Everything that happened to it, in order: who wrote it, who read it, and what it was after each step.', group: 'Ask a record', look: '#3f7f86',
+    slug: 'follow-one-value', name: 'Follow one value', what: 'What the record has of it, in order: who changed it, who read it, and what it was after each step.', group: 'Ask a record', look: '#3f7f86',
     api: [
       { call: 'keyTimeline()', of: ['KeyTimelineOptions'] },
       { call: 'formatTimeline()' },
