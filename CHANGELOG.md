@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.3 — 2026-12-24
+
+### Documentation
+
+- The comments of the functions and options that the docs show begin with a plain sentence about what they do, so an editor shows it first. No behavior changes.
+
 ## 4.6.2 — 2026-12-22
 
 ### Documentation
