@@ -54,6 +54,8 @@ function edgeOf(candidate: unknown): ControlDependency | undefined {
 }
 
 /**
+ * Which decision led to a step, from a list that you kept. With it, the way back goes through the decisions too.
+ *
  * The control lookup `causalChain` (and `sliceForKey`) take as `controlDeps`, over a saved control map:
  * a plain object from a step's `runtimeStageId` to `{ deciderId, label? }`, the shape a control
  * recorder saves.
@@ -78,6 +80,7 @@ function edgeOf(candidate: unknown): ControlDependency | undefined {
  * (a gap, not an error), and the walk links the decider the map names without asking whether it ran
  * before the step.
  *
+ * @param map For each step its id, and the decision that led to it: `{ deciderId, label }`.
  * @throws TypeError when `map` is not a plain object (an array, a Map, a class instance, a function, a
  *   primitive). Wrong input is refused here, once, in words that say what to pass.
  */

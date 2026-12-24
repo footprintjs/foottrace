@@ -4,6 +4,7 @@ export type { AttentionReason, GapCode } from '../evidence/codes.js';
 
 /** Names and evidence references only. No state values, messages, credentials or business payloads. */
 export type NodeId = string;
+/** What kind of mark it is, such as `'error'` or `'timeout'`. It may be a word of your own. */
 export type AttentionKind =
   | 'error'
   | 'unknown-effect'
@@ -14,6 +15,7 @@ export type AttentionKind =
   | 'not-collected'
   | 'outlier'
   | (string & {});
+/** A mark on a step: what looked wrong there, and what shows it. */
 export interface Attention {
   readonly kind: AttentionKind;
   readonly reason: AttentionReason;
@@ -124,12 +126,18 @@ export interface AttentionListResult extends SourceLinkPage {
 }
 /** Optional per-direction work allowances; the enclosing query still owns the deadline and total ceiling. */
 export interface TraversalLimits {
+  /** How many steps it looks at, at most. Without it, 100 for the whole question. */
   readonly maxNodes?: number;
+  /** How many steps away from the first one it goes, at most. Without it, 20. */
   readonly maxDepth?: number;
+  /** How many links it follows, at most. Without it, 1,000 for the whole question. */
   readonly maxEdges?: number;
+  /** How often it asks the graph, at most. Without it, 1,000 times for the whole question. */
   readonly maxCalls?: number;
 }
+/** How far one question may go, and how long it may take. */
 export interface WalkLimits extends TraversalLimits {
+  /** How long it may take, in milliseconds. Without it, 1,000. */
   readonly timeoutMs?: number;
 }
 /** Bounded reverse-walk evidence already admitted for the current query. */
@@ -157,17 +165,35 @@ export type RootStrategy = (
 /** Reorder all already discovered impact references; never inject or drop evidence. */
 export type ImpactStrategy = (nodes: readonly NodeId[], context: GraphContext) => MaybePromise<readonly NodeId[]>;
 export interface ExplainOptions extends WalkLimits {
-  /** Return the existing bounded reverse-walk evidence. Omitted/false keeps the existing result shape. */
+  /**
+   * Also gives you each step and each link on the way back, and not only the cause.
+   *
+   * Return the existing bounded reverse-walk evidence. Omitted/false keeps the existing result shape.
+   */
   readonly includeBackward?: boolean;
-  /** Caps backward traversal and root ranking, without adding to the enclosing query budget. */
+  /**
+   * Smaller limits for the way back alone.
+   *
+   * Caps backward traversal and root ranking, without adding to the enclosing query budget.
+   */
   readonly backward?: TraversalLimits;
-  /** Caps forward traversal and impact ranking; shared cached reads do not consume another call. */
+  /**
+   * Smaller limits for the way forward alone.
+   *
+   * Caps forward traversal and impact ranking; shared cached reads do not consume another call.
+   */
   readonly impact?: TraversalLimits;
+  /** Stops the question when you abort it. */
   readonly signal?: AbortSignal;
+  /** Your own choice among the marked steps that could be the cause. */
   readonly rankRoots?: RootStrategy;
+  /** Your own order for the steps that something came to. */
   readonly rankImpact?: ImpactStrategy;
 }
+/** Options for `attentionList()`. */
 export interface AttentionListOptions extends WalkLimits {
+  /** Stops the question when you abort it. */
   readonly signal?: AbortSignal;
+  /** The steps to begin at. A graph of `createRecordGraph()` has none of its own. */
   readonly nodeIds?: readonly NodeId[];
 }

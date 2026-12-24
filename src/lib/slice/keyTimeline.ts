@@ -86,6 +86,8 @@ import type { HonestyNote, KeyMoment, KeysReadSource, KeyTimeline, StateKey } fr
 /** Options for {@link keyTimeline}. */
 export interface KeyTimelineOptions {
   /**
+   * Only what happened before this entry of the record.
+   *
    * Exclusive commit-array-index upper bound: only moments BEFORE this idx.
    * Same word and semantics as `sliceForKey`'s `before` (note the sibling
    * `arrayProvenance` uses an INCLUSIVE `atIdx` — this family follows the
@@ -95,13 +97,20 @@ export interface KeyTimelineOptions {
 }
 
 /**
+ * Each step that changed a value or read it, in order.
+ *
  * The life of one key as a chronological list of writes and reads.
  *
- * @param commitLog Ordered commit bundles — `getSnapshot().commitLog`.
- * @param key A {@link StateKey} — normalised through the same
+ * @param commitLog The entries of the record, one for each step, in their order.
+ *
+ *   Ordered commit bundles — `getSnapshot().commitLog`.
+ * @param key The name of the value to ask about.
+ *
+ *   A {@link StateKey} — normalised through the same
  *   `normaliseStateKey` both slice doors use.
- * @param keysRead A {@link KeysReadSource} or bare lookup (reads are not in
- *   the commit log).
+ * @param keysRead What each step had read. When it knows of no reads, the list has only the writes.
+ *
+ *   A {@link KeysReadSource} or bare lookup (reads are not in the commit log).
  * @returns Always a {@link KeyTimeline}; absence carries its reason, and an
  *   unknown key is NAMED as unknown with a bounded list of known keys.
  */

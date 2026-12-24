@@ -1,4 +1,8 @@
-/** Read a recorded execution: replay, time travel, slicing and attribution. */
+/**
+ * Read a recorded execution: replay, time travel, slicing and attribution.
+ *
+ * @module foottrace
+ */
 export type { CommitIdx, ExecutionCounter, ExecutionIndex, RuntimeStageId } from './lib/ids/runtimeStageId.js';
 export {
   buildRuntimeStageId,
@@ -172,10 +176,10 @@ export {
 export { deepEqual } from './lib/memory/equality.js';
 export { serveRecord } from './lib/capture/freeze.js';
 
-/** Record attention types are shared with producers; the optional cause reader has its own door. */
+// Record attention types are shared with producers; the optional cause reader has its own door.
 export type { Attention, AttentionKind } from './lib/cause/types.js';
 
-/** Reference-only requirement records: structural admission never grants authority or verifies domain truth. */
+// Reference-only requirement records: structural admission never grants authority or verifies domain truth.
 export type { RequirementReason } from './lib/evidence/codes.js';
 export type {
   RequirementCheck,

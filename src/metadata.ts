@@ -1,4 +1,8 @@
-/** Bounded path-occurrence and captured-read metadata; never a replay source. */
+/**
+ * Bounded path-occurrence and captured-read metadata; never a replay source.
+ *
+ * @module foottrace/metadata
+ */
 export type {
   TraceMetadata,
   TraceMetadataScope,

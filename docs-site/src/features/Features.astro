@@ -1,6 +1,7 @@
 ---
 /** What foottrace can do, one thing after the other. Each one shows a real answer. */
 import { GUIDES } from '../../scripts/repo-docs.mjs';
+import { FEATURES, hrefOf } from '../by-feature/list.ts';
 import { CAN } from '../night/can.ts';
 import Pause from '../night/Pause.astro';
 import Tile from '../night/Tile.astro';
@@ -12,6 +13,8 @@ agree();
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const START = 3;
 const tiles = CAN.filter(({ id }) => id !== 'moments');
+const others = FEATURES.map((one) => ({ ...one, href: hrefOf(one) })).filter(({ href }) => !CAN.some((can) => can.href === href));
+const moment = CAN.find(({ id }) => id === 'moments')!;
 ---
 
 <section class="moments" aria-labelledby="moments">
@@ -19,7 +22,7 @@ const tiles = CAN.filter(({ id }) => id !== 'moments');
     <div class="words">
       <h1 id="moments">Go back to any moment.</h1>
       <p>This is a real run of a small program: it chooses a sled for a parcel. Pick a step, and see everything that was there right after it.</p>
-      <p class="more"><code class="call">timeTravel</code> <code class="call">stateAt</code> <a href={`${base}/guides/time-travel/`}>Time travel</a></p>
+      <p class="more"><code class="call">timeTravel</code> <code class="call">stateAt</code> <a href={moment.href}>Its API and options</a> <a href={`${base}/guides/time-travel/`}>Time travel</a></p>
     </div>
     <div class="see">
       <Shot name="moment" still />
@@ -49,15 +52,20 @@ const tiles = CAN.filter(({ id }) => id !== 'moments');
         <Fragment slot="after">
           {can.values && <dl>{can.values.map(([what, value]) => <div><dt>{what}</dt><dd>{value}</dd></div>)}</dl>}
           {can.asks && <details><summary>{can.asks[0]}</summary><pre tabindex="0"><code>{can.asks[1]}</code></pre></details>}
-          <p class="more"><a href={`${base}/${can.on[0]}`}>{can.on[1]}</a></p>
+          <p class="more"><a href={can.href}>Its API and options</a> <a href={`${base}/${can.on[0]}`}>{can.on[1]}</a></p>
         </Fragment>
       </Tile>
     ))}
   </div>
 </section>
 
+<section class="guides" aria-labelledby="others">
+  <header><h2 id="others">And more</h2></header>
+  <ul>{others.map(({ href, name, what }) => <li><a href={href}>{name}</a><span>{what}</span></li>)}</ul>
+</section>
+
 <section class="guides" aria-labelledby="guides">
-  <header><h2 id="guides">And more</h2></header>
+  <header><h2 id="guides">The guides</h2></header>
   <ul>{GUIDES.map(([slug, title, , what]) => <li><a href={`${base}/guides/${slug}/`}>{title}</a><span>{what}</span></li>)}</ul>
 </section>
 

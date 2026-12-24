@@ -76,6 +76,8 @@ export function buildRuntimeStageId(stageId: string, executionIndex: number, sub
 }
 
 /**
+ * Takes the id of a step apart. `load#4` is the step `load`, and 4 is the number of its turn in the run, from 0.
+ *
  * Parse a runtimeStageId into its components.
  *
  * IMPORTANT — naming collision: the returned `stageId` is the LOCAL
@@ -92,6 +94,8 @@ export function buildRuntimeStageId(stageId: string, executionIndex: number, sub
  * To compare these two safely, use `splitStageId(node.id)` to get
  * the local form, OR reconstruct the full form via
  * `(subflowPath ? subflowPath + '/' : '') + stageId`.
+ *
+ * @param runtimeStageId The id, as the entries have it.
  */
 export function parseRuntimeStageId(runtimeStageId: string): {
   stageId: string;

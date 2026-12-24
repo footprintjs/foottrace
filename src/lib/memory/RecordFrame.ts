@@ -115,6 +115,13 @@ export class RecordFrame {
   /** A commit ended the round of staging: the next write starts a new one ({@link getTransactionBuffer}). */
   #committed = false;
 
+  /**
+   * What one step works with. It reads the state, collects what the step writes, and commits all of it at once.
+   *
+   * @param state The state of the run.
+   * @param log The log that gets the entry. Without it, nothing is recorded.
+   * @param address Where in the state this step writes. Without it, at the top.
+   */
   constructor(state: SharedMemory, log?: EventLog, address: readonly string[] = []) {
     this.state = state;
     this.log = log;
@@ -137,9 +144,15 @@ export class RecordFrame {
   }
 
   /**
+   * How this step is written down: whole values or only what was added, and whether a write names what was read
+   * before it.
+   *
    * The dials the frame encodes under from its next buffer/read (law 4, 5).
    * Once a prefix name was captured, its encoding cannot change on this frame.
    * Clearing a failed attempt's reads does not change that encoding contract.
+   *
+   * @param encoding For example `{ commitValues: 'full', writeProvenance: 'reads-prefix' }`. Then each write names
+   *   what was read before it.
    */
   useEncoding(encoding: RecordEncoding): void {
     const nestedReadTracking = encoding.nestedReadTracking === true;
@@ -162,7 +175,14 @@ export class RecordFrame {
     this._mirror = mirror;
   }
 
-  /** The absolute path of `key` under `path`: the frame's address, then the path, then the key. */
+  /**
+   * The full path of a value, as `frame.write()` needs it.
+   *
+   * The absolute path of `key` under `path`: the frame's address, then the path, then the key.
+   *
+   * @param path The way to it when it lies inside another value, or `[]`.
+   * @param key Its name.
+   */
   at(path: readonly string[], key: string): string[] {
     return absolutePath(this._address, path, key);
   }
@@ -279,6 +299,8 @@ export class RecordFrame {
   }
 
   /**
+   * Collects one write of this step. Nobody else sees it before `commit()`.
+   *
    * Stage one write (law 7): `verb` at `path` — an absolute path, the address already joined
    * ({@link at}) — and the bytes of its redaction verdict. The first write builds the buffer (law 4).
    *
@@ -287,6 +309,11 @@ export class RecordFrame {
    * log's placeholder wherever one of them holds a value at commit, for the mirror and the log only
    * (`scrub.ts`). Live state takes the value as it is. A path marked by a write that the net-change
    * filter drops goes with it.
+   *
+   * @param path Where to write, as `frame.at()` gives it.
+   * @param value What to write.
+   * @param verb `'set'` replaces the value, `'merge'` adds to it, and `'delete'` takes it away.
+   * @param scrub What the record must not show. The program still works with the real value.
    */
   write(path: (string | number)[], value: unknown, verb: WriteVerb, scrub?: WriteScrub): void {
     this.#stage(path, value, verb, scrub);
@@ -401,6 +428,8 @@ export class RecordFrame {
   }
 
   /**
+   * Reads a value as this step sees it, with its own writes. Only look at it: to change it, use `write()`.
+   *
    * The frame's read order (law 3):
    *
    *    1. staged writes + first-touch snapshot — `buffer.get` over its workingCopy when the buffer
@@ -418,17 +447,26 @@ export class RecordFrame {
    *
    * Reads never construct the buffer (#13): a frame that never writes performs zero clones of the
    * shared state.
+   *
+   * @param path The way to it when it lies inside another value, or `[]`.
+   * @param key Its name.
    */
   read(path: string[], key?: string): unknown {
     return this.readValue(path, key);
   }
 
   /**
+   * Reads a value, and keeps its name for the writes that come after it. For that, set `writeProvenance` in
+   * `useEncoding()`.
+   *
    * Read once and retain its name in the per-write prefix. With
    * `nestedReadTracking`, the SAME traversal selects the canonical absolute
    * path, including address-to-root fallback. No second value read is needed.
    * Otherwise this is the historical `read` then `noteRead` sequence. A keyless
    * read has no precise key to retain. Internal/silent reads must use `read`.
+   *
+   * @param path The way to it when it lies inside another value, or `[]`.
+   * @param key Its name.
    */
   readTracked(path: string[], key?: string): unknown {
     return trackedRead(this.#sourcePort(path, key), key);
@@ -626,7 +664,13 @@ export class RecordFrame {
     return nativeGet(this.firstTouch(), path);
   }
 
-  /** Write the prepared rows and stamp through the record's ordinary commit path. */
+  /**
+   * Ends the step: all that it wrote becomes part of the state at once, and the log gets one entry.
+   *
+   * Write the prepared rows and stamp through the record's ordinary commit path.
+   *
+   * @param stampOf A function that says which step it was: `{ stage, stageId, runtimeStageId }`.
+   */
   commit(stampOf: () => CommitStamp): void {
     this.#commit(stampOf);
   }
@@ -648,6 +692,8 @@ export class RecordFrame {
   }
 
   /**
+   * Lets go of the state after `commit()`, so that its old versions do not fill the memory.
+   *
    * End the frame's hold on state (#13b, law 6): drop the buffer (its working copy and whatever private
    * copies its reads took) and the first-touch base (a reference that pins one committed-state
    * GENERATION). Both re-create lazily: a later read re-anchors on the CURRENT committed state, and a
@@ -676,6 +722,9 @@ export class RecordFrame {
   }
 
   /**
+   * Throws away all that the step has read and written so far, for example before a second try. The log gets no
+   * entry.
+   *
    * Throw away everything the frame staged and read (law 6): the buffer, the first-touch base (the next
    * attempt re-anchors on committed state as it stands NOW) and the readKeys list — a discarded
    * attempt's reads must never reach the next attempt's `TraceEntry.readKeys`, or a backward slice

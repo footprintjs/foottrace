@@ -36,6 +36,8 @@ import type { KeysReadSource, StateKey, VariableSlice } from './types.js';
 /** Options for {@link sliceForKey} — causalChain's options plus anchoring. */
 export interface SliceForKeyOptions extends CausalChainOptions {
   /**
+   * Asks about the value as it was before this entry of the record, and not as it is at the end.
+   *
    * Exclusive commit-array-index upper bound: slice the value as it stood
    * BEFORE this idx (time-travel triage — "why was it X at step 12?").
    * Same contract as `findLastWriter`'s `beforeIdx`. Omit for the current
@@ -47,6 +49,8 @@ export interface SliceForKeyOptions extends CausalChainOptions {
 }
 
 /**
+ * Goes back from one value: the step that wrote it, the steps that wrote what that one had read, and so on.
+ *
  * Backward slice for one state key: anchor at the key's last writer, then
  * walk read→write (and optional control) dependencies transitively.
  * This state-key view retains `writer.trace[].readAttempts` but does not project
@@ -57,6 +61,10 @@ export interface SliceForKeyOptions extends CausalChainOptions {
  * the value came from initial state / frozen args / a closure, which is
  * itself diagnostic information. See {@link VariableSlice} — including its
  * SERIALIZATION WARNING before you stringify the result.
+ *
+ * @param commitLog The entries of the record, one for each step, in their order.
+ * @param key The name of the value to ask about.
+ * @param keysRead What each step had read. The way back needs it to go from one step to the one before.
  */
 export function sliceForKey(
   commitLog: CommitBundle[],

@@ -1,4 +1,8 @@
-/** Cause and impact queries, plus optional storage for backward commit evidence. */
+/**
+ * Cause and impact queries, plus optional storage for backward commit evidence.
+ *
+ * @module foottrace/cause
+ */
 export { explain, attentionList } from './lib/cause/explain.js';
 export { classifyEdge } from './lib/cause/comparison/edge.js';
 export type { Comparison, EdgeClass } from './lib/cause/comparison/edge.js';

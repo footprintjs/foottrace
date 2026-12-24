@@ -40,6 +40,8 @@ export function findCommits(commitLog: CommitBundle[], stageId: string): CommitB
 }
 
 /**
+ * Which step wrote a value last? The answer is the entry of that step.
+ *
  * Find the last commit that WROTE `key` before `beforeIdx` (exclusive; default: the whole log) —
  * the anchor of every backward question ("who made it this?").
  *
@@ -54,7 +56,10 @@ export function findCommits(commitLog: CommitBundle[], stageId: string): CommitB
  * {@link findReadSources}: a step that ran beside others did not necessarily see the last write
  * before its own commit.
  *
- * @param key  A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
+ * @param commitLog The entries of the record, one for each step, in their order.
+ * @param key The name of the value. For one inside another value: `normaliseStateKey(['book', 'Mia'])`, from `foottrace/paths`.
+ *   A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
+ * @param beforeIdx Looks only before this entry of the record. Without it, at all of them.
  */
 export function findLastWriter(commitLog: CommitBundle[], key: string, beforeIdx?: number): CommitBundle | undefined {
   const at = lastWriterPosition(commitLog, key, beforeIdx);
@@ -183,6 +188,9 @@ export function rowsUnderRoot(commitLog: readonly CommitBundle[], key: string, e
 }
 
 /**
+ * What a value was after one entry of the record. It reads the entries alone, so it does not know what was there
+ * before the run.
+ *
  * Reconstruct the FULL value of `key` as of commit array index `idx`
  * (inclusive) — the migration helper for the "read `bundle.overwrite[key]`
  * as the full value written" pattern (#13c-B).
@@ -199,10 +207,12 @@ export function rowsUnderRoot(commitLog: readonly CommitBundle[], key: string, e
  * back together. Two `merge` rows of one bundle see one copy of the bundle's
  * delta, as the replay's do.
  *
- * @param key  A DELIM-joined path (`normalisePath`); a top-level key is a
- *   one-segment path.
- * @param idx  CommitBundle ARRAY index (the `bundle.idx` position),
- *   inclusive. NOT the executionIndex from a runtimeStageId.
+ * @param commitLog The entries of the record, one for each step, in their order.
+ * @param key The name of the value. For one inside another value: `normaliseStateKey(['book', 'Mia'])`, from `foottrace/paths`.
+ *   A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
+ * @param idx The position of the entry, from 0. What this entry wrote counts too.
+ *
+ *   CommitBundle ARRAY index (the `bundle.idx` position), inclusive. NOT the executionIndex from a runtimeStageId.
  * @returns The reconstructed value (a detached clone), or `undefined` when no
  *   row in `commitLog[0..idx]` is on, inside or around the key, or the fold
  *   leaves it absent (its last write was a delete). Caveat: a key that held a

@@ -79,13 +79,19 @@ function birthOf(index: number, touch: Touch, basis: AttributionBasis, value: un
 }
 
 /**
+ * For each item of a list: which step put it there. Its `basis` says how sure that is.
+ *
  * Element-level provenance for one array-valued key: fold the key's commits
  * and return index-aligned birth records for every element.
  *
- * @param key A {@link StateKey}: the top-level key string, or a path array
+ * @param commitLog The entries of the record, one for each step, in their order.
+ * @param key The name of the list.
+ *
+ *   A {@link StateKey}: the top-level key string, or a path array
  *   for nested keys (normalised internally — no engine delimiters needed).
- * @param options.atIdx Inclusive commit array index to fold to (default: the
- *   whole log). NOT the executionIndex from a runtimeStageId.
+ * @param options.atIdx Asks about the list as it was after this entry of the record. Without it, as it is at the end.
+ *
+ *   Inclusive commit array index to fold to (default: the whole log). NOT the executionIndex from a runtimeStageId.
  * @returns Always an {@link ArrayProvenance}; on failure `missing` says why
  *   (`'not-an-array'` for scalar/deleted/degraded keys — those are
  *   `sliceForKey` territory). Blind spot shared with the whole commit-log

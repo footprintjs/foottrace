@@ -98,6 +98,8 @@ export type RecordEntry =
     };
 
 /**
+ * Where the entries go as they land. Write one of your own for a file, a table or a queue.
+ *
  * Where a log's entries go as they land — the port an adapter implements (memory, a file, S3, a table).
  *
  * Every method is called synchronously from the writer; an adapter that writes somewhere slow queues
@@ -107,7 +109,11 @@ export type RecordEntry =
  * with the log, everything else is the adapter's own copy.
  */
 export interface RecordSink {
-  /** A log opened at `address` with its fold base. Called once, from the log's constructor. */
+  /**
+   * The run begins. The entry has what was there before the first step.
+   *
+   * A log opened at `address` with its fold base. Called once, from the log's constructor.
+   */
   opened(entry: {
     readonly address: LogAddress;
     readonly at: number;
@@ -115,16 +121,28 @@ export interface RecordSink {
     readonly meta?: Meta;
     readonly collects?: LogCollects;
   }): void;
-  /** A bundle landed in the log at `address` (its position is `bundle.idx`). */
+  /**
+   * A step is done. The entry says what it changed.
+   *
+   * A bundle landed in the log at `address` (its position is `bundle.idx`).
+   */
   commit(entry: {
     readonly address: LogAddress;
     readonly at: number;
     readonly bundle: CommitBundle;
     readonly about?: CommitAbout;
   }): void;
-  /** The writer noted something beside the log — `kind` and `data` are opaque. */
+  /**
+   * Something was written down beside the entries.
+   *
+   * The writer noted something beside the log — `kind` and `data` are opaque.
+   */
   note(entry: { readonly address: LogAddress; readonly at: number; readonly kind: string; readonly data: Meta }): void;
-  /** The log at `address` closed with `outcome`, holding `commits` bundles. */
+  /**
+   * The run has ended, or it paused. The entry says which.
+   *
+   * The log at `address` closed with `outcome`, holding `commits` bundles.
+   */
   closed(entry: {
     readonly address: LogAddress;
     readonly at: number;
@@ -133,9 +151,17 @@ export interface RecordSink {
     readonly meta?: Meta;
     readonly runNotes?: number;
   }): void;
-  /** Drain whatever the adapter queued. The log never calls it; whoever owns the sink does. */
+  /**
+   * Waits until everything is really stored. You call it: the log does not.
+   *
+   * Drain whatever the adapter queued. The log never calls it; whoever owns the sink does.
+   */
   flush?(): Promise<void>;
-  /** Told of every entry this sink did not take — the entry and what went wrong. A throw here is ignored. */
+  /**
+   * Hears of each entry that this sink did not take, and why. The run goes on.
+   *
+   * Told of every entry this sink did not take — the entry and what went wrong. A throw here is ignored.
+   */
   onFailure?(failure: { readonly entry: RecordEntry; readonly error: unknown }): void;
 }
 
@@ -192,6 +218,8 @@ export function sendEntry(sink: RecordSink, entry: RecordEntry): unknown {
 }
 
 /**
+ * Keeps every entry in memory, in order. Good for a test, and as a model for a sink of your own.
+ *
  * A sink that keeps every entry in memory, in arrival order — the reference adapter: what any adapter
  * must give back for `readStoredRecord` to read the same record. `entries` is a new array on each read.
  * What it keeps is frozen as far as freezing reaches — the base, `meta` and a note's `data` are the

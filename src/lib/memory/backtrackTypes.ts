@@ -268,11 +268,13 @@ export type EdgeWeigher = (
 
 /** Options for causalChain(). */
 export interface CausalChainOptions {
-  /** Maximum BFS depth (default: 20). Prevents runaway traversal. */
+  /** How many steps back it goes at most. Without it, 20. */
   maxDepth?: number;
-  /** Maximum total nodes to visit (default: 100). Hard cap for safety. */
+  /** How many steps the answer has at most. Without it, 100. */
   maxNodes?: number;
   /**
+   * Which decision led to each step. With it, the way back goes through the decisions too.
+   *
    * RFC-003 D3 — control-dependence lookup. When provided, expanding a node
    * ALSO links a `'control'` edge to its governing decider (labeled by the
    * decide() rule label when present); the decider node then expands
@@ -282,11 +284,16 @@ export interface CausalChainOptions {
    */
   controlDeps?: ControlDepLookup;
   /**
+   * Your own function that says how much each link counts. The text of the answer shows the number.
+   *
    * RFC-003 D4 — edge weigher. Stamps `CausalEdge.weight` at edge creation;
    * `undefined` (or no weigher) → 1.0. See {@link EdgeWeigher}.
    */
   weigh?: EdgeWeigher;
   /**
+   * With `'per-write'`, only what a step had read before it wrote the value counts, and not all that the step read.
+   * `sliceForKey()` does so by itself.
+   *
    * #P1 — how a node's expansion read-set is derived:
    *
    * - `'stage'` (default, historical) — every visited node expands through
@@ -306,6 +313,8 @@ export interface CausalChainOptions {
    */
   edgeAttribution?: 'stage' | 'per-write';
   /**
+   * For a walk that starts at a step: which of its values you ask about.
+   *
    * #P1 — the written keys that anchor the ROOT's expansion under
    * `'per-write'` (e.g. `sliceForKey` passes the sliced key, so the root
    * expands through the reads that fed THAT write, not the whole stage).

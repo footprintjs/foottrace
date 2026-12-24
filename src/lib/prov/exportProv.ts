@@ -8,7 +8,14 @@ import { mapSourceReads } from './sourceReads.js';
 import { mapReads } from './reads.js';
 import type { ProvExport, ProvExportOptions } from './types.js';
 
-/** Export a bounded single-record view. The async contract leaves room for separately reviewed future modes. */
+/**
+ * The record as a graph that other tools can read: which step made what, and from what. No value is in it.
+ *
+ * Export a bounded single-record view. The async contract leaves room for separately reviewed future modes.
+ *
+ * @param record The record, as `{ commitLog }`.
+ * @param options The beginning of the addresses in the graph, and its limits.
+ */
 export async function exportProv(record: unknown, options: ProvExportOptions): Promise<ProvExport> {
   const limits = provOptions(options),
     budget = new ProvBudget(limits);

@@ -335,6 +335,8 @@ function chainStops<TMeta>(perSource: readonly Stop<TMeta>[][]): Stop<TMeta>[] {
 }
 
 /**
+ * Opens a saved run, so that you can go to any step of it and look around. Nothing runs again.
+ *
  * Open a reader's cursor over a finished run.
  *
  * Nothing here executes anything: `snapshot` is a record of a run that already
@@ -343,7 +345,8 @@ function chainStops<TMeta>(perSource: readonly Stop<TMeta>[][]): Stop<TMeta>[] {
  * an unvalidated `unknown[]`, narrowed per bundle where the fold reads it, so
  * a replayed recording needs no cast.
  *
- * @param snapshot `executor.getSnapshot()`, or any object with the same
+ * @param snapshot The record: its entries, and what was there before the first one. A pause and its resume can
+ *   be given as a list of two. That is: `executor.getSnapshot()`, or any object with the same
  *   shape — including one round-tripped through JSON, or a subflow subtree
  *   (`getSubtreeSnapshot()`, whose log is spelled `history`). An ARRAY of them
  *   is a CHAIN: a pause and its resume read as one axis (see below).

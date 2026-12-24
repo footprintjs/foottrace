@@ -102,6 +102,8 @@ import type { FedBasis, ForwardNode, ForwardSlice, HonestyNote, KeysReadSource, 
 /** Options for {@link forwardSliceForKey} — anchoring plus walk budgets. */
 export interface ForwardSliceForKeyOptions {
   /**
+   * Asks about the value as it was before this entry of the record. From there, the way still goes on to the end.
+   *
    * Exclusive commit-array-index upper bound for the ANCHOR search: follow
    * the value as it stood BEFORE this idx. Same contract as
    * `sliceForKey`'s `before` / `findLastWriter`'s `beforeIdx`.
@@ -110,9 +112,9 @@ export interface ForwardSliceForKeyOptions {
    * "what did the value at step 12 go on to feed?" is the whole question.
    */
   before?: number;
-  /** Maximum BFS depth in value-lives (default: 20 — causalChain's). */
+  /** How far it goes at most. From a value to one that was made of it is one step. Without it, 20 (as `causalChain`). */
   maxDepth?: number;
-  /** Maximum total nodes (default: 100 — causalChain's). */
+  /** How many values the answer has at most. Without it, 100 (as `causalChain`). */
   maxNodes?: number;
 }
 
@@ -172,13 +174,21 @@ function makeNode(
 }
 
 /**
+ * Goes forward from one value: the steps that read it, what they wrote, who read that, and so on.
+ *
  * Forward slice for one state key: who read this value, and what did it feed?
  *
- * @param commitLog Ordered commit bundles — `getSnapshot().commitLog`.
- * @param key A {@link StateKey}: the plain key string, or a path array
+ * @param commitLog The entries of the record, one for each step, in their order.
+ *
+ *   Ordered commit bundles — `getSnapshot().commitLog`.
+ * @param key The name of the value to ask about.
+ *
+ *   A {@link StateKey}: the plain key string, or a path array
  *   (normalised through the SAME `normaliseStateKey` the backward door uses,
  *   so both doors accept identical inputs).
- * @param keysRead A {@link KeysReadSource} strategy or a bare lookup — the
+ * @param keysRead What each step had read. When it knows of no reads, the answer says that it cannot tell.
+ *
+ *   A {@link KeysReadSource} strategy or a bare lookup — the
  *   same reads providers `sliceForKey` takes. Reads are not in the commit
  *   log; without a provider a forward walk can see nothing, which the
  *   `'reads-not-recorded'` note says out loud.

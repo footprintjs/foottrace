@@ -1,4 +1,8 @@
-/** Opt-in bounded content-addressed record values. Does not change live state or old record formats. */
+/**
+ * Opt-in bounded content-addressed record values. Does not change live state or old record formats.
+ *
+ * @module foottrace/values
+ */
 export { createValueTable } from './lib/values/writer.js';
 export { readValueRecord, readValueTable } from './lib/values/reader.js';
 export { VALUE_TABLE_DEFAULTS, VALUE_TABLE_CEILINGS } from './lib/values/limits.js';

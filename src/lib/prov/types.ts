@@ -6,17 +6,29 @@ import type { LogAddress } from '../memory/eventPosition.js';
 import type { CommitBundle, TraceEntry } from '../memory/types.js';
 
 export interface ProvExportOptions {
+  /** The beginning of each address in the graph: an `https:` address of yours, or a `urn:`. */
   readonly base: string;
+  /** `'none'` is the only choice so far: the graph never has the values. */
   readonly values?: 'none';
+  /** How many entries it takes, at most. Without it, 4,096. */
   readonly maxCommits?: number;
+  /** How many writes it takes, at most. Without it, 16,384. */
   readonly maxRows?: number;
+  /** How many names of reads it takes, at most. Without it, 16,384. */
   readonly maxReads?: number;
+  /** How many fields it looks at, at most. Without it, 50,000. */
   readonly maxFields?: number;
+  /** How many things the graph has, at most. Without it, 32,768. */
   readonly maxNodes?: number;
+  /** How many links the graph has, at most. Without it, 32,768. */
   readonly maxRelations?: number;
+  /** How many bytes of names it takes, at most. Without it, 1,048,576. */
   readonly maxStringBytes?: number;
+  /** How many bytes the graph has as text, at most. Without it, 1,048,576. */
   readonly maxOutputBytes?: number;
+  /** How deep the data may be nested. Without it, 128. */
   readonly maxDepth?: number;
+  /** How many small steps of work it may take. Without it, 250,000. */
   readonly maxWork?: number;
 }
 export type ProvLimits = Required<ProvExportOptions>;

@@ -93,11 +93,16 @@ function scopeEvidence(
 }
 
 /**
+ * The same graph for records in a store of your own. It asks for one record at a time, when a question needs it.
+ *
  * Load one address only. The host owns auth/storage; cancellation is forwarded and waiting is independently bounded.
  *
  * A file that holds its own evidence fills `reads`, `controlDeps` and `attention` where the host omits them; a host's map
  * always wins. Comparison evidence joins only the file's own reads and control map, never a host replacement.
  * The commit cap counts commits, not notes: every row spends one field, so the row count stays bounded.
+ *
+ * @param host Your store: `loadLog(address, { signal })` checks who may read, and gives back the stored entries.
+ * @param options Limits, such as the most records to load, and how long to wait for one.
  */
 export function createStoredRecordGraph(
   host: StoredRecordHost,

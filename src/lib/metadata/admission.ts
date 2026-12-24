@@ -127,7 +127,14 @@ interface PreparedMetadata extends TraceMetadataInput {
 }
 const prepared = new WeakMap<TraceMetadata, PreparedMetadata>();
 
-/** Validate the whole source atomically. No payload/verb/read/position is invented. */
+/**
+ * Takes the names of the steps, and of what they read and wrote. A list with anything else in it, such as a value,
+ * is refused.
+ *
+ * Validate the whole source atomically. No payload/verb/read/position is invented.
+ *
+ * @param input `{ scope, addressBasis, commits }`: which run it is, and its entries without the values.
+ */
 export function readTraceMetadata(input: unknown): TraceMetadata {
   try {
     const a = new Admission();

@@ -42,12 +42,19 @@ export interface TraceMetadataInput {
   readonly startKeys?: readonly string[];
 }
 export interface TraceMetadataQuery {
+  /** Which run it is, the same as in the list. */
   readonly scope: TraceMetadataScope;
+  /** The name of the value to ask about. */
   readonly key: string;
+  /** Looks only before this entry, and this write of it. */
   readonly before: TraceMetadataPosition;
+  /** How many steps back it goes, at most. Without it, 20. */
   readonly maxDepth?: number;
+  /** How many writes the answer has, at most. Without it, 100. */
   readonly maxNodes?: number;
+  /** How many links it follows, at most. Without it, 1,000. */
   readonly maxEdges?: number;
+  /** How many small steps of work one question may take. Without it, 100,000. */
   readonly maxWork?: number;
 }
 /** Every position belongs to result.scope. Mapped commit index does NOT map the local trace index. */

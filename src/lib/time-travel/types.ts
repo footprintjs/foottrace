@@ -422,7 +422,7 @@ export interface TimeTravelStrategy<TMeta = unknown> {
  * a separate log (a subflow's own), never a second position on this one.
  */
 export interface TimeTravel<TMeta = unknown> {
-  /** The axis, in execution order. Empty when the log is empty. */
+  /** Every place the cursor can go to, in order: the start of the run, its steps, and its end. Empty when the log is empty. */
   readonly stops: readonly Stop<TMeta>[];
   /** The subflow path this cursor covers; `undefined` for the run itself. */
   readonly path: string | undefined;
@@ -448,28 +448,43 @@ export interface TimeTravel<TMeta = unknown> {
   /** Where the cursor is; `undefined` only when there are no stops. */
   at(): Stop<TMeta> | undefined;
 
+  /** Goes to the first stop. */
   first(): Move<TMeta>;
+  /** Goes to the last stop. */
   last(): Move<TMeta>;
+  /** Goes to the stop before. At the first one it stays, and the answer says so. */
   prev(): Move<TMeta>;
+  /** Goes to the next stop. At the last one it stays, and the answer says so. */
   next(): Move<TMeta>;
 
   /**
+   * Goes to a step, by its number or by its id. When there is no such step, it stays, and the answer names the
+   * nearest one it could find.
+   *
    * Move to a step number or to a `runtimeStageId`.
    * A miss refuses and names the `nearest` stop it could find.
+   *
+   * @param target The number of the stop, or the id of the step, such as `load#4`.
    */
   jumpTo(target: number | string): Move<TMeta>;
 
   /**
+   * Everything that was there right after a stop, as a copy of its own.
+   *
    * Fold of the log through `stop` (default: the current stop). Detached.
    *
    * `stop` must come from THIS cursor's axis: its `lastCommitIdx` and
    * `sourceIdx` are read as addresses into this cursor's own legs, so a stop
    * from another cursor is folded at whatever those numbers mean here — on a
    * chain, a foreign stop with no `sourceIdx` folds leg 0.
+   *
+   * @param stop Another stop of this cursor. Without it, the one it stands on.
    */
   stateAt(stop?: Stop<TMeta>): FoldedState;
 
   /**
+   * The names of the values that this stop wrote. With another stop: all that was written after that one.
+   *
    * The state keys written between two stops — read straight off the bundles'
    * traces, so it costs no fold at all.
    *
@@ -477,11 +492,20 @@ export interface TimeTravel<TMeta = unknown> {
    * before it). With a `from` stop: everything written after `from` up to and
    * including the current stop. Backwards or equal ranges give `[]`. On a
    * chained cursor a range that crosses the seam is walked source by source.
+   *
+   * @param from An earlier stop of this cursor. Without it, the one just before.
    */
   changedSince(from?: Stop<TMeta>): readonly string[];
 
-  /** Bookmark a stop (default: the current one). Returns the mark, or
-   *  `undefined` when there is no stop to name. */
+  /**
+   * Puts a bookmark on a stop, so that `jumpToMark()` finds it again.
+   *
+   *  Bookmark a stop (default: the current one). Returns the mark, or
+   *  `undefined` when there is no stop to name.
+   *
+   * @param name The name of the bookmark.
+   * @param stop The stop to mark. Without it, the one the cursor stands on.
+   */
   mark(name: string, stop?: Stop<TMeta>): Mark | undefined;
   /** A detached copy of this cursor's marks, in the order they were placed. */
   marks(): readonly Mark[];
@@ -489,6 +513,9 @@ export interface TimeTravel<TMeta = unknown> {
   jumpToMark(name: string): Move<TMeta>;
 
   /**
+   * Goes inside a step that was a whole flow of its own. The answer is a second cursor, with the steps of that
+   * flow.
+   *
    * A cursor over the subflow mounted at `mountRuntimeStageId` — the same
    * interface, its own log, its own fold base. `undefined` when that mount is
    * not in this run's subflow results, and when it is this cursor's own mount,
@@ -500,14 +527,16 @@ export interface TimeTravel<TMeta = unknown> {
    * isolated runtimes and commit to their own log, so the outer axis holds
    * only the mount boundary. Drilling is how you get inside; there is no way
    * to be in two places at once.
+   *
+   * @param mountRuntimeStageId The id of the step that holds the flow.
    */
   drill(mountRuntimeStageId: string): TimeTravel<TMeta> | undefined;
 }
 
 /** Options for {@link timeTravel}. */
 export interface TimeTravelOptions<TMeta = unknown> {
-  /** How stops are derived. Default: `commitStops`. */
+  /** Which steps you can stop at. Without it, at every one (`commitStops`). `tagStops()` is another choice. */
   readonly strategy?: TimeTravelStrategy<TMeta>;
-  /** Marks to seed the cursor with — e.g. restored from a saved session. */
+  /** Bookmarks to begin with, for example from the last time you read this run. */
   readonly marks?: readonly Mark[];
 }

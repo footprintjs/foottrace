@@ -20,9 +20,15 @@ export function canonicalSnapshot(input: unknown, options?: CanonicalJsonOptions
 }
 
 /**
+ * The same data always gives the same text, whatever the order of its fields. Good for comparing, and for a
+ * checksum.
+ *
  * RFC 8785 canonical text of a bounded owned-JSON value. Never calls toJSON or a getter.
  * Finite binary64 numbers and well-formed Unicode only; no normalization or partial output.
  * Proxy descriptor traps may run; a host must isolate a trap that never returns.
+ *
+ * @param value Plain data, as JSON has it.
+ * @param options Other limits for its size.
  */
 export function canonicalizeJson(value: unknown, options?: CanonicalJsonOptions): string {
   return canonicalSnapshot(value, options).text;
