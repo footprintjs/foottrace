@@ -1,8 +1,8 @@
 /** The film in 3D: the clock in the snow, and the time inside of it. Every part is worked out from one moment, so it runs in both directions. */
-import { MathUtils, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { MathUtils, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, Scene, Vector2, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { ease, win } from '../../film/math.ts';
 import { GATE, dawn, evening, frost, mist, turned } from '../plan.ts';
-import { T } from '../script.ts';
+import { T, VISITS } from '../script.ts';
 import type { Told } from '../steps.ts';
 import { worldOf } from '../worlds.ts';
 import { clock as theClock, type Act } from './clock.ts';
@@ -17,6 +17,8 @@ export interface Picture {
   resize(width: number, height: number, density: number, rooms: Rooms): void;
   /** `clock` goes on for what moves by itself, and `lean` is where the mouse is, from -1 to 1. */
   draw(t: number, clock: number, lean: readonly [number, number]): void;
+  /** Gets everything ready that is not in the first picture, a little at a time, so that the film does not stop for it later. */
+  prepare(): Promise<void>;
 }
 /** All that is in the snow, and all that is inside of the clock. It needs no screen, so a test can play it. */
 export function parts(out: Object3D, deep: Object3D, told: Told, fine: { readonly fine: boolean }): { readonly out: Act; readonly deep: Flies } {
@@ -44,7 +46,8 @@ export function open(canvas: HTMLCanvasElement, told: Told, narrow: boolean): Pi
   for (const scene of [out, deep]) scene.traverse((one) => { if (one instanceof Mesh && one.material instanceof MeshStandardMaterial) one.material.envMap = room; });
   const { camera, resize, look } = eye();
   let [density, height] = [1, 1];
-  return {
+  let last: Parameters<Picture['draw']> = [0, 0, [0, 0]];
+  const picture: Picture = {
     resize(width, high, dense, rooms) {
       renderer.setPixelRatio(dense);
       renderer.setSize(width, high, false);
@@ -52,7 +55,8 @@ export function open(canvas: HTMLCanvasElement, told: Told, narrow: boolean): Pi
       height = high * dense;
       density = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
     },
-    draw(t, clock, lean) {
+    draw(...now) {
+      const [t, clock, lean] = (last = now);
       const pace = look(t, clock, lean);
       const { z } = camera.position;
       renderer.clear();
@@ -70,5 +74,19 @@ export function open(canvas: HTMLCanvasElement, told: Told, narrow: boolean): Pi
       snow(fallen(t, clock), density, 0.9 * (1 - win(0.6, -1, z)));
       renderer.render(out, camera);
     },
+    async prepare() {
+      await renderer.compileAsync(deep, camera);
+      for (const moment of [1.2, 4.2, ...VISITS.map(({ at, goes }) => (at + goes) / 2), T.end]) {
+        await new Promise((done) => setTimeout(done, 80));
+        // drawn in a corner, and covered by the picture of now before anybody can see it
+        const now = last;
+        const { x, y } = renderer.getSize(new Vector2());
+        renderer.setViewport(0, 0, 4, 4);
+        picture.draw(moment, 0, [0, 0]);
+        renderer.setViewport(0, 0, x, y);
+        picture.draw(...now);
+      }
+    },
   };
+  return picture;
 }

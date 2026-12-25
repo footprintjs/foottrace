@@ -122,7 +122,7 @@ export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: 
   });
   const lamp = new PointLight('#ffb35a', 0, 9, 1.4);
   lamp.position.set(0, -0.4, -0.1);
-  inside.add(lamp);
+  all.add(lamp); // it is always there, only without light: a new lamp would mean that every material has to be prepared again
   const beam = halo(all, '#ffb45c', 13, 0, [0, AXIS - Y + 0.9, 0.2]);
   beam.renderOrder = 3;
 

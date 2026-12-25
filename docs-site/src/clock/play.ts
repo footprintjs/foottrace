@@ -104,4 +104,5 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
   }));
   root.addEventListener('film:to', (event) => { const { detail } = event as CustomEvent<number | undefined>; fixed = detail; if (detail !== undefined) { t = detail; clock = 3 + detail; } frame = 0; show(); wake(); });
   root.dataset['ready'] = '';
+  setTimeout(() => void picture.prepare(), 300);
 }
