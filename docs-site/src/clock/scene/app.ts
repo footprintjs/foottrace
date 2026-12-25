@@ -54,8 +54,8 @@ export function pointer(to: Object3D, who: string, at: V, color: string, stands:
   const tag = put(one, new Group());
   const wide = words(tag, who, 0.185, [0, 0, 0.045], { color: '#1a1230', weight: 700 }).wide + 0.2;
   solid(tag, box(wide, 0.3, 0.05, 0.09), lamp(color, 0.7), [0, 0, 0], false);
-  if (stands === 'left') tag.position.set(-0.14 - wide / 2, -0.06, 0.03);
-  else tag.position.set(0.26 + wide / 2, -0.44, 0.03);
+  if (stands === 'left') tag.position.set(-0.17 - wide / 2, 0.1, 0.03);
+  else tag.position.set(0.28 + wide / 2, -0.3, 0.03);
   return one;
 }
 

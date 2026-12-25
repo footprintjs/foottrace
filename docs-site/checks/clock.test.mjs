@@ -1,6 +1,6 @@
 /** The clock on the home page: does it show what the two saved runs hold, and is its film the same in both directions? From docs-site: npm test */
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { load } from './load.mjs';
 
@@ -117,6 +117,14 @@ test('the hand that somebody pulls stops at the first step and at the last one',
   assert.equal(way(10, 8, 6, 4, 2, 0.4), 1);
   assert.equal(way(1, 9.8), 1); // over the top from the other side
   assert.equal(way(1, 3, 5.5, 8, 9.9, 0.1), 10);
+});
+
+test('the still picture never lies over the film', () => {
+  const rules = readFileSync(new URL('../src/clock/clock.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  const still = [...rules].map(([, names, says]) => [names.trim(), says]).filter(([names]) => /\.still$/.test(names));
+  // it is away while the film runs, and what places it holds only without the film
+  assert.deepEqual(still.map(([names]) => names), ['.is-live .still', '.clock:not(.is-live) .still', '.clock:not(.is-live) .still']);
+  assert.match(still[0][1], /display: none/);
 });
 
 test('the pictures of the clock are there', () => {

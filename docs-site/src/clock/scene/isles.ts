@@ -141,7 +141,7 @@ function app(to: Object3D, { app: all, steps }: Told, step: number): Moves {
   const by = steps[step - 1]!.by!;
   if (step === 5 || step === 3) one.position.x = -0.24; // the name of the person stands beside it
   if (step === 5) {
-    pointer(one, by, [SEND[0] + 0.1, SEND[1] + 0.02, 0.2], PERSON, 'right');
+    pointer(one, by, [SEND[0] + 0.24, SEND[1] - 0.02, 0.2], PERSON, 'right');
     const sent = letter(to, [1.42, 1.66, 0.9], 0.46);
     sent.rotation.set(0.1, -0.45, 0.24);
     return (clock) => { sent.position.y = 1.66 + Math.sin(clock * 0.9) * 0.04; };
@@ -172,7 +172,7 @@ function app(to: Object3D, { app: all, steps }: Told, step: number): Moves {
     };
   }
   if (step === 3) pointer(one, by, [1.12, rowAt(now.towns.findIndex(([name]) => name === wrote[0])) + 0.01, 0.2], PERSON, 'right');
-  if (step === 2) pointer(one, by, [LOCK[0] + 0.02, LOCK[1] - 0.02, 0.2], PERSON, 'left');
+  if (step === 2) pointer(one, by, [LOCK[0] + 0.03, LOCK[1] - 0.13, 0.2], PERSON, 'left');
   return () => {};
 }
 

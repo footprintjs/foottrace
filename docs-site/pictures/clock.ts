@@ -82,7 +82,7 @@ const all = (x: number, y: number, wide: number, tall: number): Rooms => [{ x, y
 run(async () => {
   await watch(500);
   await picture(first(1800, 1000, all(720, 20, 1060, 960)), 'wide');
-  await picture(first(900, 1100, all(10, 60, 700, 1030)), 'tall');
+  await picture(first(900, 1100, all(10, 30, 880, 1040)), 'tall');
   const { canvas, pen } = flat(1200, 630);
   pen.drawImage(first(1200, 630, all(500, 10, 690, 610)), 0, 0);
   const write = (text: string, x: number, y: number, font: string, colour: string) => { Object.assign(pen, { font: `${font} Inter`, fillStyle: colour }); pen.fillText(text, x, y); };

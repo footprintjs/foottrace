@@ -6,7 +6,7 @@
   --gold: #ffc247;
   --hair: rgb(204 214 244 / 0.28);
   position: relative;
-  background: linear-gradient(#050b2c, #0d1a52 60%, #070d2b);
+  background: linear-gradient(#050b2c, #0d1a52 60%, #0d1a52 calc(100% - 16rem), #5d5aa0); /* it ends in the colour with which the next part begins */
   color: var(--ink);
 }
 .clock :is(h1, p, dl, dt, dd) {
@@ -91,20 +91,20 @@
   border-radius: 0.5rem;
 }
 
-/* The still picture: behind the words, or below them when the window is high. */
+/* The still picture stands there only when the film does not: behind the words, or below them when the window is high. */
+.is-live .still {
+  display: none;
+}
 .clock .still img {
   display: block;
   width: 100%;
   height: auto;
 }
-.is-live .still {
-  display: none;
-}
 @media (orientation: portrait) {
   .clock:not(.is-live) .cards {
     padding-top: 2rem;
   }
-  .clock .still {
+  .clock:not(.is-live) .still {
     display: block;
     margin: 1.5rem -1.5rem 0;
   }
@@ -118,7 +118,7 @@
     min-height: min(100svh - var(--sl-nav-height) - 4rem, 46rem);
     margin-bottom: 2rem;
   }
-  .clock .still {
+  .clock:not(.is-live) .still {
     position: absolute;
     z-index: 0;
     inset: 0 0 auto;
@@ -221,7 +221,7 @@
   z-index: 1;
   inset: 0 0 auto;
   height: calc(var(--words, 30%) + 4.5rem);
-  background: linear-gradient(var(--sky) 45%, transparent);
+  background: linear-gradient(var(--sky) calc(100% - 7.5rem), transparent);
   opacity: 0.86;
   pointer-events: none;
   transition: height 0.4s;
@@ -354,7 +354,7 @@
   position: absolute;
   z-index: 3;
   bottom: calc(100lvh - 100svh + 3.9rem);
-  left: 50%;
+  left: max(28%, 6.9rem); /* beside the girl */
   display: flex;
   align-items: center;
   gap: 0.4rem;
