@@ -3,7 +3,7 @@
  * as it is at the end, and then it is the turn of the next one in the window. When all of them had their turn, nothing
  * moves for a while. While the film of the page moves, they wait.
  */
-const [STEP, REST, QUIET] = [1500, 1600, 6000];
+const [STEP, REST, QUIET, BACK] = [1500, 1600, 6000, 550];
 
 export function play(page: ParentNode) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,11 +13,13 @@ export function play(page: ParentNode) {
     /** What belongs to it: on a tile the pointer may be over the words too. */
     home: shot.closest<HTMLElement>('[data-tile]') ?? shot,
     steps: [...shot.querySelectorAll('.step')],
+    /** In some of them the time runs back at the end. */
+    back: 'back' in shot.dataset,
     seen: false,
     turn: 0,
   }));
   type One = (typeof all)[number];
-  let [on, now, step, turns, wait]: [boolean, One | undefined, number, number, number] = [true, undefined, 0, 0, 0];
+  let [on, now, step, turns, wait, goes]: [boolean, One | undefined, number, number, number, 1 | -1] = [true, undefined, 0, 0, 0, 1];
   let rested = false;
 
   /** Shows a step. 0 is the picture before anything happens. */
@@ -32,9 +34,22 @@ export function play(page: ParentNode) {
   const next = () => {
     clearTimeout(wait);
     if (!on || calm.matches || document.hidden || page.querySelector('[data-moves]')) return;
+    if (now && goes < 0) {
+      show(now, (step -= 1));
+      now.shot.toggleAttribute('data-goes-back', step > 0);
+      if (step > 0) wait = window.setTimeout(next, BACK);
+      else {
+        // at the beginning it stays for a moment, and then the present is there again
+        goes = 1;
+        wait = window.setTimeout(() => { finish(); next(); }, STEP);
+      }
+      return;
+    }
     if (now && step < now.steps.length) {
       show(now, (step += 1));
-      wait = window.setTimeout(next, step === now.steps.length ? REST : STEP);
+      const last = step === now.steps.length;
+      if (last && now.back) goes = -1;
+      wait = window.setTimeout(next, last ? REST : STEP);
       return;
     }
     // the one that waits for the longest time, from top to bottom
@@ -54,7 +69,8 @@ export function play(page: ParentNode) {
   /** Leaves it as it is at its end. */
   const finish = () => {
     if (now) show(now, now.steps.length);
-    now = undefined;
+    now?.shot.removeAttribute('data-goes-back');
+    [now, goes] = [undefined, 1];
   };
   const say = () => buttons.forEach((button) => {
     button.hidden = calm.matches;

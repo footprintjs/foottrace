@@ -1,0 +1,70 @@
+---
+/** The first picture of the home page: a line of time over two real records. It plays by itself, it can be paused, and a visitor can pull it. */
+import '../film/film.css';
+import './time-film.css';
+import Live from '../film/Live.astro';
+import { sentences } from '../home-film/script.ts';
+import { AUTHOR } from '../site.ts';
+import { ALL, agrees, tale } from './moments.ts';
+import { BEATS, NOW } from './script.ts';
+agrees();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const RECORDS = { evening: ['The evening', 'an app'], night: ['The night', 'a program'] } as const;
+---
+
+<section class="film time" aria-label="Go back in time: a short film, and a slider that you can pull" data-film>
+  <Live />
+  <div class="film-stage">
+    <canvas aria-hidden="true"></canvas>
+    <ol class="film-cards">
+      {BEATS.map(({ id, h, s }, i) => {
+        const Title = i ? 'h2' : 'h1';
+        return (
+          <li data-card class:list={[id, { on: i === 0 }]}>
+            <Title>{sentences(h).map((words) => <><span>{words.map(({ word, n }) => <><span style={`--n:${n}`}>{word}</span>{' '}</>)}</span>{' '}</>)}</Title>
+            {s && <p>{s}</p>}
+            {(i === 0 || i === BEATS.length - 1) && (
+              <>
+                <div class="film-links"><a href={`${base}/how-it-works/`}>See how it works</a><a href={`${base}/getting-started/quick-start/`}>Quick start</a></div>
+                <p class="made">Created by <a href={AUTHOR.site} rel="author">{AUTHOR.name}</a></p>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    <ol class="steps">
+      {ALL.map(({ record, name, line, by, call, values }, i) => (
+        <li data-step={`${RECORDS[record][0]}, ${name}. ${line}`} class:list={[record, { on: i === NOW }]}>
+          <div class="step-words">
+            <p class="step-of">{RECORDS[record][0]}, {RECORDS[record][1]}</p>
+            <h2>{name}</h2>
+            <p>{line}</p>
+          </div>
+          <div class="state">
+            <p>What was true {i === NOW ? 'now' : 'then'}</p>
+            <dl>{values.map(({ key, value, fresh }) => <div class:list={{ fresh, none: value === undefined }}><dt>{key}</dt><dd>{value ?? 'not there yet'}{value === '""' && <small>empty</small>}</dd></div>)}</dl>
+            <p class="call"><code>{call}</code>{by && <span>by {by}</span>}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <div class="film-rail">
+      <button type="button" class="film-play" data-play data-state="playing" aria-label="Pause the film"><i aria-hidden="true"></i></button>
+      <div class="line" data-line>
+        <span class="hint" aria-hidden="true">Pull me back</span>
+        <input type="range" min="0" max={NOW} step="any" value={NOW} aria-label="Time, from the evening in the app to the night of the program" />
+        <div class="ticks" aria-hidden="true">{ALL.map(({ record }) => <i class={record}></i>)}</div>
+        <div class="names" aria-hidden="true">{Object.values(RECORDS).map(([when, what]) => <span><em>{when}: </em>{what}</span>)}</div>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" data-tale set:html={JSON.stringify(tale()).replaceAll('<', '\\u003c')} />
+</section>
+
+<script>
+  import { play } from './play.ts';
+  import { open } from './scene/scene.ts';
+  const root = document.querySelector<HTMLElement>('[data-film]');
+  if (root) play(root, JSON.parse(root.querySelector('[data-tale]')!.textContent!), open);
+</script>

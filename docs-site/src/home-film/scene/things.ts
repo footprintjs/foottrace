@@ -88,8 +88,8 @@ export function sled(to: Object3D): Act {
   };
 }
 
-/** The app of the evening: a screen with a list. Its towns are the ones that the record holds after each step. */
-export function screen(to: Object3D, { towns }: Tale): Act {
+/** The app of the evening: a screen with a list. Its towns are the ones that the record holds after each step. Returns what sets how much of it is there, and the step. */
+export function screenOf(to: Object3D, { towns }: Pick<Tale, 'towns'>): (there: number, step: number) => void {
   const one = put(to, new Group(), [SCREEN.x, high(SCREEN.x, SCREEN.z), SCREEN.z]);
   one.rotation.y = SCREEN.turn;
   const still = put(one, new Group());
@@ -105,9 +105,12 @@ export function screen(to: Object3D, { towns }: Tale): Act {
     words(one, name, 0.44, [-wide / 2 + 0.75, y, 0.08], { color: '#ffffff', from: 'left' });
     return [...new Set(towns.map((after) => after[i]![1]))].map((town) => ({ town, i, word: words(one, town || 'empty', 0.44, [wide / 2 - 1.55, y, 0.08], { color: town ? '#cfd6ff' : '#ffb35c' }) }));
   }).flat();
-  return (t) => {
-    size(one, pop(t, T.app + 0.9));
-    const step = Math.max(0, EVENING.findLastIndex(({ at }) => t >= at + 0.2));
+  return (there, step) => {
+    size(one, there);
     for (const { town, i, word } of rows) word.visible = towns[step]![i]![1] === town;
   };
+}
+export function screen(to: Object3D, tale: Tale): Act {
+  const set = screenOf(to, tale);
+  return (t) => set(pop(t, T.app + 0.9), Math.max(0, EVENING.findLastIndex(({ at }) => t >= at + 0.2)));
 }

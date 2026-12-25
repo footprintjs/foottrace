@@ -9,7 +9,9 @@ import { pop, size, type Act } from './stage.ts';
 const [COAT, SKIN, HAIR, WOOL, SCARF] = ['#ffb524', '#c98a5e', '#3a1d14', '#fdf6ea', '#7a5bd0'];
 /** When she speaks: she asks, and at the end she is glad. */
 export const SAYS = { asks: [T.asks + 1.1, T.wind - 0.2], thanks: [T.dawn + 3.4, Infinity] } as const;
-export function mia(to: Object3D): Act {
+/** What she does at a moment, each 0..1. */
+export interface Asking { readonly there: number; readonly glad: number; readonly shrugs: number; readonly jumps: number; readonly speaks: boolean }
+export function miaOf(to: Object3D): (does: Asking, clock: number) => void {
   const all = put(to, new Group(), [MIA.x, high(MIA.x, MIA.z), MIA.z]);
   all.rotation.y = MIA.turn;
   const body = put(all, new Group());
@@ -51,14 +53,11 @@ export function mia(to: Object3D): Act {
   mouth.rotation.x = 0.3;
   const brows = [-1, 1].map((side) => solid(head, rod(0.03, 0.18, { fine: 8 }).rotateZ(Math.PI / 2), paint(HAIR), [side * 0.18, 0.16, 0.465], false));
 
-  return (t, clock) => {
-    size(all, pop(t, T.asks - 0.3) * 1.12);
+  return ({ there, glad, shrugs, jumps, speaks }, clock) => {
+    size(all, there * 1.12);
     if (!all.visible) return;
-    const glad = ease.inOut(win(T.dawn + 3, T.dawn + 3.6, t));
     const mood = lerp(-0.5, 1, glad);
-    const shrugs = during(t, SAYS.asks[0] + 0.1, SAYS.asks[0] + 2.6, 0.5);
-    const speaks = Object.values(SAYS).some(([from]) => t > from && t < from + 1.3);
-    all.position.y = high(MIA.x, MIA.z) + Math.sin(Math.PI * win(T.dawn + 3.2, T.dawn + 3.7, t)) * 0.22;
+    all.position.y = high(MIA.x, MIA.z) + Math.sin(Math.PI * jumps) * 0.22;
     const sway = Math.sin(clock * 1.6) * 0.03;
     arms[0]!.rotation.set(-shrugs * 0.5, 0, -0.25 - shrugs * 0.95 - glad * 2.1 - sway);
     arms[1]!.rotation.set(-shrugs * 0.5, 0, 0.25 + shrugs * 0.95 + sway);
@@ -72,4 +71,14 @@ export function mia(to: Object3D): Act {
       brow.position.y = 0.16 + Math.max(0, mood) * 0.05;
     });
   };
+}
+export function mia(to: Object3D): Act {
+  const set = miaOf(to);
+  return (t, clock) => set({
+    there: pop(t, T.asks - 0.3),
+    glad: ease.inOut(win(T.dawn + 3, T.dawn + 3.6, t)),
+    shrugs: during(t, SAYS.asks[0] + 0.1, SAYS.asks[0] + 2.6, 0.5),
+    jumps: win(T.dawn + 3.2, T.dawn + 3.7, t),
+    speaks: Object.values(SAYS).some(([from]) => t > from && t < from + 1.3),
+  }, clock);
 }

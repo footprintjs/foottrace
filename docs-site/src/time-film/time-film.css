@@ -1,0 +1,352 @@
+/* The line of time, and what was true at the step where it stands. The words and the picture are in ../film/film.css. */
+.steps :is(h2, p, dl, dt, dd) {
+  margin: 0;
+  padding: 0;
+}
+/* Without a script: the ten steps as a plain list under the words. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 24px;
+  max-width: 1240px;
+  margin: 0 auto !important;
+  padding: 0 24px 72px !important;
+  list-style: none;
+}
+.steps h2 {
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1.15;
+}
+.steps p {
+  color: var(--soft);
+}
+.steps .step-of {
+  margin-bottom: 0.35rem;
+  color: var(--gold);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.state {
+  margin-top: 0.8rem;
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: rgb(6 11 42 / 0.93);
+}
+.state > p:first-child {
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.state dl {
+  margin-top: 0.45rem;
+}
+.state dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 3px 8px;
+  margin-inline: -8px;
+  border-radius: 6px;
+  font: 400 0.86rem/1.6 var(--sl-font-mono);
+}
+.state dt {
+  color: var(--soft);
+}
+.state dd {
+  color: var(--ink);
+  text-align: right;
+}
+.state .none dd {
+  color: rgb(204 214 244 / 0.62);
+  font-family: var(--sl-font);
+}
+.state small {
+  margin-left: 0.5em;
+  color: var(--soft);
+  font: 400 0.92em/1 var(--sl-font);
+}
+.names em {
+  font-style: normal;
+}
+.names span {
+  display: inline-block;
+}
+.state .fresh {
+  background: rgb(255 194 71 / 0.2);
+}
+.state .fresh :is(dt, dd) {
+  color: #ffdc94;
+}
+.state .call {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+}
+.state .call code {
+  padding: 0;
+  background: none;
+  color: var(--soft);
+  font: 400 0.8rem/1.5 var(--sl-font-mono);
+}
+
+/* ---- With a script. */
+.time.is-live .steps {
+  display: block;
+  max-width: none;
+  padding: 0 !important;
+}
+.time.is-live .steps :is(.step-words, .state) {
+  position: absolute;
+  z-index: 1;
+  visibility: hidden;
+  opacity: 0;
+}
+.time.is-live .step-words {
+  top: clamp(28px, 7vh, 72px);
+  left: clamp(20px, 3.6vw, 60px);
+  width: min(480px, 40vw);
+}
+.time.is-live .step-words h2 {
+  font-size: clamp(2rem, 3.5vw, 3.3rem);
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.time.is-live .step-words p:last-child {
+  margin-top: 0.8rem;
+  font-size: 1.12rem;
+  line-height: 1.5;
+}
+.time.is-live .state {
+  top: clamp(28px, 7vh, 72px);
+  right: clamp(20px, 3.6vw, 60px);
+  width: 292px;
+  margin: 0;
+}
+.time.is-live[data-hand] .on .step-words,
+.time.is-live[data-state] .on .state {
+  visibility: visible;
+  opacity: 1;
+}
+.time.is-live[data-state] .on .fresh {
+  animation: wrote 0.9s ease-out;
+}
+@keyframes wrote {
+  from {
+    background: rgb(255 194 71 / 0.75);
+  }
+}
+/* A film that tells moves on by itself; what the visitor pulls answers at once. */
+.time.is-live[data-hand] .film-cards li {
+  transition: none;
+}
+
+/* ---- The line. */
+.time .line {
+  --knob: 34px;
+  position: relative;
+  flex: 1;
+  height: 66px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.5s;
+}
+.time .line:active {
+  cursor: grabbing;
+}
+.time[data-lost] .line {
+  opacity: 0.2;
+}
+.time .line input {
+  position: absolute;
+  inset: 6px 0 auto;
+  z-index: 1;
+  width: 100%;
+  height: var(--knob);
+  margin: 0;
+  background: none;
+  appearance: none;
+  pointer-events: none;
+}
+.time .line input::-webkit-slider-runnable-track {
+  height: var(--knob);
+  background: none;
+}
+.time .line input::-webkit-slider-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='%23221500' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 11.5 7.8 17l5.2 5.5M21 11.5l5.2 5.5-5.2 5.5'/%3E%3C/svg%3E") var(--gold);
+  box-shadow: 0 0 0 5px rgb(255 194 71 / 0.24);
+  appearance: none;
+}
+.time .line input::-moz-range-track {
+  background: none;
+}
+.time .line input::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='%23221500' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 11.5 7.8 17l5.2 5.5M21 11.5l5.2 5.5-5.2 5.5'/%3E%3C/svg%3E") var(--gold);
+  box-shadow: 0 0 0 5px rgb(255 194 71 / 0.24);
+}
+.time .line input:focus-visible {
+  outline: none;
+}
+.time .line:has(input:focus-visible) {
+  border-radius: 12px;
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+/* Two records, so two lines. The part that is behind us is bright, and what comes later is not there yet. */
+.ticks {
+  position: absolute;
+  inset: calc(6px + var(--knob) / 2 - 2px) calc(var(--knob) / 2) auto;
+  height: 4px;
+}
+.ticks::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--gold) calc(var(--when, 1) * 100%), rgb(204 214 244 / 0.34) 0);
+  mask: linear-gradient(90deg, #000 46.5%, transparent 0 53.5%, #000 0);
+}
+.ticks i {
+  position: absolute;
+  top: -3px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: var(--sky);
+}
+.ticks i:nth-child(1) { left: 0; }
+.ticks i:nth-child(2) { left: calc(100% / 9); }
+.ticks i:nth-child(3) { left: calc(200% / 9); }
+.ticks i:nth-child(4) { left: calc(300% / 9); }
+.ticks i:nth-child(5) { left: calc(400% / 9); }
+.ticks i:nth-child(6) { left: calc(500% / 9); }
+.ticks i:nth-child(7) { left: calc(600% / 9); }
+.ticks i:nth-child(8) { left: calc(700% / 9); }
+.ticks i:nth-child(9) { left: calc(800% / 9); }
+.ticks i:nth-child(10) { left: 100%; }
+.names {
+  position: absolute;
+  inset: auto calc(var(--knob) / 2) 0;
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+/* It says what it is for, until somebody has pulled it. */
+.hint {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--when, 1));
+  z-index: 1;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #221500;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: calc(-100% * var(--when, 1)) 0;
+}
+.time:not([data-invites]) .hint {
+  visibility: hidden;
+}
+.time .film-play {
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+@media (max-width: 760px) and (min-height: 481px), (max-aspect-ratio: 1/1) {
+  .time.is-live .step-words {
+    top: 24px;
+    right: 20px;
+    left: 20px;
+    width: auto;
+  }
+  .time.is-live .step-words h2 {
+    font-size: clamp(1.7rem, 7.6vw, 3rem);
+  }
+  .time.is-live .step-words p:last-child {
+    margin-top: 0.5rem;
+    font-size: 1.02rem;
+    line-height: 1.42;
+  }
+  /* What was true stands on the line, in two columns. */
+  .time.is-live .state {
+    top: auto;
+    right: 20px;
+    bottom: 98px;
+    left: 20px;
+    width: auto;
+    padding: 9px 12px;
+  }
+  .time.is-live .state > p {
+    display: none;
+  }
+  .time.is-live .state dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 2px 14px;
+    margin: 0;
+  }
+  .time.is-live .state dl div {
+    gap: 0.5rem;
+    padding: 1px 6px;
+    margin-inline: -4px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+  .time.is-live[data-tells] .state {
+    visibility: hidden !important;
+  }
+  .names em {
+    display: none;
+  }
+  .names span::first-letter {
+    text-transform: uppercase;
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .time.is-live .state {
+    top: 12px;
+    width: 250px;
+    padding: 8px 12px;
+  }
+  .time.is-live .state > p {
+    display: none;
+  }
+  .time.is-live .state dl {
+    margin: 0;
+  }
+  .time.is-live .step-words {
+    top: 16px;
+  }
+  .time.is-live .step-words h2 {
+    font-size: 1.6rem;
+  }
+  .time.is-live .step-words p:last-child {
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time.is-live[data-state] .on .fresh {
+    animation: none;
+  }
+}
