@@ -1,0 +1,44 @@
+/** Where everything is at each moment. Numbers only, so it can be tested without 3D. x goes to the right, z towards us. */
+import { clamp, during, ease, lerp, win } from '../film/math.ts';
+import { NOW, T, VISITS } from './script.ts';
+
+/** The clock in the snow: how high its middle is, and how large its case. */
+export const CLOCK = { y: 5, r: 5.4 } as const;
+/** The way into it goes below the hands, so its middle is lower than that of the clock. */
+export const AXIS = 2.85;
+/** Behind this line is the time inside of the clock. */
+export const GATE = -1.4;
+/** The size of a watch on the way back, and how large its opening is. */
+export const WATCH = { r: 2.2, open: 0.735 } as const;
+/** How far inside each step hangs. Between the two records there is a gap. */
+export const DEEP: Readonly<Record<number, number>> = { 9: -18, 8: -38, 7: -58, 6: -78, 5: -110, 4: -130, 3: -150, 2: -170 };
+
+/** How far the large hand has gone back, in turns. It opens the clock as it goes. */
+export const turned = (t: number) => ease.inOut(win(T.turns, T.open, t)) * (1 - ease.inOut(win(T.closes, T.closed, t)));
+/** How much ice is on the clock, 0..1. */
+export const frost = (t: number) => ease.inOut(win(T.frost, T.frozen, t)) * (1 - ease.inOut(win(T.thaws, T.thaws + 0.34, t)));
+/** The step at which the reader is, on the line from 1 to 10. Between two numbers they are on the way. */
+export function when(t: number): number {
+  let [step, left] = [NOW, T.dives as number];
+  for (const { step: next, at, goes } of VISITS) {
+    if (t < at) return lerp(step, next, win(left, at - 0.06, t));
+    [step, left] = [next, goes];
+  }
+  return lerp(step, NOW, win(left, T.home, t));
+}
+/** How much light is in the mark of a step. At the beginning all of them glow a little. On the way back, those behind the answer light up and stay. */
+export function light(step: number, t: number, behind: boolean): number {
+  const there = 1 - frost(t);
+  const all = 0.34 * (1 - ease.inOut(win(T.turns, T.turns + 0.3, t)));
+  const lights = during(t, T.marks + (step - 1) * 0.052, T.marked + 0.3 + (step - 1) * 0.02, 0.09); // one after the other, as they were made
+  const visit = VISITS.find((one) => one.step === step);
+  const found = step === NOW ? win(T.turns, T.turns + 0.2, t) : visit && behind ? ease.out(win(visit.at - 0.08, visit.at + 0.1, t)) : 0;
+  return there * clamp(Math.max(all, lights, found));
+}
+/** The day begins when the reader is back. */
+export const dawn = (t: number) => ease.inOut(win(T.home - 0.1, T.closed, t));
+/** How far a scene has sunk away, so that the way goes on through its watch. From the last one we go back home, so it stays as it is. */
+export const sunk = (step: number, t: number) => { const { goes } = VISITS.find((one) => one.step === step)!; return step === VISITS.at(-1)!.step ? 0 : ease.inOut(win(goes - 0.02, goes + 0.13, t)); };
+/** How much of the light inside is that of the evening, and how thick the mist is between the two records. */
+export const evening = (t: number) => 1 - ease.inOut(win(5.2, 6.2, when(t)));
+export const mist = (t: number) => (1 - ease.inOut(win(6.1, 7, when(t)))) * ease.inOut(win(5.1, 5.7, when(t)));

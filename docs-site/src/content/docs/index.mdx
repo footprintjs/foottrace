@@ -9,7 +9,8 @@ template: splash
 
 import '../../styles/wide-page.css';
 import '../../night/night.css';
-import Film from '../../time-film/Film.astro';
+import Film from '../../clock/Film.astro';
+import Turn from '../../clock/Turn.astro';
 import Asks from '../../night/Asks.astro';
 import First from '../../night/First.astro';
 import Ways from '../../night/Ways.astro';
@@ -19,6 +20,7 @@ import { agrees } from '../../snow/story.ts';
 
 <div class="not-content"><Film /></div>
 <div class="not-content" data-night data-wide-page>
+  <Turn />
   <Ways />
   <Asks />
   <First />

@@ -1,0 +1,442 @@
+/* The film at the top of the home page. First what there is without scripts, without 3D, or when less motion is asked for: the words of the story, one part beside the other. */
+.clock {
+  --sky: #050b2c;
+  --ink: #f4f7ff;
+  --soft: #ccd6f4;
+  --gold: #ffc247;
+  --hair: rgb(204 214 244 / 0.28);
+  position: relative;
+  background: linear-gradient(#050b2c, #0d1a52 60%, #070d2b);
+  color: var(--ink);
+}
+.clock :is(h1, p, dl, dt, dd) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+.clock a {
+  color: var(--ink);
+}
+.clock :is(canvas, .parts, .scroll-on) {
+  display: none;
+}
+.clock .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
+  gap: 2.5rem 2rem;
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+.clock :is(.hero, .last) {
+  grid-column: 1 / -1;
+}
+.clock .hero > :not(picture) {
+  max-width: 34rem;
+}
+.clock .title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.clock .hero .title {
+  font-size: clamp(2.5rem, 1.3rem + 5vw, 4.6rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.clock .text {
+  margin-top: 0.7rem;
+  color: var(--soft);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.clock .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1.3rem;
+}
+.clock .links a {
+  display: inline-grid;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0.4rem 1.15rem;
+  border-radius: 0.6rem;
+  background: var(--gold);
+  color: #221500;
+  font-weight: 650;
+  text-decoration: none;
+}
+.clock .links a:hover {
+  background: #ffd483;
+}
+.clock .links a + a {
+  background: rgb(6 13 51 / 0.6);
+  box-shadow: inset 0 0 0 1.5px var(--soft);
+  color: var(--ink);
+}
+.clock .links a + a:hover {
+  background: rgb(60 80 160 / 0.75);
+}
+.clock .made {
+  margin-top: 1rem;
+  font-size: 1rem;
+}
+.clock a:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+/* The still picture: behind the words, or below them when the window is high. */
+.clock .still img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.is-live .still {
+  display: none;
+}
+@media (orientation: portrait) {
+  .clock:not(.is-live) .cards {
+    padding-top: 2rem;
+  }
+  .clock .still {
+    display: block;
+    margin: 1.5rem -1.5rem 0;
+  }
+}
+@media (orientation: landscape) {
+  .clock:not(.is-live) .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    justify-content: center;
+    min-height: min(100svh - var(--sl-nav-height) - 4rem, 46rem);
+    margin-bottom: 2rem;
+  }
+  .clock .still {
+    position: absolute;
+    z-index: 0;
+    inset: 0 0 auto;
+    height: min(100svh - var(--sl-nav-height), 50rem);
+    mask: linear-gradient(#000 80%, transparent);
+  }
+  .clock .still img {
+    height: 100%;
+    object-fit: cover;
+    object-position: 70% 50%;
+  }
+  .clock:not(.is-live) .hero > :not(picture) {
+    position: relative;
+    z-index: 1;
+    max-width: min(34rem, 36vw);
+  }
+}
+
+/* Where the time stands, as on the board of a time machine: which step, what was true right after it, and who did it. */
+.clock .read {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 1rem;
+  border: 1.5px solid #b27a2c;
+  border-radius: 0.6rem;
+  background: linear-gradient(#171005, #0a0703);
+  box-shadow: 0 0 0 3px rgb(20 12 3 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
+  font-family: var(--sl-font-mono);
+}
+.clock .read > div {
+  display: grid;
+  align-content: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.5rem 0.95rem 0.55rem;
+}
+.clock .read > div + div {
+  border-left: 1.5px solid rgb(178 122 44 / 0.45);
+}
+.clock .read dt {
+  color: #cfae7c;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+.clock .read dd {
+  color: #ffb52e;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 0 0.7em rgb(255 150 20 / 0.6);
+}
+.clock .read small {
+  margin-left: 0.5em;
+  color: #cfae7c;
+  font: 400 0.8rem/1 var(--sl-font);
+  text-shadow: none;
+}
+.clock .roll {
+  display: inline-block;
+}
+.clock .roll i {
+  display: none;
+}
+.clock .roll b {
+  font-weight: inherit;
+}
+
+/* ---- The film. It stands still in the window while a reader scrolls through its section, and its words come and go. */
+.clock.is-live {
+  --beside: 0;
+  --bar: var(--sl-nav-height);
+  height: 1580svh;
+  background: var(--sky);
+}
+.is-live .stage {
+  position: sticky;
+  top: var(--bar);
+  height: calc(100lvh - var(--bar));
+  overflow: clip;
+  background: var(--sky);
+}
+.is-live .stage > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+.is-live[data-ready] .stage > canvas {
+  opacity: 1;
+}
+/* What passes behind the words is dimmed there. */
+.is-live .stage::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: calc(var(--words, 30%) + 4.5rem);
+  background: linear-gradient(var(--sky) 45%, transparent);
+  opacity: 0.86;
+  pointer-events: none;
+  transition: height 0.4s;
+}
+.is-live .cards {
+  position: static;
+  display: block;
+  padding: 0;
+}
+.is-live [data-say] {
+  position: absolute;
+  z-index: 2;
+  inset: clamp(0.9rem, 2.6svh, 1.6rem) clamp(1.1rem, 4vw, 2.5rem) auto;
+  max-width: none;
+  opacity: 0;
+  translate: 0 0.8rem;
+  visibility: hidden;
+  transition: opacity 0.3s, translate 0.3s, visibility 0s 0.3s;
+}
+.is-live [data-say].on,
+.is-live:not([data-ready]) .hero {
+  opacity: 1;
+  translate: none;
+  visibility: visible;
+  transition: opacity 0.45s 0.12s, translate 0.45s 0.12s, visibility 0s;
+}
+.is-live .title,
+.is-live .last .title {
+  font-size: clamp(1.75rem, 0.9rem + 3.9vw, 2.6rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.is-live .hero .title {
+  font-size: clamp(2.6rem, 1.2rem + 6.4vw, 3.6rem);
+}
+.is-live .text {
+  margin-top: 0.55rem;
+  max-width: 34rem;
+  font-size: 1.05rem;
+  line-height: 1.42;
+}
+.is-live .read {
+  margin-top: 0.8rem;
+}
+/* The number of the step turns, like that of a counter. */
+.is-live .roll {
+  position: relative;
+  height: 1.25em;
+  overflow: clip;
+  vertical-align: bottom;
+}
+.is-live .roll :is(i, b) {
+  display: block;
+  font-style: normal;
+}
+.is-live .roll i {
+  position: absolute;
+  inset: 0;
+  translate: 0 100%;
+}
+.is-live .on .roll i {
+  animation: leaves 0.7s 0.15s both cubic-bezier(0.5, 0, 0.2, 1);
+}
+.is-live .on .roll b {
+  animation: comes 0.7s 0.15s both cubic-bezier(0.5, 0, 0.2, 1);
+}
+@keyframes leaves {
+  from { translate: 0 0; }
+  to { translate: 0 100%; }
+}
+@keyframes comes {
+  from { translate: 0 -100%; }
+  to { translate: 0 0; }
+}
+
+/* Where in the story we are. */
+.is-live .parts {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100lvh - 100svh + 0.5rem);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 0.8rem);
+  padding: 0 0.6rem;
+  border: 1px solid var(--hair);
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--sky) 78%, transparent);
+  translate: -50%;
+}
+/* The dots move together when the window is small. */
+.parts [data-stop] {
+  display: grid;
+  flex: 0 1 auto;
+  place-items: center;
+  width: 1.65rem;
+  min-width: 0;
+  height: 2.6rem;
+}
+.parts i {
+  width: 0.62rem;
+  height: 0.62rem;
+  border: 2px solid rgb(204 214 244 / 0.65);
+  border-radius: 50%;
+  transition: scale 0.2s;
+}
+.parts .past i {
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.parts [data-stop]:hover i {
+  scale: 1.25;
+}
+.parts [aria-current] i {
+  border-color: #fff;
+  scale: 1.5;
+}
+.parts .over {
+  flex: none;
+  padding: 0.6rem 0.6rem 0.6rem 0.7rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+.parts .over:hover {
+  text-decoration: underline;
+}
+.is-live .scroll-on {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100lvh - 100svh + 3.9rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 2rem;
+  background: var(--gold);
+  color: #221500;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50%;
+  transition: opacity 0.3s;
+  animation: nods 1.8s ease-in-out infinite;
+}
+.is-live[data-part='0'] .scroll-on {
+  opacity: 1;
+}
+.scroll-on svg {
+  width: 1.15rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes nods {
+  50% { translate: -50% 0.4rem; }
+}
+
+@media (max-width: 26rem) {
+  .is-live .parts { padding: 0 0.3rem; }
+  .parts .over { padding-inline: 0.35rem 0.5rem; }
+  .clock .read > div { padding-inline: 0.7rem; }
+}
+/* A window that is wider than high: the words stand beside the picture. */
+@media (min-width: 40rem) and (orientation: landscape) {
+  .clock.is-live { --beside: 1; }
+  .is-live .stage::before {
+    inset: 0 auto 0 0;
+    width: min(56vw, 58rem);
+    height: auto;
+    background: linear-gradient(90deg, var(--sky) 42%, transparent);
+    opacity: 0.84;
+  }
+  .is-live [data-say] {
+    inset: 47% auto auto clamp(1.4rem, 4.4vw, 5rem);
+    width: min(34vw, 33rem);
+    translate: 0 calc(-50% + 0.8rem);
+  }
+  .is-live [data-say].on,
+  .is-live:not([data-ready]) .hero { translate: 0 -50%; }
+  .is-live .title,
+  .is-live .last .title { font-size: clamp(1.7rem, min(3.7vw, 8.4svh), 3.9rem); }
+  .is-live .hero .title { font-size: clamp(2.2rem, min(6vw, 13svh), 6rem); }
+  .is-live .text { margin-top: 0.9rem; font-size: clamp(0.95rem, min(1.4vw, 3svh), 1.3rem); line-height: 1.5; }
+  .is-live .read { margin-top: 1.5rem; }
+  .is-live .parts { left: clamp(0.8rem, 4.4vw - 0.6rem, 4.4rem); translate: none; }
+  .is-live .scroll-on { bottom: calc(100lvh - 100svh + 1.1rem); left: 68%; }
+}
+@media (orientation: landscape) and (max-height: 30rem) {
+  .is-live .text { margin-top: 0.4rem; font-size: 0.85rem; line-height: 1.38; }
+  .is-live .links { flex-wrap: nowrap; margin-top: 0.7rem; }
+  .is-live .links a { min-height: 2.4rem; padding: 0.2rem 0.8rem; font-size: 0.85rem; white-space: nowrap; }
+  .is-live .made { margin-top: 0.5rem; font-size: 0.8rem; }
+  .is-live .read { margin-top: 0.7rem; }
+  .is-live .read > div { padding: 0.25rem 0.6rem 0.3rem; }
+  .is-live .read dd { font-size: 0.9rem; }
+  .is-live .read dt { font-size: 0.7rem; }
+  .is-live .parts { scale: 0.78; transform-origin: left bottom; }
+  .is-live .scroll-on { bottom: calc(100lvh - 100svh + 0.7rem); font-size: 0.85rem; animation: none; }
+  .is-live [data-say] { top: 43%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-live [data-say] { translate: none; }
+  .is-live .stage::before { transition: none; }
+  .is-live .on .roll :is(i, b),
+  .is-live .scroll-on { animation: none; }
+  .is-live .on .roll i { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) and (min-width: 40rem) and (orientation: landscape) {
+  .is-live [data-say] { translate: 0 -50%; }
+}
