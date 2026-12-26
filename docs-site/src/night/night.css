@@ -1,7 +1,7 @@
-/* The main pages: the night of the film goes on below it. They are dark in both themes, and each picture gives its colour to its tile. */
+/* The main pages: a room of dark wood, by lamplight. They are dark in both themes, and each picture gives its colour to its tile. */
 [data-night] {
   isolation: isolate;
-  background: var(--night);
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.34) 0 2px, rgb(255 190 120 / 0.05) 2px 3px, transparent 3px 96px) 50% 0, var(--night); /* boards on the wall */
   color: var(--ink);
   font-size: 1.0625rem;
   line-height: 1.6;
@@ -123,7 +123,7 @@
 }
 [data-night] .tile p {
   margin-top: 0.55rem;
-  color: rgb(255 255 255 / 0.88);
+  color: rgb(255 246 228 / 0.92);
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -243,7 +243,6 @@
 }
 [data-night] .first li {
   padding: 26px 28px 28px;
-  background: linear-gradient(#22357f, #0f1a4d);
 }
 [data-night] .first h3 {
   font-size: 1.4rem;

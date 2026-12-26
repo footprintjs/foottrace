@@ -7,7 +7,7 @@ import { standIn, thing } from './stand-in.mjs';
 
 const { FIRST, NOW, SAYS, STOPS, T, VISITS, WORDS, partOf } = await load('src/clock/script.ts');
 const { ALL, agrees, told } = await load('src/clock/steps.ts');
-const { AXIS, DEEP, GATE, PLATE, WATCH, ahead, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
+const { AXIS, DEEP, FRAME, GATE, PLATE, ahead, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
 const { eye } = await load('src/clock/scene/eye.ts');
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 /** The rules of a style sheet: what each one is for, and what it says. */
@@ -136,7 +136,7 @@ function flight(wide, tall, step = 0.004) {
   for (let t = 0; t <= T.end; t += step) { look(t); all.push({ t, ...camera.position }); }
   return { all, at: (t) => { look(t); return [camera.position.x, camera.position.y, camera.position.z, ...camera.quaternion]; } };
 }
-test('in every window a watch and the name of its step can be seen whole', () => {
+test('in every window a frame and the name of its step can be seen whole', () => {
   for (const [wide, tall] of [[1280, 736], [1366, 704], [1920, 1016], [2560, 1376], [1024, 704], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
     const { camera, look, room } = looks(wide, tall);
     /** How far below the upper edge of the window something is. */
@@ -144,16 +144,16 @@ test('in every window a watch and the name of its step can be seen whole', () =>
     for (const { step, at, goes } of VISITS) for (const t of [at, (at + goes) / 2, goes]) {
       look(t);
       camera.updateMatrixWorld();
-      const [top, low] = [down(AXIS + WATCH.r, DEEP[step]), down(AXIS - PLATE.below - PLATE.high / 2, DEEP[step] + PLATE.before)].map(Math.round);
+      const [top, low] = [down(AXIS + FRAME.r, DEEP[step]), down(AXIS - PLATE.below - PLATE.high / 2, DEEP[step] + PLATE.before)].map(Math.round);
       // above it are the words, and below it the marks of the story
       assert.ok(top > room.y && low < room.y + room.tall, `${wide} × ${tall}, step ${step}: it goes from ${top} to ${low}, and there is room from ${room.y} to ${room.y + room.tall}`);
     }
   }
 });
 for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
-  test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each watch, and not through its metal`, () => {
+  test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each frame, and not through its wood`, () => {
     const { all, at } = flight(wide, tall);
-    const gates = [[GATE, AXIS, 2.4], ...VISITS.slice(0, -1).map(({ step }) => [DEEP[step], AXIS, WATCH.r * WATCH.open * 0.8])];
+    const gates = [[GATE, AXIS, 2.4], ...VISITS.slice(0, -1).map(({ step }) => [DEEP[step], AXIS, FRAME.r * FRAME.open * 0.8])];
     all.slice(1).forEach(({ t, x, y, z }, i) => {
       const last = all[i];
       assert.ok([x, y, z].every(Number.isFinite) && y > 0.5, `${t}: it is above the snow`);
@@ -167,12 +167,12 @@ for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], 
   });
 }
 
-test('a watch is left out of the picture only when all of it is behind the eye', async () => {
-  const { caseShapes } = await load('src/clock/scene/watch.ts');
-  const deep = Math.max(...Object.values(caseShapes(24)).map((shape) => { shape.computeBoundingBox(); return -shape.boundingBox.min.z; })) * WATCH.r;
+test('a frame is left out of the picture only when all of it is behind the eye', async () => {
+  const { frameShapes } = await load('src/clock/scene/works.ts');
+  const deep = Math.max(...Object.values(frameShapes(24)).map((shape) => { shape.computeBoundingBox(); return -shape.boundingBox.min.z; })) * FRAME.r;
   assert.ok(deep > 0.3 && deep < 0.6);
   assert.deepEqual([ahead(0), ahead(DEEP[2] - 2)], [VISITS.length, 0]);
-  for (const { t, z } of flight(390, 788).all) for (const { step } of VISITS.slice(0, VISITS.length - ahead(z))) assert.ok(DEEP[step] - deep > z, `${t.toFixed(2)}: the watch of step ${step} is still there`);
+  for (const { t, z } of flight(390, 788).all) for (const { step } of VISITS.slice(0, VISITS.length - ahead(z))) assert.ok(DEEP[step] - deep > z, `${t.toFixed(2)}: the frame of step ${step} is still there`);
 });
 
 /** As much of a page as the film needs. `scroll` goes to a moment, and `rest` lets the time go on until nothing asks for another picture, or for as many pictures as it is told. */
@@ -271,8 +271,8 @@ test('the whole story can be read aloud, also the parts that are not there at th
 test('what cannot be read from a picture is there as words, and only once', () => {
   const [film, own] = [read('clock/Film.astro'), read('clock/Turn.astro')];
   assert.match(film, /alt=\{FIRST\}/);
-  assert.match(FIRST, /^A pocket watch .+ ten boot prints .+ North\.$/);
-  // each mark of the watch says which step it is
+  assert.match(FIRST, /^An old wooden clock .+ pendulum of brass\. .+ ten boot prints .+ North\.$/);
+  // each mark of the clock says which step it is
   assert.match(own, /aria-label=\{`Step \$\{no\}: \$\{name\}`\} \/><\/label>/);
   // the figures on the boards are no words that somebody looks for
   for (const [page, many] of [[film, 1], [own, 2]]) assert.equal(page.match(/<(?:dl|thead)\b[^>]* data-pagefind-ignore/g)?.length, many);
@@ -299,6 +299,6 @@ test('the counter turns by the height of one of its rows', () => {
 });
 
 test('the pictures of the clock are there', () => {
-  const files = ['hand', 'marks', 'tall', 'watch', 'wide'].flatMap((name) => ['avif', 'webp'].map((kind) => `${name}.${kind}`));
+  const files = ['clock', 'hand', 'marks', 'pendulum', 'tall', 'wide'].flatMap((name) => ['avif', 'webp'].map((kind) => `${name}.${kind}`));
   assert.deepEqual(readdirSync(new URL('../src/clock/pictures', import.meta.url)).sort(), files);
 });

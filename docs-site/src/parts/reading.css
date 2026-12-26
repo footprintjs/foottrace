@@ -1,4 +1,4 @@
-/* The running text of the guides and of the reference, made of the parts of the watch (parts.css). */
+/* The running text of the guides and of the reference, made of the parts of the old clock (parts.css). */
 .content-panel h1#_top {
   font: 400 clamp(2.3rem, 1.6rem + 2.4vw, 3.3rem)/1.08 var(--letters);
   text-wrap: balance;
@@ -57,7 +57,7 @@
   padding: 0.3rem 0.95rem;
   border: 1.5px solid var(--brass-line);
   border-bottom: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: 4px 4px 0 0;
   background: var(--sl-color-gray-7);
   color: var(--sl-color-white);
   font: 500 0.85rem/1.5 var(--sl-font-mono);
@@ -89,7 +89,7 @@
   height: 2.2rem;
   border: 1.5px solid var(--brass-line);
   border-radius: 50%;
-  background: var(--enamel);
+  background: var(--panel);
   opacity: 1;
 }
 .expressive-code .copy button::before {
@@ -131,8 +131,8 @@
 .sl-markdown-content .ref-doors li {
   padding: 1.35rem 1.6rem 1.5rem;
   border: 0;
-  border-radius: 28px;
-  background: var(--enamel);
+  border-radius: 4px;
+  background: var(--plate);
 }
 .sl-markdown-content li:has(> .ref-param, > p > .ref-param) {
   --first: 0.9rem;

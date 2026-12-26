@@ -17,7 +17,7 @@ const sizes = [
   { name: 'middle', r: 1300, half: 1080 / 2 },
   { name: 'large', r: 2600, half: 2600 / 2 },
 ].map(({ name, r, half }) => {
-  const at = r - 13; // where the marks begin
+  const at = r - 26; // where the marks begin
   const step = APART / at;
   const reach = Math.asin(half / r) + 0.12;
   const many = Math.ceil(reach / step / NUMBER) * NUMBER;
@@ -41,7 +41,7 @@ const sizes = [
     <div class:list={['dial', name]} style={`--r:${r}px`}>
       <svg class="marks" width={2 * wide} height={high} viewBox={`${-wide} 0 ${2 * wide} ${high}`} fill="none">
         <path class="few" d={small} /><path d={long} />
-        {numbers.map(({ no, turned }) => <text transform={`rotate(${turned} 0 ${r})`} y="48">{no}</text>)}
+        {numbers.map(({ no, turned }) => <text transform={`rotate(${turned} 0 ${r})`} y="62">{no}</text>)}
       </svg>
     </div>
   ))}
@@ -64,13 +64,13 @@ const sizes = [
     overflow: clip;
     pointer-events: none;
   }
-  /* the face, and on its edge the metal */
+  /* the face of old enamel, and around it brass and wood */
   .dial::before {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle var(--r) at 50% var(--r), #1b2c78 calc(100% - 5px), #2a1604 calc(100% - 4.6px), #8d5a1c calc(100% - 4px), #ffe2a0 calc(100% - 2.4px), #d8993f calc(100% - 0.8px), transparent);
+    background: radial-gradient(circle var(--r) at 50% var(--r), #efd6a3 calc(100% - 15px), #3a1d0c calc(100% - 14.4px), #8d5a1c calc(100% - 13.6px), #ffe2a0 calc(100% - 12px), #d8993f calc(100% - 10.6px), #3a1d0c calc(100% - 10px), #5c3115 calc(100% - 9px), #8f5528 calc(100% - 5px), #a5642f calc(100% - 1.6px), #1d0d04 calc(100% - 0.8px), transparent);
     content: '';
-    mask: linear-gradient(#000 5rem, transparent);
+    mask: linear-gradient(#000 2.4rem, transparent 7.4rem);
   }
   .marks {
     position: absolute;
@@ -78,15 +78,15 @@ const sizes = [
     left: 50%;
     translate: -50%;
     transform-origin: 50% var(--r);
-    stroke: rgb(244 247 255 / 0.8);
+    stroke: rgb(58 29 12 / 0.85);
     stroke-width: 1.6;
   }
   .marks .few {
-    stroke: rgb(244 247 255 / 0.45);
+    stroke: rgb(58 29 12 / 0.45);
     stroke-width: 1;
   }
   .marks text {
-    fill: var(--brass-top);
+    fill: #3a1d0c;
     font: 400 1.35rem var(--letters);
     stroke: none;
     text-anchor: middle;
@@ -97,7 +97,7 @@ const sizes = [
     left: 50%;
     width: 13px;
     height: 3.4rem;
-    background: linear-gradient(90deg, #ffe2a0 50%, #a36a22 50%);
+    background: linear-gradient(90deg, #c2461a 50%, #8a2a08 50%);
     clip-path: polygon(50% 0, 100% 74%, 50% 100%, 0 74%);
     translate: -50%;
   }

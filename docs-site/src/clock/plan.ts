@@ -6,6 +6,8 @@ import { NOW, T, VISITS } from './script.ts';
 export const CLOCK = { y: 11.3, r: 3.9 } as const;
 /** The way into it goes below the hands, so its middle is lower than that of the dial. */
 export const AXIS = 9.74;
+/** The pictures of the clock that a reader turns (../../pictures/clock.ts): how far they go from the middle of the dial, in sizes of its frame, and how much shorter this clock is below the dial. */
+export const PICTURE = { side: 1.31, up: 2.12, down: 2.63, marks: 0.627, hand: 0.66, shorter: 2 } as const;
 /** Behind this line is the time inside of the clock. */
 export const GATE = -1.4;
 /** The size of a frame on the way back, and how large its opening is. */

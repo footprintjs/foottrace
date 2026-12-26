@@ -1,4 +1,4 @@
-/* The parts of the watch. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
+/* The parts of the old clock. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
 :root {
   --brass: #d8993f;
   --brass-top: #ffe2a0;
@@ -11,35 +11,39 @@
   --letters: 'Abril Fatface', 'Letters while loading', 'Other letters while loading', Georgia, serif;
 
   --metal: linear-gradient(#ffe7ad, #f8c866 24%, #e7a842 62%, #c5842c 88%, #94601d);
-  --milled: repeating-linear-gradient(90deg, rgb(77 44 8 / 0.7) 0 1.4px, rgb(255 238 191 / 0.6) 1.4px 2.4px, transparent 2.4px 3.6px);
-  --rim: url('./rim.svg') 90 / 30px round;
-  --rim-fine: url('./rim-fine.svg') 90 / 30px round;
+  --grain: url('./grain.webp') 0 0 / 320px 96px; /* lies on wood of any colour */
+  --cherry: linear-gradient(#9b5b2a, #8f5325 30%, #653615);
+  --on-cherry: #fff6e2;
+  --rim: url('./rim.svg') 90 / 30px stretch;
+  --rim-fine: url('./rim-fine.svg') 90 / 30px stretch;
   --screws: url('./screw.svg') 8px 8px / 10px no-repeat, url('./screw-other.svg') right 8px top 8px / 10px no-repeat, url('./screw-other.svg') 8px calc(100% - 8px) / 10px no-repeat, url('./screw.svg') right 8px bottom 8px / 10px no-repeat;
 
-  --enamel: linear-gradient(#22327a, #101a4d);
-  --on-enamel: #f4f7ff;
-  --plate: linear-gradient(#0c1436, #080e28);
-  --tick: rgb(216 153 63 / 0.5);
+  --panel: linear-gradient(#55321a, #38200f);
+  --on-panel: #fff4e0;
+  --under: #1f1006; /* the side of a button, below it */
+  --plate: linear-gradient(#22140a, #170c05);
+  --tick: rgb(205 150 84 / 0.55);
   --mark: var(--brass);
   --hand: linear-gradient(#ffe9b8 50%, #c5842c 50%);
 }
-/* By day the enamel is white, and its marks are blue. */
+/* By day the wood of the quiet parts is maple, and what is read is on paper. */
 :root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) {
-  --rim-fine: url('./rim-fine-day.svg') 90 / 30px round;
-  --enamel: linear-gradient(#fff, #e6eaf7);
-  --on-enamel: #10183f;
-  --plate: linear-gradient(#fff, #f0f3fb);
-  --tick: rgb(20 32 74 / 0.32);
-  --mark: #3b4a86;
-  --hand: linear-gradient(#b8762a 50%, #7d4a0c 50%);
+  --grain: linear-gradient(rgb(246 227 188 / 0.62) 0 0), url('./grain.webp') 0 0 / 320px 96px; /* pale wood has a faint grain */
+  --panel: linear-gradient(#f8e7c3, #ecd3a0);
+  --on-panel: #3a1d0c;
+  --under: #a87a45;
+  --plate: linear-gradient(#fffaf0, #f7ecd6);
+  --tick: rgb(84 46 18 / 0.36);
+  --mark: #8a5a30;
+  --hand: linear-gradient(#b8501c 50%, #7a2f08 50%);
 }
 
-/* ---- The case: a box. Its rim lies over what is in it, so it takes no room. */
+/* ---- The case: a box. Its wooden frame lies over what is in it, so it takes no room. */
 .case,
 .feature .card,
 .ref-doors li {
   position: relative;
-  border-radius: 28px;
+  border-radius: 4px;
 }
 .case::after,
 .feature .card::after,
@@ -58,10 +62,20 @@
   border-image: var(--rim-fine);
 }
 
-/* ---- The crown: a button. It has milled ends, and it goes in when it is pressed. */
+/* ---- The paper: words to read, in brown ink, by night too. */
+.paper {
+  --ink: #3a1d0c;
+  --soft: #6b4c32;
+  --gold: #a8330c;
+  --hair: rgb(122 72 28 / 0.42);
+  background: radial-gradient(120% 90% at 50% 35%, #fbf2dd, #eedbb3);
+  color: var(--ink);
+}
+
+/* ---- The crown: a button. A piece of cherry wood that brass holds at both ends. It goes in when it is pressed. */
 .crown,
 .pagination-links a {
-  --side: 0.7rem;
+  --side: 0.6rem;
   --high: 3px;
   display: inline-flex;
   position: relative;
@@ -69,35 +83,32 @@
   justify-content: center;
   gap: 0.6rem;
   min-height: 2.9rem;
-  padding: 0.25rem calc(var(--side) + 0.75rem) 0.3rem;
+  padding: 0.25rem calc(var(--side) + 0.85rem) 0.3rem;
   border: 1px solid transparent;
-  border-radius: 0.62rem;
+  border-radius: 0.45rem;
   background:
-    linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(94 57 13 / 0.6) 0 var(--side), rgb(255 242 204 / 0.55) 0 calc(var(--side) + 1px), transparent 0 calc(100% - var(--side) - 1px), rgb(255 242 204 / 0.55) 0 calc(100% - var(--side)), rgb(94 57 13 / 0.6) 0 calc(100% - var(--side) + 1px), transparent 0),
-    var(--milled) left / var(--side) 100% no-repeat,
-    var(--milled) right / var(--side) 100% no-repeat,
-    var(--metal);
+    linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(42 20 7 / 0.85) 0 calc(var(--side) + 0.5px), transparent 0 calc(100% - var(--side) - 0.5px), rgb(42 20 7 / 0.85) 0 calc(100% - var(--side) + 1px), transparent 0),
+    var(--metal) left / var(--side) 100% no-repeat,
+    var(--metal) right / var(--side) 100% no-repeat,
+    var(--grain),
+    var(--cherry);
   background-origin: border-box;
-  box-shadow: inset 0 1px #fff6da, inset 0 -1px #6d4108, 0 var(--high) #6b420e, 0 calc(var(--high) + 1px) #2a1604, 0 calc(var(--high) * 3 + 1px) 1rem rgb(0 0 0 / 0.32);
-  color: var(--on-brass);
+  box-shadow: inset 0 1px rgb(255 224 176 / 0.7), inset 0 -1px rgb(30 12 3 / 0.7), 0 var(--high) #3f1f0b, 0 calc(var(--high) + 1px) #1a0b03, 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.36);
+  color: var(--on-cherry);
   font: 650 1rem/1.2 var(--sl-font);
   text-align: center;
   text-decoration: none;
-  text-shadow: 0 1px rgb(255 243 208 / 0.6);
+  text-shadow: 0 1px 1px rgb(42 20 7 / 0.85);
   cursor: pointer;
   transition: translate 0.08s, box-shadow 0.08s;
 }
-/* One that is not the first thing to press: enamel, held by brass. */
+/* One that is not the first thing to press: quieter wood, and only a thin line of brass around it. */
 .crown.quiet,
 .pagination-links a[rel='prev'] {
-  background:
-    linear-gradient(90deg, transparent calc(var(--side) - 1px), var(--brass-line) 0 var(--side), transparent 0 calc(100% - var(--side)), var(--brass-line) 0 calc(100% - var(--side) + 1px), transparent 0),
-    repeating-linear-gradient(90deg, var(--brass) 0 1px, transparent 1px 3.6px) left / var(--side) 100% no-repeat,
-    repeating-linear-gradient(90deg, var(--brass) 0 1px, transparent 1px 3.6px) right / var(--side) 100% no-repeat,
-    var(--enamel);
+  background: var(--grain), var(--panel);
   background-origin: border-box;
-  box-shadow: inset 0 0 0 1.5px #c98d3b, 0 var(--high) #59370d, 0 calc(var(--high) + 1px) #1a0e02, 0 calc(var(--high) * 3 + 1px) 1rem rgb(0 0 0 / 0.28);
-  color: var(--on-enamel);
+  box-shadow: inset 0 0 0 1.5px var(--brass-line), inset 0 0 0 2.5px rgb(30 12 3 / 0.25), 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8), 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.24);
+  color: var(--on-panel);
   text-shadow: none;
 }
 .crown.small {
@@ -105,7 +116,7 @@
   font-size: 0.95rem;
 }
 
-/* ---- The pusher: a small round button that stops what moves, as on a stopwatch. While all stands still, it stays in. */
+/* ---- The pusher: a small round knob of brass that stops what moves. While all stands still, it stays in. */
 .push {
   --high: 2px;
   display: grid;
@@ -153,10 +164,10 @@
   min-height: 2.6rem;
   padding: 0.3rem 0.95rem;
   border: 1.5px solid var(--brass-line);
-  border-radius: 0.6rem;
-  background: var(--enamel);
-  box-shadow: 0 var(--high) #59370d, 0 calc(var(--high) + 1px) #1a0e02;
-  color: var(--on-enamel);
+  border-radius: 0.45rem;
+  background: var(--grain), var(--panel);
+  box-shadow: 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8);
+  color: var(--on-panel);
   font: 500 0.95rem/1.25 var(--sl-font);
   text-align: center;
   text-decoration: none;
@@ -186,7 +197,7 @@
 .lit,
 .expressive-code .frame.is-terminal pre {
   border: 1.5px solid var(--brass-line);
-  border-radius: 0.6rem;
+  border-radius: 0.3rem;
   outline: 0;
   background: radial-gradient(circle at 50% 50%, rgb(255 181 46 / 0.13) 0.6px, transparent 1.1px) 1px 1px / 4px 4px, linear-gradient(#171005, #0a0703);
   box-shadow: 0 0 0 3px rgb(20 12 3 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
@@ -199,7 +210,7 @@
 .sl-markdown-content .ref-shape,
 .expressive-code .frame:not(.is-terminal) pre {
   border: 1.5px solid var(--brass-line);
-  border-radius: 12px;
+  border-radius: 5px;
   outline: 1px solid var(--hair);
   outline-offset: -5px;
   background: var(--screws), var(--plate);

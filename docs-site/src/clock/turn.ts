@@ -1,4 +1,4 @@
-/** Lets a reader pull the hand of the watch. The mark that it comes to is chosen, as if it had been clicked. How all of it looks then is in turn.css. */
+/** Lets a reader pull the hand of the clock. The mark that it comes to is chosen, as if it had been clicked. How all of it looks then is in turn.css. */
 import { clamp } from '../film/math.ts';
 
 /** Where the hand goes when a pointer pulls it to `points`, 0..`all` from the top. It stops at the first step and at the last one, and does not go over the top from one to the other. */
@@ -38,7 +38,7 @@ export function turn(root: HTMLElement): void {
   root.setAttribute('data-pulls', '');
 
   // the names of other steps are labels. With a script they can be reached with the keyboard too, and the page stays where it is:
-  // on a phone the browser would scroll up to the watch, and away from what somebody reads
+  // on a phone the browser would scroll up to the clock, and away from what somebody reads
   for (const label of root.querySelectorAll<HTMLLabelElement>('article label')) {
     const mark = marks.find(({ id }) => id === label.htmlFor)!;
     label.tabIndex = 0;
@@ -47,7 +47,7 @@ export function turn(root: HTMLElement): void {
     label.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); label.click(); } });
   }
 
-  // when the watch is seen for the first time, its hand shows that it can go back
-  new IntersectionObserver((all, watch) => { if (all.at(-1)!.isIntersecting) { root.setAttribute('data-shows', ''); watch.disconnect(); } }, { threshold: 0.8 }).observe(grip.closest('.watch')!);
+  // when the clock is seen for the first time, its hand shows that it can go back
+  new IntersectionObserver((all, sees) => { if (all.at(-1)!.isIntersecting) { root.setAttribute('data-shows', ''); sees.disconnect(); } }, { threshold: 0.8 }).observe(grip.closest('fieldset')!);
   root.addEventListener('change', known);
 }

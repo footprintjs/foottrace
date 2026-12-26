@@ -71,13 +71,13 @@ const WHEELS: readonly { readonly x: number; readonly y: number; readonly z: num
 
 export interface Clock {
   readonly act: Act;
-  /** For a picture of a part of it: the hands, the snow on it, and what sets the light of each mark. */
-  readonly parts: { readonly hands: Object3D; readonly small: Object3D; readonly thin: Object3D; readonly snow: Object3D; readonly glass: Object3D; readonly pendulum: Object3D; readonly mark: (step: number, light: number) => void };
+  /** For a picture of a part of it: the hands, the snow on it, the light in its air, and what sets the light of each mark. */
+  readonly parts: { readonly hands: Object3D; readonly small: Object3D; readonly thin: Object3D; readonly snow: Object3D; readonly glass: Object3D; readonly pendulum: Object3D; readonly lights: readonly Object3D[]; readonly mark: (step: number, light: number) => void };
 }
-export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: boolean }): Clock {
+export function clock(to: Object3D, { steps }: Told, { fine, shorter }: { readonly fine: boolean; readonly shorter?: number }): Clock {
   const all = put(to, new Group(), [0, CLOCK.y, 0]);
   all.scale.setScalar(SIZE);
-  const { pendulum, corners } = caseOf(all, DIAL + 0.12);
+  const { pendulum, corners, warm } = caseOf(all, DIAL + 0.12, shorter);
   const { wood, brass } = frameShapes(fine ? 160 : 112);
   meshOf(all, wood.scale(R, R, R), WOOD.ring);
   meshOf(all, brass.scale(R, R, R), METAL.brass);
@@ -192,5 +192,5 @@ export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: 
     glass.visible = open < 0.6;
     glass.material.opacity = 0.1 * (1 - win(0, 0.5, open)) * (1 - cold * 0.7);
   };
-  return { act, parts: { hands, small, thin, snow: white, glass, pendulum, mark: (step, light) => set(0, step, 1, light) } };
+  return { act, parts: { hands, small, thin, snow: white, glass, pendulum, lights: [warm, beam], mark: (step, light) => set(0, step, 1, light) } };
 }

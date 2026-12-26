@@ -1,6 +1,6 @@
-/* What is around every page, made of the parts of the watch (parts.css): the header, the menu, "On this page", the search, and what a hand touches. */
+/* What is around every page, made of the parts of the old clock (parts.css): the header, the menu, "On this page", the search, and what a hand touches. */
 ::selection {
-  background: #ffc247;
+  background: #ffc35a;
   color: #1d1000;
 }
 :root {
@@ -18,23 +18,24 @@ site-search kbd kbd {
 @media (min-width: 50rem) {
   site-search button[data-open-modal] {
     border: 1.5px solid var(--brass-line);
-    border-radius: 0.62rem;
-    background: var(--plate);
+    border-radius: 0.45rem;
+    background: var(--grain), var(--panel);
+    color: var(--on-panel);
   }
   site-search button[data-open-modal]:hover {
     border-color: var(--brass);
   }
   site-search dialog {
     border: 2px solid var(--brass);
-    border-radius: 22px;
+    border-radius: 6px;
     background: var(--sl-color-bg);
-    box-shadow: 0 0 0 1.5px #2a1604, 0 2rem 4rem rgb(2 4 20 / 0.6);
+    box-shadow: 0 0 0 1.5px #2a1604, 0 2rem 4rem rgb(12 6 2 / 0.6);
   }
 }
 #starlight__search {
   --pagefind-ui-border: var(--brass-line);
   --pagefind-ui-border-width: 1.5px;
-  --pagefind-ui-border-radius: 0.62rem;
+  --pagefind-ui-border-radius: 0.45rem;
   --pagefind-ui-tag: var(--sl-color-gray-6);
 }
 #starlight__search .pagefind-ui__result-title:not(:where(.pagefind-ui__result-nested *)),
@@ -111,8 +112,8 @@ site-search kbd kbd {
 }
 mobile-starlight-toc .toggle {
   border: 1.5px solid var(--brass-line);
-  background: var(--enamel);
-  color: var(--on-enamel);
+  background: var(--grain), var(--panel);
+  color: var(--on-panel);
 }
 
 /* ---- One step back, one step on. */

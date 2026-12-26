@@ -1,4 +1,4 @@
-/** The features as items of the menu. The mark of each one has the colour of its page (../watch/frame.css). */
+/** The features as items of the menu. The mark of each one has the colour of its page (../parts/frame.css). */
 import { FEATURES, groundOf, type Group } from './list.ts';
 
 export const featuresIn = (group: Group) =>

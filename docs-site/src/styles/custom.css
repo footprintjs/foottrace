@@ -1,4 +1,4 @@
-/* The letters and the colours of every page, and its tables. What the pages are made of: ../watch. */
+/* The letters and the colours of every page, and its tables. What the pages are made of: ../parts. */
 @import url('https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 /* Until the letters of the titles are there: letters that every device of Apple or Windows has, as wide as they will be, so that no line moves. */
@@ -22,67 +22,67 @@
   --sl-font: 'Inter', system-ui, -apple-system, sans-serif;
   --sl-font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
-/* The night: every page in the dark theme. The main pages and the pages of the features have it in both themes: the head of such a page says so. */
+/* The night: every page in the dark theme, dark walnut in the light of a lamp. The main pages and the pages of the features have it in both themes: the head of such a page says so. */
 :root {
   color-scheme: dark;
-  --night: #070d2b;
-  --ink: #f4f7ff;
-  --soft: #bdc8ee;
-  --gold: #ffc247;
-  --hair: rgb(216 153 63 / 0.38);
-  --sl-color-white: #fff;
-  --sl-color-gray-1: #e8edff;
-  --sl-color-gray-2: #c3cdf0;
-  --sl-color-gray-3: #a3b0dc;
-  --sl-color-gray-4: #6675ad;
-  --sl-color-gray-5: #34427c;
-  --sl-color-gray-6: #1a2558;
-  --sl-color-gray-7: #0e1740;
-  --sl-color-black: #070d2b;
-  --sl-color-accent-low: #1c2a5e;
+  --night: #1a0f08;
+  --ink: #fff4e0;
+  --soft: #dfc7a4;
+  --gold: #ffc35a;
+  --hair: rgb(205 150 84 / 0.36);
+  --sl-color-white: #fff8ea;
+  --sl-color-gray-1: #f9ebd3;
+  --sl-color-gray-2: #e6d0ae;
+  --sl-color-gray-3: #c9ae88;
+  --sl-color-gray-4: #94775a;
+  --sl-color-gray-5: #5c4029;
+  --sl-color-gray-6: #3a2414;
+  --sl-color-gray-7: #28170c;
+  --sl-color-black: #1a0f08;
+  --sl-color-accent-low: #45290f;
   --sl-color-accent: #d8993f;
-  --sl-color-accent-high: #ffd58a;
-  --sl-color-text: #d9e1fb;
+  --sl-color-accent-high: #ffd89a;
+  --sl-color-text: #f0dfc4;
   --sl-color-text-accent: var(--gold);
-  --sl-color-text-invert: #070d2b;
-  --sl-color-bg: #070d2b;
-  --sl-color-bg-nav: #070d2b;
-  --sl-color-bg-sidebar: #070d2b;
-  --sl-color-bg-inline-code: #1a2558;
-  --sl-color-bg-accent: #ffd58a;
-  --sl-color-hairline-light: #1f2b63;
+  --sl-color-text-invert: #1a0f08;
+  --sl-color-bg: #1a0f08;
+  --sl-color-bg-nav: #1a0f08;
+  --sl-color-bg-sidebar: #1a0f08;
+  --sl-color-bg-inline-code: #3a2414;
+  --sl-color-bg-accent: #ffd89a;
+  --sl-color-hairline-light: #45290f;
   --sl-color-hairline: var(--hair);
   --sl-color-hairline-shade: var(--hair);
-  --sl-color-backdrop-overlay: rgb(4 8 30 / 0.72);
+  --sl-color-backdrop-overlay: rgb(12 6 2 / 0.72);
 }
-/* The day: white enamel with blue marks, and what can be pressed has the colour of old brass. */
+/* The day: old paper with brown ink. */
 :root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) {
   color-scheme: light;
-  --ink: #10183f;
-  --soft: #515b85;
-  --gold: #7d4a0c;
-  --hair: rgb(150 94 24 / 0.36);
-  --sl-color-white: #10183f;
-  --sl-color-gray-1: #1b2450;
-  --sl-color-gray-2: #333d68;
-  --sl-color-gray-3: #515b85;
-  --sl-color-gray-4: #7b85ab;
-  --sl-color-gray-5: #c5cbe0;
-  --sl-color-gray-6: #e4e8f4;
-  --sl-color-gray-7: #f1f4fc;
-  --sl-color-black: #f9faff;
-  --sl-color-accent-low: #f6e8cc;
+  --ink: #3a1d0c;
+  --soft: #6b4c32;
+  --gold: #8a3f0c;
+  --hair: rgb(122 72 28 / 0.34);
+  --sl-color-white: #3a1d0c;
+  --sl-color-gray-1: #44240f;
+  --sl-color-gray-2: #5a3a22;
+  --sl-color-gray-3: #6f5034;
+  --sl-color-gray-4: #9b7d5f;
+  --sl-color-gray-5: #d9c5a2;
+  --sl-color-gray-6: #ecdfc4;
+  --sl-color-gray-7: #f3e8d0;
+  --sl-color-black: #fbf4e4;
+  --sl-color-accent-low: #f1dcb2;
   --sl-color-accent: #96590f;
-  --sl-color-accent-high: #6b3f08;
-  --sl-color-text: #2b3560;
-  --sl-color-text-invert: #fff;
-  --sl-color-bg: #f9faff;
-  --sl-color-bg-nav: #f9faff;
-  --sl-color-bg-sidebar: #f9faff;
-  --sl-color-bg-inline-code: #e4e8f4;
-  --sl-color-bg-accent: #7d4a0c;
-  --sl-color-hairline-light: #dfe4f3;
-  --sl-color-backdrop-overlay: rgb(20 32 74 / 0.45);
+  --sl-color-accent-high: #6b3408;
+  --sl-color-text: #4d2f1a;
+  --sl-color-text-invert: #fff8ea;
+  --sl-color-bg: #fbf4e4;
+  --sl-color-bg-nav: #fbf4e4;
+  --sl-color-bg-sidebar: #fbf4e4;
+  --sl-color-bg-inline-code: #ecdfc4;
+  --sl-color-bg-accent: #8a3f0c;
+  --sl-color-hairline-light: #ecdfc4;
+  --sl-color-backdrop-overlay: rgb(58 29 12 / 0.45);
 }
 /* Where there is one look, there is nothing to choose. */
 :root:has(meta[name='color-scheme'][content='dark']) starlight-theme-select,

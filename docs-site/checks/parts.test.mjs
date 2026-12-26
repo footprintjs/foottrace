@@ -1,20 +1,30 @@
-/** The parts of the watch: are they drawn as their program says, does the page of notes name them all, and can every word on them be read? From docs-site: npm test */
+/** The parts of the old clock: are they drawn as their program says, does the page of notes name them all, and can every word on them be read? From docs-site: npm test */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { PARTS } from '../pictures/rim.mjs';
+import { GRAIN, PARTS, grain } from '../pictures/rim.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const parts = read('src/watch/parts.css');
+const parts = read('src/parts/parts.css');
 
 test('the drawings are what their program draws', () => {
-  assert.deepEqual(readdirSync(new URL('../src/watch/', import.meta.url)).filter((name) => name.endsWith('.svg')).sort(), Object.keys(PARTS).sort());
-  for (const [name, svg] of Object.entries(PARTS)) assert.ok(read(`src/watch/${name}`) === svg, `${name} is another drawing: node pictures/rim.mjs`);
-  for (const name of Object.keys(PARTS)) assert.ok(parts.includes(`url('./${name}')`), `nothing uses ${name}`);
+  assert.deepEqual(readdirSync(new URL('../src/parts/', import.meta.url)).filter((name) => name.endsWith('.svg')).sort(), Object.keys(PARTS).sort());
+  for (const [name, svg] of Object.entries(PARTS)) assert.ok(read(`src/parts/${name}`) === svg, `${name} is another drawing: node pictures/rim.mjs`);
+  for (const name of [...Object.keys(PARTS), 'grain.webp']) assert.ok(parts.includes(`url('./${name}')`), `nothing uses ${name}`);
+});
+
+test('the grain repeats without a seam', () => {
+  const { wide, high } = GRAIN;
+  const all = grain();
+  const at = (x, y) => { const i = (y * wide + x) * 4; return (all[i] > 128 ? 1 : -1) * all[i + 3]; }; // how light or dark it is
+  const step = (one, other) => one.reduce((sum, value, i) => sum + Math.abs(value - other[i]), 0) / one.length;
+  const [column, row] = [(x) => Array.from({ length: high }, (_, y) => at(x, y)), (y) => Array.from({ length: wide }, (_, x) => at(x, y))];
+  const [across, down] = [Array.from({ length: wide - 1 }, (_, x) => step(column(x), column(x + 1))), Array.from({ length: high - 1 }, (_, y) => step(row(y), row(y + 1)))];
+  assert.ok(step(column(wide - 1), column(0)) <= Math.max(...across) * 1.05 && step(row(high - 1), row(0)) <= Math.max(...down) * 1.05);
 });
 
 test('the notes name every part, and every part is there', () => {
-  const [, table] = read('src/watch/README.md').split('## The parts');
+  const [, table] = read('src/parts/README.md').split('## The parts');
   const named = [...table.split('## The files')[0].matchAll(/^\| `\.([a-z]+)`/gm)].map(([, name]) => name);
   const drawn = [...parts.matchAll(/^\.([a-z]+)(?![\w-])/gm)].map(([, name]) => name).filter((name) => name !== 'feature'); // that one is a page
   assert.deepEqual([...new Set(drawn)].sort(), [...named].sort());
@@ -39,6 +49,7 @@ const named = (when) => {
   return Object.fromEntries(blocks.flatMap(([, , text]) => [...text.matchAll(/^\s*(--[\w-]+): ([^;]+);/gm)].map(([, name, value]) => [name, value])));
 };
 const colours = (value) => value.match(/#[0-9a-f]{3,6}\b/g) ?? [];
+const [, paper] = parts.match(/^\.paper \{\n([^}]*)\}/m);
 const board = colours(parts.match(/^\.lit,[^}]*linear-gradient\(([^)]*)\)/m)[1]);
 
 for (const when of ['night', 'day']) {
@@ -46,11 +57,11 @@ for (const when of ['night', 'day']) {
     const at = named(when);
     const page = at['--sl-color-bg'];
     const metal = colours(at['--metal']).slice(1, -1); // the letters are never on its two edges
-    assert.equal(page, when === 'night' ? '#070d2b' : '#f9faff');
+    assert.equal(page, when === 'night' ? '#1a0f08' : '#fbf4e4');
     assert.ok(metal.length === 3 && board.length === 2);
     for (const [letters, grounds] of Object.entries({
       '--ink': [page], '--soft': [page], '--gold': [page], '--sl-color-text': [page], '--sl-color-gray-2': [page], '--sl-color-gray-3': [page],
-      '--on-enamel': colours(at['--enamel']), '--on-brass': metal, '--lit': board, '--lit-soft': board,
+      '--on-panel': colours(at['--panel']), '--on-cherry': colours(at['--cherry']), '--on-brass': metal, '--lit': board, '--lit-soft': board,
     })) {
       for (const ground of grounds) {
         const is = contrast(at[letters], ground);
@@ -59,3 +70,10 @@ for (const when of ['night', 'day']) {
     }
   });
 }
+
+test('every word on paper can be read', () => {
+  const inks = Object.fromEntries([...paper.matchAll(/^\s*(--(?:ink|soft|gold)): ([^;]+);/gm)].map(([, name, value]) => [name, value]));
+  const sheet = colours(paper.match(/background: ([^;]+);/)[1]);
+  assert.deepEqual([Object.keys(inks).length, sheet.length], [3, 2]);
+  for (const [name, ink] of Object.entries(inks)) for (const ground of sheet) assert.ok(contrast(ink, ground) >= 4.5, `${name} (${ink}) on ${ground} is only ${contrast(ink, ground).toFixed(2)} to 1`);
+});

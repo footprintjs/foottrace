@@ -22,7 +22,7 @@ for (const [page, text] of html) {
     else if (anchor && !ids.get(file)?.has(anchor)) wrong.push(`${page}: ${raw} has no such place on its page`);
   }
 }
-// A page that is always dark says so in its head, for its header, its footer and the first moment (src/watch/README.md).
+// A page that is always dark says so in its head, for its header, its footer and the first moment (src/parts/README.md).
 let nights = 0;
 for (const [page, text] of html) {
   const isNight = /<[^>]+\sdata-night[\s=>]/.test(text) || /<div class="(?:[^"]* )?feature[" ]/.test(text);

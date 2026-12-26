@@ -1,9 +1,10 @@
 ---
 /**
- * The watch for a reader's own hand: choose a step, and see what was true right after it. The ten marks are a choice of one,
+ * The clock for a reader's own hand: choose a step, and see what was true right after it. The ten marks are a choice of one,
  * so it works with the keyboard and without a script. With the script (turn.ts) the hand can be pulled too.
  */
 import './turn.css';
+import { PICTURE } from './plan.ts';
 import { NOW } from './script.ts';
 import { ALL } from './steps.ts';
 
@@ -11,8 +12,11 @@ const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eag
 const file = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]!.default;
 const PROGRAM = 'the program';
 const doers = Map.groupBy(ALL, ({ by = PROGRAM }) => by);
-/** Where a mark is, in parts of the picture: the middle of the dial is 60 % down (../../pictures/clock.ts). */
-const place = (no: number) => { const a = (no / NOW) * 2 * Math.PI; return `left:${(50 + 30.14 * Math.sin(a)).toFixed(2)}%;top:${(60 - 24.12 * Math.cos(a)).toFixed(2)}%`; };
+/** Where a mark is, in parts of the picture. How far everything is from the middle of the dial: plan.ts. */
+const { side, up, down, marks, hand } = PICTURE;
+const part = (n: number) => `${+(100 * n).toFixed(3)}%`;
+const picture = `--wide:${2 * side};--high:${up + down};--middle:${part(up / (up + down))};--hand:${part(hand / side)}`;
+const place = (no: number) => { const a = (no / NOW) * 2 * Math.PI; return `left:${part(0.5 + (marks * Math.sin(a)) / (2 * side))};top:${part((up - marks * Math.cos(a)) / (up + down))}`; };
 /** What belongs to the chosen step is there, and the hand points at it. */
 const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.turn:has(#step-${no}:checked) [data-no~='${no}']{opacity:1;visibility:visible}`).join('');
 ---
@@ -24,10 +28,10 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
     <p>Pull the hand, or choose a mark. You see what was true right after that step, and which step each value came from.</p>
   </header>
   <div class="both">
-    <fieldset class="watch">
+    <fieldset class="old" style={picture}>
       <legend>The step to go to</legend>
-      {(['watch', 'marks'] as const).map((name) => (
-        <picture class={name === 'watch' ? 'metal' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
+      {(['clock', 'pendulum', 'marks'] as const).map((name) => (
+        <picture class={name === 'clock' ? 'whole' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
       ))}
       {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} aria-label={`Step ${no}: ${name}`} /></label>)}
       <div class="hand" aria-hidden="true">
@@ -40,7 +44,7 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
         <div><dt>Step</dt><dd><span class="count" aria-hidden="true"><span>{ALL.map(({ no }) => <i>{no}</i>)}</span></span>{ALL.map(({ no }) => <b data-no={no}>{no}</b>)} of {NOW}</dd></div>
         <div><dt>By</dt><dd class="stack">{[...doers].map(([by, steps]) => <span data-no={steps.map(({ no }) => no).join(' ')}>{by}</span>)}</dd></div>
       </dl>
-      <div class="stack" aria-live="polite">
+      <div class="stack case paper" aria-live="polite">
         {ALL.map(({ no, name, line, values, why, call }) => (
           <article data-no={no}>
             <h3>{name}</h3>

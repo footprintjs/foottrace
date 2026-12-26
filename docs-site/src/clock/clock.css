@@ -1,9 +1,9 @@
 /* The film at the top of the home page. First what there is without scripts, without 3D, or when less motion is asked for: the words of the story, one part beside the other. */
 .clock {
-  --sky: #050b2c;
-  --soft: #ccd6f4;
+  --sky: #0b0b12;
+  --soft: #ecdcc2;
   position: relative;
-  background: linear-gradient(#050b2c, #0d1a52 60%, #0d1a52 calc(100% - 16rem), #5d5aa0); /* it ends in the colour with which the next part begins */
+  background: linear-gradient(#0b0b12, #2b1c12 60%, #1a0f08);
   color: var(--ink);
 }
 .clock :is(h1, p, dl, dt, dd) {
@@ -275,7 +275,7 @@
   max-width: calc(100% - 0.8rem);
   padding: 0 0.7rem;
   border: 1.5px solid var(--brass-line);
-  border-radius: 0.62rem;
+  border-radius: 0.45rem;
   background: color-mix(in srgb, var(--sky) 82%, transparent);
   translate: -50%;
 }
@@ -299,7 +299,7 @@
 .parts i {
   width: 0.7rem;
   height: 1.7rem;
-  background: rgb(204 214 244 / 0.7);
+  background: rgb(240 222 190 / 0.7);
   clip-path: polygon(38% 25%, 62% 25%, 62% 75%, 38% 75%);
   transition: clip-path 0.25s, background 0.25s;
 }
