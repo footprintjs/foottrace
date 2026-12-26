@@ -9,12 +9,15 @@
  * page. `stage` stands still in the window while its story goes by. It says null when no story is told like that.
  */
 export function keepPlace(bar: Element, lines: Iterable<Element>, stage: () => HTMLElement | null): void {
-  /** As high as the window while a phone shows its address bar. Who only hides the bar does not turn the phone. */
+  /**
+   * As high as the window while a phone shows its address bar, and as wide as it is with its scroll bar. Who only hides
+   * the address bar does not turn the phone, and an open search that takes the scroll bar away does not either.
+   */
   const pane = document.body.appendChild(document.createElement('i'));
-  pane.style.cssText = 'position: absolute; top: 0; height: 100vh; height: 100svh; visibility: hidden';
-  const size = () => `${document.documentElement.clientWidth} ${pane.offsetHeight}`;
-  /** Where the page can be read from, in pixels from the top of the window. */
-  const edge = () => Math.max(0, bar.getBoundingClientRect().bottom);
+  pane.style.cssText = 'position: fixed; top: 0; width: 100vw; height: 100vh; height: 100svh; visibility: hidden';
+  const size = () => `${pane.offsetWidth} ${pane.offsetHeight}`;
+  /** Where the page can be read from, in pixels from the top of the window. Right after a turn Safari can say that the bar is far below its place. */
+  const edge = () => { const { bottom, height } = bar.getBoundingClientRect(); return Math.max(0, Math.min(bottom, height)); };
   /** How far the page goes until a line is over, in pixels. A story is over when its end and the end of its stage meet. */
   const way = (line: Element, height: number) => {
     const still = stage();
@@ -52,5 +55,6 @@ export function keepPlace(bar: Element, lines: Iterable<Element>, stage: () => H
   };
   addEventListener('scroll', follow, { passive: true });
   addEventListener('resize', follow);
+  new ResizeObserver(follow).observe(pane); // Safari can have the new height a little later, and does not tell
   follow(); // a browser may have put the reader here, after a reload or on the way back
 }

@@ -14,6 +14,8 @@ function longPage(t, { flies = true, starts = 0 } = {}) {
   const [upright, across, low, narrow] = [[390, 740, 844, 96], [844, 340, 390, 52], [844, 240, 240, 52], [620, 240, 240, 52]];
   let [window, y, answer, drawing] = [upright, starts, 0, 300];
   let room = upright[3]; // what the picture leaves for the header. It hears of a turn a little later
+  let [address, slider] = [true, 0]; // the address bar of a phone is there, and how wide the scroll bar of a computer is
+  let hangs = 0; // how far below its place the header is said to be
   const on = {};
   /** Where everything stands in the page, and how high it is. A text needs more room in a narrow window. */
   const places = () => {
@@ -36,10 +38,20 @@ function longPage(t, { flies = true, starts = 0 } = {}) {
   });
   const lines = Object.fromEntries(['story', 'words', 'title', 'first', 'hidden', 'card', 'other', 'inside'].map((name) => [name, line(name)]));
   const stage = { parentElement: lines.story, get offsetHeight() { return window[2] - room; } };
-  const header = () => ({ bottom: window === low || window === narrow ? 52 - y : window[3] });
-  const edge = () => Math.max(0, header().bottom);
+  const header = () => ({ bottom: hangs + (window === low || window === narrow ? 52 - y : window[3]), height: window[3] });
+  const edge = () => Math.max(0, header().bottom - hangs);
+  /** What the rule puts into the page: as wide and as high as its style says, in the units of a browser. */
+  const pane = {
+    style: {},
+    is(side) {
+      const units = { '100%': window[0] - slider, '100vw': window[0], '100svh': window[1], '100vh': window[2], '100lvh': window[2], '100dvh': window[address ? 1 : 2] };
+      return units[this.style.cssText.split(';').map((one) => one.split(':').map((part) => part.trim())).findLast(([name]) => name === side)?.[1]] ?? 0;
+    },
+    get offsetWidth() { return this.is('width'); }, get offsetHeight() { return this.is('height'); },
+  };
   standIn(t, {
-    document: { documentElement: { get clientWidth() { return window[0]; } }, body: { appendChild: (one) => one }, createElement: () => ({ style: {}, get offsetHeight() { return window[1]; } }) },
+    document: { documentElement: { get clientWidth() { return window[0] - slider; } }, body: { appendChild: (one) => one }, createElement: () => pane },
+    ResizeObserver: class { constructor(act) { this.act = act; } observe(one) { if (one === pane) on.sized = this.act; } },
     getComputedStyle: () => ({ top: `${room}px` }), addEventListener: (name, act) => { on[name] = act; }, get scrollY() { return y; },
     scrollBy({ top, behavior }) { assert.equal(behavior, 'instant'); y = Math.max(0, y + top); },
   });
@@ -60,7 +72,15 @@ function longPage(t, { flies = true, starts = 0 } = {}) {
     turn(goesFirst) { const next = window === upright ? across : upright; if (goesFirst) { window = next; scroll(y / 2); } gets(next); },
     getsLow() { gets(low); },
     getsNarrow() { gets(narrow); },
-    hidesItsBar() { on.resize(); on.scroll(); },
+    /** Safari can be wide already and not low yet. It says nothing when it is. */
+    turnsInTwoSteps() { const next = window === upright ? across : upright; gets([next[0], ...window.slice(1)]); window = next; room = next[3]; on.sized?.(); },
+    /** The page can be too short now for where the reader was. Safari then goes up, and says for a moment that the header is as far below the window. */
+    turnsAtTheEnd() { const to = 9000; hangs = y - to; y = to; window = window === upright ? across : upright; on.resize(); hangs = 0; on.scroll(); room = window[3]; },
+    /** A finger moves the page, and the address bar goes or comes. The browser tells of the bar first. */
+    hidesItsBar(by) { y += by; address = !address; on.resize(); on.scroll(); },
+    /** A computer: the scroll bar goes while the search is open, and nobody tells. Then a result leads to a line. */
+    finds(name) { slider = 0; y = places()[name][0] - edge() - 24; on.scroll(); slider = 15; on.scroll(); },
+    hasScrollBar() { slider = 15; },
     opens(high) { answer = high; },
     stops() { drawing = 900; }, // without 3D all words of the drawn story are there then
   };
@@ -120,6 +140,49 @@ test('a window that only gets lower or narrower keeps the place too, and so does
   near(gone('first'), before, 'narrower');
 });
 
+test('who reads on a little after a turn stays at the new line, and not at the one before', (t) => {
+  const { gone, read, scroll, turn, y } = longPage(t);
+  read('first', 0.2);
+  turn();
+  scroll(y() + 3);
+  const part = gone('first');
+  turn();
+  near(gone('first'), part, 'the new line');
+});
+
+test('a browser that turns in two steps ends at the same line', (t) => {
+  const { gone, read, turnsInTwoSteps, y } = longPage(t);
+  for (const [name, part] of [['story', 0.4], ['first', 0.7], ['card', 0.2]]) {
+    read(name, part);
+    const before = y();
+    turnsInTwoSteps();
+    near(gone(name), part, name);
+    turnsInTwoSteps();
+    near(y(), before, `${name}, and back`);
+  }
+});
+
+test('a browser that says for a moment that the header is far down goes to the same line', (t) => {
+  const { gone, read, turn, turnsAtTheEnd, y } = longPage(t);
+  read('card', 0.6);
+  const before = y();
+  assert.ok(before > 9500, 'the page goes up a lot');
+  turnsAtTheEnd();
+  near(gone('card'), 0.6, 'the card');
+  turn();
+  near(y(), before, 'and back');
+});
+
+test('a result of the search leads to its line, also when the scroll bar goes while the search is open', (t) => {
+  const { above, finds, hasScrollBar, read } = longPage(t);
+  hasScrollBar();
+  for (const name of ['title', 'card', 'inside']) {
+    read('other', 0.9);
+    finds(name);
+    near(above(name), -24, name);
+  }
+});
+
 test('at the top of the page nothing moves, whatever the first line does', (t) => {
   for (const flies of [true, false]) {
     const { scroll, turn, y } = longPage(t, { flies });
@@ -133,16 +196,15 @@ test('at the top of the page nothing moves, whatever the first line does', (t) =
 
 test('the page never moves by itself when nobody has turned the phone', (t) => {
   for (const flies of [true, false]) {
-    const { hidesItsBar, opens, read, scroll, stops, y } = longPage(t, { flies });
+    const { hidesItsBar, opens, read, stops, y } = longPage(t, { flies });
     for (const [name, part] of [['story', 0.3], ['card', 0.8]]) {
       read(name, part);
       for (const does of [() => opens(300), stops, () => opens(0)]) { // an answer opens, the pictures stop: everything below goes somewhere else
         does();
         for (const by of [120, 40, 0]) {
-          scroll(y() + by);
-          const before = y();
-          hidesItsBar();
-          assert.equal(y(), before, name);
+          const to = y() + by;
+          hidesItsBar(by);
+          assert.equal(y(), to, name);
         }
       }
     }
