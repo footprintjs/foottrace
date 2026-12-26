@@ -65,8 +65,12 @@ const still = (name: string, kind: string) => files[`./pictures/${name}.${kind}`
 </section>
 
 <script>
+  import { keepPlace } from '../film/place.ts';
   import { play } from './play.ts';
   import { open } from './scene/scene.ts';
   const root = document.querySelector<HTMLElement>('[data-film]');
+  const stage = root?.querySelector<HTMLElement>('.stage');
+  // the film is one piece, and without 3D its words are lines like all others
+  keepPlace(document.querySelector('header')!, document.querySelectorAll('main :is([data-film], h1, h2, h3, p, li, dt, dd, table, pre, img)'), () => (root?.classList.contains('is-live') ? stage! : null));
   if (root?.classList.contains('is-live')) play(root, JSON.parse(root.querySelector('[data-told]')!.textContent!), open);
 </script>
