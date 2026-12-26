@@ -123,7 +123,7 @@
 }
 [data-night] .tile p {
   margin-top: 0.55rem;
-  color: rgb(255 246 228 / 0.92);
+  color: color-mix(in srgb, var(--ink) 92%, transparent);
   font-size: 1rem;
   line-height: 1.5;
 }

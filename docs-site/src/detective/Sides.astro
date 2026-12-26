@@ -1,0 +1,23 @@
+---
+/** The two looks of the site side by side, and what each of them is for: the detective finds the step, and the clock goes there. */
+import './sides.css';
+import { NIGHT, lit } from '../snow/story.ts';
+import Foot from './Foot.astro';
+const led = NIGHT.filter(lit).length;
+---
+
+<section class="sides" aria-labelledby="sides">
+  <h2 id="sides">One finds the step. <span>The other takes you there.</span></h2>
+  <div class="side noir">
+    <h3>The detective</h3>
+    <p>Only the steps that led to the answer: {led} of these {NIGHT.length}.</p>
+    <p class="row" aria-hidden="true">{NIGHT.map((track) => <Foot class={lit(track) ? 'on' : undefined} />)}</p>
+    <p>In the library: <code>sliceForKey</code></p>
+  </div>
+  <div class="side">
+    <h3>The clock</h3>
+    <p>Every step, and what was true right after it.</p>
+    <p class="row" aria-hidden="true">{NIGHT.map(() => <Foot class="on" />)}</p>
+    <p>In the library: <code>timeTravel</code></p>
+  </div>
+</section>

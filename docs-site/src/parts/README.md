@@ -1,6 +1,6 @@
 # parts
 
-What every page of this site is made of. foottrace goes back in time, so the site is an old wooden clock with a pendulum: each button, box, list, line and value is a part of one. The pages that ask "why did this happen?" are the only other world, a film in black and white ([`../detective`](../detective)).
+What every page of this site is made of. foottrace goes back in time, so the site is an old wooden clock with a pendulum: each button, box, list, line and value is a part of one. What asks "why did this happen?" has the same parts in another world, a detective film in black and white ([`../detective`](../detective/README.md)).
 
 ## One rule for what a thing looks like
 

@@ -3,14 +3,11 @@
  * One of the pictures of the pages. Its steps lie over the first picture, and one after the other appears (play.ts).
  * Without a script, or when less motion is asked for, the last step is there.
  */
-import { lit, seen, type Name } from './seen.ts';
+import { seen, type Name } from './seen.ts';
 import list from './shots.json';
 
 interface Props {
   name: Name;
-  /** The first and the last step to show. 0 is the picture before anything happens. */
-  from?: number;
-  to?: number;
   /** The steps wait for something else on the page, and nothing plays by itself. */
   still?: boolean;
   /** At its end the time runs back to where it began, and then it is as it was. */
@@ -19,20 +16,19 @@ interface Props {
 const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eager: true });
 const { name } = Astro.props;
 const { size: [wide, high], parts } = list.shots[name];
-const { from = 0, to = parts.length, still = false, back = false } = Astro.props;
+const { still = false, back = false } = Astro.props;
 const file = (step: number, kind: string) => files[`./pictures/${name}-${step}.${kind}`]!.default.src;
 const place = (step: number) => {
   const [x, y, w, h] = parts[step - 1]!;
   return `left:${(100 * x!) / wide}%;top:${(100 * y!) / high}%;width:${(100 * w!) / wide}%;height:${(100 * h!) / high}%`;
 };
-const steps = Array.from({ length: to - from }, (_, i) => from + 1 + i);
+const steps = parts.map((_, i) => i + 1);
 ---
 
-<div class="shot" role="img" aria-label={(from > 0 && lit[name]) || seen[name]} data-shot={still ? undefined : ''} data-back={back ? '' : undefined} style={`--wide:${wide};--high:${high};--ground:${list.shots[name].ground}`}>
+<div class="shot" role="img" aria-label={seen[name]} data-shot={still ? undefined : ''} data-back={back ? '' : undefined} style={`--wide:${wide};--high:${high};--ground:${list.shots[name].ground}`}>
   <picture><source srcset={file(0, 'avif')} type="image/avif" /><img src={file(0, 'webp')} width={wide} height={high} alt="" loading="lazy" decoding="async" /></picture>
-  {from > 0 && <picture style={place(from)}><source srcset={file(from, 'avif')} type="image/avif" /><img src={file(from, 'webp')} alt="" loading="lazy" decoding="async" /></picture>}
   {steps.map((step) => (
-    <picture class:list={['step', { on: step === to && !still }]} style={place(step)}><source srcset={file(step, 'avif')} type="image/avif" /><img src={file(step, 'webp')} alt="" loading="lazy" decoding="async" /></picture>
+    <picture class:list={['step', { on: step === parts.length && !still }]} style={place(step)}><source srcset={file(step, 'avif')} type="image/avif" /><img src={file(step, 'webp')} alt="" loading="lazy" decoding="async" /></picture>
   ))}
 </div>
 

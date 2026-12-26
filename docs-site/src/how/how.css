@@ -17,7 +17,7 @@
 [data-night] .panel p {
   max-width: 40rem;
   margin-top: 1rem;
-  color: rgb(255 246 228 / 0.92);
+  color: color-mix(in srgb, var(--ink) 92%, transparent);
 }
 .panel dl {
   width: fit-content;

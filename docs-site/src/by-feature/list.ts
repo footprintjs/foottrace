@@ -13,8 +13,10 @@ export interface Feature {
   readonly name: string;
   readonly what: string;
   readonly group: Group;
-  /** Its picture, which also gives its page a colour. A feature without one has a colour of its own. */
-  readonly look: Shot | `#${string}`;
+  /** Its picture. Without one, a few footprints go across its page. */
+  readonly look?: Shot;
+  /** It asks "why did this happen?", so its page and its tile are a detective film (../detective/noir.css). All others have the look of the old clock. */
+  readonly why?: true;
   readonly api: readonly Api[];
   /** The guides that tell more, by their place on this site. */
   readonly deeper: readonly (readonly [name: string, path: string])[];
@@ -39,7 +41,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Time travel', 'guides/time-travel/']],
   },
   {
-    slug: 'ask-why', name: 'Ask why', what: 'Start at one value. foottrace goes back through what each step had read, to where the value comes from.', group: 'Ask a record', look: 'why',
+    slug: 'ask-why', name: 'Ask why', what: 'Start at one value. foottrace goes back through what each step had read, to where the value comes from.', group: 'Ask a record', why: true, look: 'why',
     api: [
       { call: 'sliceForKey()', of: ['SliceForKeyOptions'], first: ['commitLog', 'key', 'keysRead', 'controlDeps'] },
       { call: 'formatSlice()' },
@@ -51,7 +53,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Walk back and forward', 'guides/walk-back/'], ['Read sources', 'guides/read-sources/'], ['How it works', 'how-it-works/']],
   },
   {
-    slug: 'see-why-a-step-ran', name: 'See why a step ran', what: 'Which decision let it run, and what the decision looked at. The answer is in the record when its writer kept its decisions.', group: 'Ask a record', look: '#7a6099',
+    slug: 'see-why-a-step-ran', name: 'See why a step ran', what: 'Which decision let it run, and what the decision looked at. The answer is in the record when its writer kept its decisions.', group: 'Ask a record', why: true,
     api: [
       { call: 'readRunEvidence()' },
       { call: 'evidence.control()' },
@@ -61,7 +63,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Run evidence', 'guides/run-evidence/']],
   },
   {
-    slug: 'see-where-it-went', name: 'See where it went', what: 'The other direction: which steps used a value later, and what they made of it.', group: 'Ask a record', look: 'forward',
+    slug: 'see-where-it-went', name: 'See where it went', what: 'The other direction: which steps used a value later, and what they made of it.', group: 'Ask a record', why: true, look: 'forward',
     api: [
       { call: 'forwardSliceForKey()', of: ['ForwardSliceForKeyOptions'], first: ['commitLog', 'key', 'keysRead'] },
       { call: 'formatForwardSlice()' },
@@ -70,7 +72,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Walk back and forward', 'guides/walk-back/']],
   },
   {
-    slug: 'follow-one-value', name: 'Follow one value', what: 'What the record has of it, in order: who changed it, who read it, and what it was after each step.', group: 'Ask a record', look: '#3f7f86',
+    slug: 'follow-one-value', name: 'Follow one value', what: 'What the record has of it, in order: who changed it, who read it, and what it was after each step.', group: 'Ask a record',
     api: [
       { call: 'keyTimeline()', of: ['KeyTimelineOptions'] },
       { call: 'formatTimeline()' },
@@ -81,7 +83,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Walk back and forward', 'guides/walk-back/']],
   },
   {
-    slug: 'find-the-cause', name: 'Find the cause', what: 'You mark what looks wrong. foottrace goes back to the first marked step, and says how sure it is and what is missing.', group: 'Ask a record', look: '#8b5f78',
+    slug: 'find-the-cause', name: 'Find the cause', what: 'You mark what looks wrong. foottrace goes back to the first marked step, and says how sure it is and what is missing.', group: 'Ask a record', why: true,
     api: [
       { call: 'createRecordGraph()', of: ['RecordScope'], first: ['address', 'commitLog', 'attention', 'controlDeps', 'complete'] },
       { call: 'recordScopesFromSnapshot()' },
@@ -92,13 +94,13 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Cause and impact', 'guides/cause/'], ['Read sources', 'guides/read-sources/']],
   },
   {
-    slug: 'hear-what-it-does-not-know', name: 'Hear what it does not know', what: 'A record holds what was written down, and nothing more. Where a step used something that its writer marked as outside, the answer says so.', group: 'Ask a record', look: 'ends',
+    slug: 'hear-what-it-does-not-know', name: 'Hear what it does not know', what: 'A record holds what was written down, and nothing more. Where a step used something that its writer marked as outside, the answer says so.', group: 'Ask a record', why: true, look: 'ends',
     api: [{ call: 'HONESTY_CODES' }, { call: 'readRequirementResults()' }],
     deeper: [['Where the tracks end', 'how-it-works/#ends'], ['Evidence requirements', 'guides/evidence/']],
   },
   // ---- Write a record
   {
-    slug: 'write-your-own-record', name: 'Write your own record', what: 'Any program can write one. Each step reads and writes through a frame, and leaves one commit.', group: 'Write a record', look: '#41806b',
+    slug: 'write-your-own-record', name: 'Write your own record', what: 'Any program can write one. Each step reads and writes through a frame, and leaves one commit.', group: 'Write a record',
     api: [
       { call: 'SharedMemory.constructor' },
       { call: 'EventLog.constructor' },
@@ -135,7 +137,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Writing a record', 'guides/record-contract/#writing-a-record']],
   },
   {
-    slug: 'note-what-others-saw', name: 'Note what others saw', what: 'What a gateway, a tool or a person saw of a step, kept beside its record. It is marked as a report, and never as proof.', group: 'Write a record', look: '#62793f',
+    slug: 'note-what-others-saw', name: 'Note what others saw', what: 'What a gateway, a tool or a person saw of a step, kept beside its record. It is marked as a report, and never as proof.', group: 'Write a record',
     api: [
       { call: 'createObservationRecord()', of: ['ObservationRecordOptions'] },
       { call: 'saw.note()' },
@@ -156,7 +158,7 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['The record contract', 'guides/record-contract/'], ['IDs', 'guides/ids/']],
   },
   {
-    slug: 'store-each-value-once', name: 'Store each value once', what: 'A long text that many steps carry along is stored one time, under a name made from its content.', group: 'Hand it on', look: '#5c6fa6',
+    slug: 'store-each-value-once', name: 'Store each value once', what: 'A long text that many steps carry along is stored one time, under a name made from its content.', group: 'Hand it on',
     api: [
       { call: 'createValueTable()', of: ['ValueTableOptions'] },
       { call: 'table.intern()' },
@@ -167,17 +169,17 @@ export const FEATURES: readonly Feature[] = [
     deeper: [['Record values', 'guides/values/']],
   },
   {
-    slug: 'share-it-without-its-values', name: 'Share it without its values', what: 'Only the names of the steps and of what they read and wrote. You can still ask which step came from which.', group: 'Hand it on', look: '#83684f',
+    slug: 'share-it-without-its-values', name: 'Share it without its values', what: 'Only the names of the steps and of what they read and wrote. You can still ask which step came from which.', group: 'Hand it on',
     api: [{ call: 'readTraceMetadata()' }, { call: 'traceMetadata()', of: ['TraceMetadataQuery'], first: ['handle', 'scope', 'key', 'before'] }],
     deeper: [['Trace metadata', 'guides/metadata/']],
   },
   {
-    slug: 'hand-it-to-other-tools', name: 'Hand it to other tools', what: 'The record as JSON-LD, in the W3C standard for where data comes from. The values stay with you.', group: 'Hand it on', look: '#4a7a96',
+    slug: 'hand-it-to-other-tools', name: 'Hand it to other tools', what: 'The record as JSON-LD, in the W3C standard for where data comes from. The values stay with you.', group: 'Hand it on',
     api: [{ call: 'exportProv()', of: ['ProvExportOptions'], first: ['record', 'base'] }],
     deeper: [['PROV-O export', 'guides/prov/']],
   },
 ];
 
-export const shotOf = ({ look }: Feature): Shot | undefined => (look.startsWith('#') ? undefined : (look as Shot));
-export const groundOf = (one: Feature): string => { const shot = shotOf(one); return shot ? shots.shots[shot].ground : one.look; };
+/** The colour of a page: that of the snow at the lower edge of its picture, or of any picture in its world. */
+export const groundOf = ({ look, why }: Feature): string => shots.shots[look ?? (why ? 'why' : 'moment')].ground;
 export const hrefOf = ({ slug }: Feature) => `/foottrace/features/${slug}/`;

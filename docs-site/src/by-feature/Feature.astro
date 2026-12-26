@@ -8,12 +8,11 @@ import Shot from '../shots/Shot.astro';
 import { cardOf } from 'footprint-docs';
 import Card from 'footprint-docs/starlight/Card.astro';
 import { reference } from '../reference.ts';
-import { FEATURES, groundOf, hrefOf, shotOf, type Feature } from './list.ts';
+import { FEATURES, groundOf, hrefOf, type Feature } from './list.ts';
 import Tracks from './Tracks.astro';
 interface Props { feature: Feature }
 const { feature } = Astro.props;
-const { slug, name, what, group, api, deeper } = feature;
-const shot = shotOf(feature);
+const { slug, name, what, group, look: shot, api, deeper } = feature;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 /** Each feature has a small program of its own. It runs while the site is built. */

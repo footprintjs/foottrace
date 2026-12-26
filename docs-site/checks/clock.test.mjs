@@ -250,7 +250,7 @@ test('whoever goes to another step chooses it, and the page stays where it is', 
   const { turn } = await load('src/clock/turn.ts');
   const hears = () => ({ on: {}, addEventListener(name, act) { this.on[name] = act; }, setAttribute() {}, removeAttribute() {} });
   const marks = ALL.map(({ no }) => ({ id: `step-${no}`, checked: no === NOW, focus(how) { this.how = how; } }));
-  const [grip, label] = [{ ...hears(), closest: () => ({}) }, { ...hears(), htmlFor: 'step-9' }];
+  const [grip, label] = [{ ...hears(), closest: () => ({}) }, { ...hears(), control: marks[8] }];
   standIn(t, { IntersectionObserver: class { observe() {} } });
   turn({ ...hears(), querySelector: () => grip, querySelectorAll: (names) => (names.startsWith('input') ? marks : [label]) });
   let alone = true; // then the browser would choose it, and scroll to it

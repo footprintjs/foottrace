@@ -56,12 +56,12 @@
 }
 .feature > header p {
   max-width: 54ch;
-  color: rgb(255 246 228 / 0.86);
+  color: color-mix(in srgb, var(--ink) 86%, transparent);
   font-size: 1.1rem;
   text-wrap: pretty;
 }
 .feature > header .crumb {
-  color: rgb(255 246 228 / 0.8);
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
   font-size: 0.86rem;
 }
 .feature .crumb a {
@@ -86,7 +86,7 @@
   background: linear-gradient(color-mix(in oklab, var(--ground) 32%, var(--night)), color-mix(in oklab, var(--ground) 16%, var(--night)));
 }
 .feature .card :is(p, dd) {
-  color: rgb(255 246 228 / 0.82);
+  color: color-mix(in srgb, var(--ink) 82%, transparent);
   font-size: 0.98rem;
 }
 .feature .card :is(p, dd) code {
@@ -127,7 +127,7 @@
   text-decoration: none;
 }
 .feature dt i {
-  color: rgb(255 246 228 / 0.62);
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
   font: 400 0.8rem/1.5 var(--sl-font-mono);
 }
 .feature dt b {
@@ -155,7 +155,7 @@
 }
 .feature .card .small {
   margin-top: 0.7rem;
-  color: rgb(255 246 228 / 0.68);
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
   font-size: 0.86rem;
 }
 .feature .card .small a {
@@ -168,7 +168,7 @@
   --astro-code-token-constant: #fff4e0;
   --astro-code-token-string: #ffd27a;
   --astro-code-token-string-expression: #ffd27a;
-  --astro-code-token-comment: rgb(255 246 228 / 0.62);
+  --astro-code-token-comment: color-mix(in srgb, var(--ink) 62%, transparent);
   --astro-code-token-keyword: #f0b98a;
   --astro-code-token-parameter: #fff4e0;
   --astro-code-token-function: #fff4e0;

@@ -18,20 +18,20 @@ export const entry = {
 };
 
 const state = (saved: typeof night, n: number) => `// after ${saved.record.commitLog[n]!.runtimeStageId}\n${JSON.stringify(after(saved, n), null, 2)}`;
-/** Three questions, each asked to both records: the answer in words, and what foottrace gives back. */
+/** Three questions, each asked to both records: the answer in words, and what foottrace gives back. The clock answers the first one, the detective the others. */
 export const questions = [
   {
-    asks: 'What was there at that moment?', with: 'stateAt', lit: false,
+    asks: 'What was there at that moment?', with: 'stateAt', why: false, lit: false,
     marked: { says: 'After “Is there a town?”, no sled was chosen yet. After “First sled”, it was North.', gives: [2, 3].map((n) => state(night, n)).join('\n') },
     open: { says: 'After “Write Leo’s town”, Mia’s town was still South. After “Remove old towns”, it was empty.', gives: [2, 3].map((n) => state(evening, n)).join('\n') },
   },
   {
-    asks: 'Why is it so?', with: 'sliceForKey', lit: true,
+    asks: 'Why is it so?', with: 'sliceForKey', why: true, lit: true,
     marked: { says: 'The sled is North because “First sled” wrote it. That step ran because there was no town in the list.', gives: why(night, 'sled').text },
     open: { says: 'Mia’s town is empty because an AI agent removed it. It could do that because a person had opened the list.', gives: why(evening, 'town.Mia').text },
   },
   {
-    asks: 'Where did it go?', with: 'forwardSliceForKey', lit: false,
+    asks: 'Where did it go?', with: 'forwardSliceForKey', why: true, lit: false,
     marked: { says: '“Load the sled” read the sled, and wrote it on the parcel.', gives: onward(night, 'sled') },
     open: { says: 'Three actions needed the open list: “Write Leo’s town”, “Remove old towns” and “Send the list”.', gives: onward(evening, 'open') },
   },

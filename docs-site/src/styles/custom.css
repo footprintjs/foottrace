@@ -1,5 +1,5 @@
 /* The letters and the colours of every page, and its tables. What the pages are made of: ../parts. */
-@import url('https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Special+Elite&display=swap');
 
 /* Until the letters of the titles are there: letters that every device of Apple or Windows has, as wide as they will be, so that no line moves. */
 @font-face {

@@ -1,5 +1,5 @@
 /** What foottrace can do, with a picture each: the words, and the real answer that goes with each step of the picture. Its name and its first words are those of its feature. */
-import { FEATURES, hrefOf, shotOf } from '../by-feature/list.ts';
+import { FEATURES, hrefOf } from '../by-feature/list.ts';
 import type { Name } from '../shots/seen.ts';
 import { answers, CODES, left, moments, secret, size } from '../features/shown.ts';
 import cut from '../../records/cut.json';
@@ -9,6 +9,8 @@ export interface Can {
   /** The page with its code and its API. */
   readonly href: string;
   readonly shot: Name;
+  /** It asks why, so its tile is black and white. */
+  readonly why: boolean;
   readonly name: string;
   /** For the home page: one sentence. */
   readonly what: string;
@@ -25,9 +27,8 @@ export interface Can {
 }
 const of = (slug: string) => {
   const one = FEATURES.find((feature) => feature.slug === slug);
-  const shot = one && shotOf(one);
-  if (!shot) throw new Error(`"${slug}" is no feature with a picture, see src/by-feature/list.ts`);
-  return { href: hrefOf(one), shot, name: `${one.name}.`, what: one.what };
+  if (!one?.look) throw new Error(`"${slug}" is no feature with a picture, see src/by-feature/list.ts`);
+  return { href: hrefOf(one), shot: one.look, why: one.why ?? false, name: `${one.name}.`, what: one.what };
 };
 const rows = (text: string, from: number, to: number) => text.split('\n').slice(from, to).map((row) => row.trim().split(' — live')[0]!);
 

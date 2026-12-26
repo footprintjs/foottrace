@@ -2,6 +2,7 @@
 import { MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { words } from '../src/shots/words.ts';
 import { shine } from '../src/snow/scene/shine.ts';
+import { NOIR, aged, developed } from './looks.ts';
 import { picture, run } from './send.ts';
 import { SHOTS } from './shots.ts';
 
@@ -27,7 +28,7 @@ run(async () => {
       show(step);
       renderer.render(scene, camera);
       renderer.render(scene, camera); // the first time, a new shape may still miss its shadow
-      await picture(canvas, name, step);
+      await picture((world === NOIR ? developed : aged)(canvas), name, step);
     }
   }
   return words();

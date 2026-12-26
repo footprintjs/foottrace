@@ -45,7 +45,7 @@ const roles = [
 
 <section class="kinds" aria-label="The two kinds of runs">
   <div class="panel case other" style={ground('marked')}>
-    <Shot name="marked" to={5} />
+    <Shot name="marked" />
     <div>
       <h2 id="marked"><span>The marked way:</span> <span>a program</span></h2>
       <p>Your code is a flow. It says which step can come next, so the poles stand before anybody walks.</p>
@@ -55,7 +55,7 @@ const roles = [
     </div>
   </div>
   <div class="panel case" style={ground('open')}>
-    <Shot name="open" to={5} />
+    <Shot name="open" />
     <div>
       <h2 id="open"><span>The open field:</span> <span>an app</span></h2>
       <p>Here nobody has to follow a plan. You name what can be done in the app, what each action may change, and when it is allowed.</p>
@@ -78,19 +78,19 @@ const roles = [
     <div role="row"><span role="columnheader"><span class="sr-only">What differs</span></span><b role="columnheader">The marked way</b><b role="columnheader">The open field</b></div>
     {differences.map(([what, marked, open]) => <div role="row"><span role="rowheader">{what}</span><span role="cell">{marked}</span><span role="cell">{open}</span></div>)}
   </div>
-  {questions.map(({ asks, with: name, lit, ...both }) => (
+  {questions.map(({ asks, with: name, why, lit, ...both }) => (
     <article>
       <h3>{asks}</h3>
       <div class="pair">
-        {(['marked', 'open'] as const).map((kind) => <div class="answer case fine" style={ground(kind)}>{lit && <Shot name={kind} from={5} />}<p>{both[kind].says}</p></div>)}
+        {(['marked', 'open'] as const).map((kind) => <div class:list={['answer', 'case', 'fine', { noir: why }]} style={ground(lit ? `${kind}-why` : kind)}>{lit && <Shot name={`${kind}-why`} />}<p>{both[kind].says}</p></div>)}
       </div>
-      <details><summary class="opens">What <code>{name}</code> gives back</summary><div class="pair">{(['marked', 'open'] as const).map((kind) => <pre class="plate" tabindex="0"><code>{both[kind].gives}</code></pre>)}</div></details>
+      <details class:list={{ noir: why }}><summary class="opens">What <code>{name}</code> gives back</summary><div class="pair">{(['marked', 'open'] as const).map((kind) => <pre class="plate" tabindex="0"><code>{both[kind].gives}</code></pre>)}</div></details>
     </article>
   ))}
 </section>
 
 <section class="ends" aria-labelledby="ends">
-  <div class="panel case" style={ground('ends')}>
+  <div class="panel case noir" style={ground('ends')}>
     <Shot name="ends" />
     <div>
       <h2 id="ends">Where the tracks end.</h2>

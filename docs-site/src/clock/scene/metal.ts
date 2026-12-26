@@ -7,7 +7,7 @@ export const METAL = {
   brass: metal('#dca044'), old: metal('#a06c2a', 0.36), gold: metal('#ffce6b', 0.16, 0.1), rose: metal('#cf7a4c', 0.28), steel: metal('#b9ab97', 0.28), print: metal('#6b3c17', 0.42), iron: metal('#34200f', 0.36),
 } as const;
 
-/** Metal that was brushed around its middle, as the wheels of a watch are. The bright fans on it stay where the light is while it turns. */
+/** Metal that was brushed around its middle, as the wheels of an old clock are. The bright fans on it stay where the light is while it turns. */
 export function brushed(of: MeshStandardMaterial): MeshStandardMaterial {
   const one = of.clone();
   one.onBeforeCompile = (shader) => {

@@ -43,10 +43,21 @@ const light = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const contrast = (one, other) => { const [high, low] = [light(one), light(other)].sort((a, b) => b - a); return (high + 0.05) / (low + 0.05); };
+const tokens = (text) => Object.fromEntries([...text.matchAll(/^\s*(--[\w-]+): ([^;]+);/gm)].map(([, name, value]) => [name, value]));
 /** The names of the colours at night and by day. The day changes only some of them. */
 const named = (when) => {
   const blocks = [...`${read('src/styles/custom.css')}\n${parts}`.matchAll(/^:root(\[data-theme='light'\][^{]*)? \{\n([^}]*)\}/gm)].filter(([, day]) => !day || when === 'day');
-  return Object.fromEntries(blocks.flatMap(([, , text]) => [...text.matchAll(/^\s*(--[\w-]+): ([^;]+);/gm)].map(([, name, value]) => [name, value])));
+  return Object.assign({}, ...blocks.map(([, , text]) => tokens(text)));
+};
+/** Each of these inks on each of these grounds. */
+const reads = (at, pairs) => {
+  for (const [letters, grounds] of Object.entries(pairs)) {
+    assert.ok(grounds.length, letters);
+    for (const ground of grounds) {
+      const is = contrast(at[letters], ground);
+      assert.ok(is >= 4.5, `${letters} (${at[letters]}) on ${ground} is only ${is.toFixed(2)} to 1`);
+    }
+  }
 };
 const colours = (value) => value.match(/#[0-9a-f]{3,6}\b/g) ?? [];
 const [, paper] = parts.match(/^\.paper \{\n([^}]*)\}/m);
@@ -59,21 +70,36 @@ for (const when of ['night', 'day']) {
     const metal = colours(at['--metal']).slice(1, -1); // the letters are never on its two edges
     assert.equal(page, when === 'night' ? '#1a0f08' : '#fbf4e4');
     assert.ok(metal.length === 3 && board.length === 2);
-    for (const [letters, grounds] of Object.entries({
+    reads(at, {
       '--ink': [page], '--soft': [page], '--gold': [page], '--sl-color-text': [page], '--sl-color-gray-2': [page], '--sl-color-gray-3': [page],
       '--on-panel': colours(at['--panel']), '--on-cherry': colours(at['--cherry']), '--on-brass': metal, '--lit': board, '--lit-soft': board,
-    })) {
-      for (const ground of grounds) {
-        const is = contrast(at[letters], ground);
-        assert.ok(is >= 4.5, `${letters} (${at[letters]}) on ${ground} is only ${is.toFixed(2)} to 1`);
-      }
-    }
+    });
   });
 }
 
-test('every word on paper can be read', () => {
-  const inks = Object.fromEntries([...paper.matchAll(/^\s*(--(?:ink|soft|gold)): ([^;]+);/gm)].map(([, name, value]) => [name, value]));
-  const sheet = colours(paper.match(/background: ([^;]+);/)[1]);
-  assert.deepEqual([Object.keys(inks).length, sheet.length], [3, 2]);
-  for (const [name, ink] of Object.entries(inks)) for (const ground of sheet) assert.ok(contrast(ink, ground) >= 4.5, `${name} (${ink}) on ${ground} is only ${contrast(ink, ground).toFixed(2)} to 1`);
+const noir = read('src/detective/noir.css');
+const sheets = { 'by the clock': paper, 'of the detective': noir.match(/^\.noir \.paper \{\n([^}]*)\}/m)[1] };
+for (const [whose, text] of Object.entries(sheets)) {
+  test(`every word on paper can be read: ${whose}`, () => {
+    const ground = colours(text.match(/background: ([^;]+);/)[1]);
+    assert.equal(ground.length, 2);
+    reads(tokens(text), { '--ink': ground, '--soft': ground, '--gold': ground });
+    // no letters: the print of a clue, and the line below it
+    if (whose === 'of the detective') for (const one of ground) assert.ok(contrast(tokens(noir)['--found-ink'], one) >= 3);
+  });
+}
+
+test('every word in black and white can be read', () => {
+  const [, part] = noir.match(/^\.noir,\n[^{]*\{\n([^}]*)\}/m);
+  const [, whole] = noir.match(/\{\n([^}]*--sl-color-white[^}]*)\}/);
+  const at = { ...tokens(part), ...tokens(whole) };
+  const [page, board] = [at['--night'], '#050506'];
+  assert.deepEqual([page, at['--sl-color-bg']], [board, board]);
+  assert.ok(noir.includes(`{\n  background: ${board};\n  box-shadow: none;\n}`), 'what was true is on black');
+  const grey = colours(at['--plate']);
+  reads(at, {
+    '--ink': [page, ...grey], '--soft': [page, ...grey], '--gold': [page], '--found': [page, ...grey], '--sl-color-text': [page, ...grey], '--sl-color-gray-2': [page], '--sl-color-gray-3': [page],
+    '--on-panel': colours(at['--panel']), '--on-cherry': colours(at['--cherry']), '--on-brass': colours(at['--metal']), '--lit-soft': [board],
+  });
+  reads(tokens(noir.match(/\.astro-code \{\n([^}]*)\}/)[1]), Object.fromEntries(['foreground', 'token-comment', 'token-keyword', 'token-punctuation'].map((name) => [`--astro-code-${name}`, grey])));
 });

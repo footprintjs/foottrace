@@ -36,7 +36,7 @@ export function poles(to: Object3D, { night, evening, notTaken }: Tale): Act {
   // who acted, written on the snow at each track of the app
   const by = evening.map(({ by: who }, i) => {
     const { x, z, at } = EVENING[i]!;
-    const word = words(to, who!, 0.46, [x, high(x, z) + 0.3, z + 1.5], { color: '#ffffff' });
+    const word = words(to, who!, 0.46, [x, high(x, z) + 0.3, z + 1.8], { color: '#ffffff' });
     word.rotation.x = -0.95;
     return { word, at };
   });
@@ -97,13 +97,13 @@ export function screen(to: Object3D, { towns }: Tale): Act {
   solid(still, box(wide + 0.3, tall + 0.3, 0.22, 0.42), paint('#c89a5c'), [0, tall / 2 + 0.7, -0.14]);
   for (const x of [-1.9, 1.9]) solid(still, rod(0.1, 1.2, { fine: 12 }), paint('#8a5636'), [x, 0.4, -0.14]);
   weld(still);
-  solid(one, box(wide, tall, 0.06, 0.3), lamp('#2b2a6e', 0.55), [0, tall / 2 + 0.7, 0], false);
+  solid(one, box(wide, tall, 0.06, 0.3), lamp('#24130a', 0.55), [0, tall / 2 + 0.7, 0], false);
   words(one, 'The list', 0.5, [-wide / 2 + 0.5, tall + 0.05, 0.05], { color: '#ffffff', from: 'left' });
   const rows = towns[0]!.map(([name], i) => {
     const y = tall - 0.85 - i * 0.95;
-    solid(one, box(wide - 0.8, 0.76, 0.03, 0.14), lamp('#4442a0', 0.4), [0, y, 0.04], false);
+    solid(one, box(wide - 0.8, 0.76, 0.03, 0.14), lamp('#5a3519', 0.4), [0, y, 0.04], false);
     words(one, name, 0.44, [-wide / 2 + 0.75, y, 0.08], { color: '#ffffff', from: 'left' });
-    return [...new Set(towns.map((after) => after[i]![1]))].map((town) => ({ town, i, word: words(one, town || 'empty', 0.44, [wide / 2 - 1.55, y, 0.08], { color: town ? '#cfd6ff' : '#ffb35c' }) }));
+    return [...new Set(towns.map((after) => after[i]![1]))].map((town) => ({ town, i, word: words(one, town || 'empty', 0.44, [wide / 2 - 1.55, y, 0.08], { color: town ? '#ffe9c4' : '#ff9a52' }) }));
   }).flat();
   return (t) => {
     const step = Math.max(0, EVENING.findLastIndex(({ at }) => t >= at + 0.2));
