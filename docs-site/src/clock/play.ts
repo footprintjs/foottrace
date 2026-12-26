@@ -12,7 +12,7 @@ const RESTS = 40;
 
 export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasElement, told: Told, narrow: boolean) => Picture): void {
   const one = <E extends Element>(name: string) => root.querySelector<E>(name)!;
-  const [canvas, stage, rail] = [one<HTMLCanvasElement>('canvas'), one<HTMLElement>('.stage'), one<HTMLElement>('.parts')];
+  const [canvas, stage, rail, pause] = [one<HTMLCanvasElement>('canvas'), one<HTMLElement>('.stage'), one<HTMLElement>('.parts'), one<HTMLButtonElement>('.push')];
   const cards = [...root.querySelectorAll<HTMLElement>('[data-say]')];
   const stops = [...root.querySelectorAll<HTMLAnchorElement>('[data-stop]')];
   const narrow = innerWidth <= innerHeight;
@@ -28,6 +28,7 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
   const [lean, mouse]: [[number, number], [number, number]] = [[0, 0], [0, 0]];
   let fixed: number | undefined; // for a look at one moment
   let moved = false; // the pictures of the page wait for this, see ../shots/play.ts
+  let paused = false; // what moves by itself stands still then. The story still goes with the page
   /** How far the page is scrolled through the film, in parts of the story. */
   const wants = () => {
     const { top, height } = root.getBoundingClientRect();
@@ -45,7 +46,7 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
     const now = SAYS.findIndex(([from, until]) => t >= from && t < until);
     if (now === part) return;
     part = now;
-    cards.forEach((card, i) => { card.classList.toggle('on', i === now); card.inert = i !== now; });
+    cards.forEach((card, i) => card.classList.toggle('on', i === now));
     if (now >= 0) stops.forEach((stop, i) => { stop.classList.toggle('past', i <= now); if (i === now) stop.setAttribute('aria-current', 'step'); else stop.removeAttribute('aria-current'); });
     root.dataset['part'] = String(now);
     dim();
@@ -59,10 +60,10 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
     const moves = Math.abs(want - t) > 0.0004;
     t = moves ? t + (want - t) * (1 - Math.exp(-passed * 8.5)) : want;
     quiet = moves ? 0 : quiet + passed;
-    if (!calm.matches) clock += passed;
+    if (!calm.matches && !paused) clock += passed;
     for (const i of [0, 1] as const) lean[i] += (mouse[i] - lean[i]) * (1 - Math.exp(-passed * 4));
     show();
-    frame = seen && !document.hidden && quiet < (calm.matches ? 0 : RESTS) && fixed === undefined ? requestAnimationFrame(tick) : 0;
+    frame = seen && !document.hidden && (moves || quiet < (calm.matches || paused ? 0 : RESTS)) && fixed === undefined ? requestAnimationFrame(tick) : 0;
     tell();
   };
   const tell = () => {
@@ -96,7 +97,8 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
   new IntersectionObserver((all) => { seen = all.at(-1)!.isIntersecting; wake(); }).observe(stage);
   for (const [on, name] of [[window, 'scroll'], [document, 'visibilitychange'], [canvas, 'webglcontextrestored']] as const) on.addEventListener(name, wake, { passive: true });
   document.fonts.addEventListener('loadingdone', wake); // the signs are written again
-  if (matchMedia('(hover: hover)').matches && !calm.matches) root.addEventListener('pointermove', ({ clientX, clientY }) => { mouse[0] = (clientX / innerWidth) * 2 - 1; mouse[1] = (clientY / innerHeight) * 2 - 1; wake(); }, { passive: true });
+  if (matchMedia('(hover: hover)').matches && !calm.matches) root.addEventListener('pointermove', ({ clientX, clientY }) => { if (paused) return; mouse[0] = (clientX / innerWidth) * 2 - 1; mouse[1] = (clientY / innerHeight) * 2 - 1; wake(); }, { passive: true });
+  pause.addEventListener('click', () => { paused = !paused; pause.setAttribute('aria-pressed', String(paused)); wake(); });
   stops.forEach((stop, i) => stop.addEventListener('click', (event) => {
     event.preventDefault();
     const { top, height } = root.getBoundingClientRect();

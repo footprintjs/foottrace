@@ -22,6 +22,10 @@ test('the notes name every part, and every part is there', () => {
   for (const name of named) assert.match(pages, new RegExp(`class(?:Name|:list)?=[^>]*\\b${name}\\b`), `no page uses .${name}`);
 });
 
+test('no ornament moves without an end', () => {
+  for (const name of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((name) => /\.(css|astro)$/.test(name))) assert.doesNotMatch(read(`src/${name}`), /animation[^;]*\binfinite\b/, name);
+});
+
 // ---- Can it be read? As the rules for the web count it: 4.5 to 1 for letters of this size.
 const light = (hex) => {
   const full = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c) : hex.slice(1).match(/../g);

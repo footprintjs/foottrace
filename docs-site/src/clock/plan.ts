@@ -10,6 +10,8 @@ export const AXIS = 2.85;
 export const GATE = -1.4;
 /** The size of a watch on the way back, and how large its opening is. */
 export const WATCH = { r: 2.2, open: 0.735 } as const;
+/** The plate with the name of a step: how far below the middle of its watch and how far in front of it, and how high it is. */
+export const PLATE = { below: WATCH.r * 1.07, before: 0.5, high: 0.44 } as const;
 /** How far inside each step hangs. Between the two records there is a gap. */
 export const DEEP: Readonly<Record<number, number>> = { 9: -18, 8: -38, 7: -58, 6: -78, 5: -110, 4: -130, 3: -150, 2: -170 };
 

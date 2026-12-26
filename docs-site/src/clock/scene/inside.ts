@@ -3,7 +3,7 @@ import { Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, paint, put, solid, words } from '../../film/look.ts';
 import { ease, win } from '../../film/math.ts';
-import { AXIS, DEEP, GATE, WATCH, evening, mist, sunk } from '../plan.ts';
+import { AXIS, DEEP, GATE, PLATE, WATCH, evening, mist, sunk } from '../plan.ts';
 import { NOW, VISITS } from '../script.ts';
 import type { Told } from '../steps.ts';
 import { SCENES } from './isles.ts';
@@ -24,10 +24,10 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
   const mists = banks(to);
   const still = flakes(to, fine ? 2600 : 1500, [15, 13, 200], new Vector3(0, AXIS - 6.5, -104), { high: 0.05 });
 
-  // the watches: all cases are drawn at once
+  // the watches: all cases are drawn at once. The nearest is the last one, so that those behind the eye can be left out
   const at = VISITS.map(({ step }) => new Vector3(0, AXIS, DEEP[step]!));
   const { polished, side } = caseShapes(fine ? 112 : 84);
-  const places = at.map((spot) => new Matrix4().makeScale(WATCH.r, WATCH.r, WATCH.r).setPosition(spot));
+  const places = at.map((spot) => new Matrix4().makeScale(WATCH.r, WATCH.r, WATCH.r).setPosition(spot)).reverse();
   const same = (shape: BufferGeometry, material: Material) => {
     const all = new InstancedMesh(shape, material, places.length);
     places.forEach((place, i) => all.setMatrixAt(i, place));
@@ -35,12 +35,11 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
     to.add(all);
     return all;
   };
-  same(polished, METAL.brass);
-  same(side, METAL.old);
+  const cases = [same(polished, METAL.brass), same(side, METAL.old)];
   // a ring of enamel for the ten prints. That of the evening is rose, as on the large dial
   const enamel = same(new RingGeometry(WATCH.open, 0.862, 128, 1).translate(0, 0, 0.03), new MeshStandardMaterial({ color: '#ffffff', metalness: 0.35, roughness: 0.34, side: DoubleSide }));
-  VISITS.forEach(({ step }, i) => enamel.setColorAt(i, new Color(step > NOW / 2 ? '#13246e' : '#5c1f49')));
-  same(mergeGeometries([WATCH.open, 0.848].map((r) => new TorusGeometry(r, 0.006, 8, 120).translate(0, 0, 0.036))), METAL.gold);
+  VISITS.forEach(({ step }, i) => enamel.setColorAt(VISITS.length - 1 - i, new Color(step > NOW / 2 ? '#13246e' : '#5c1f49')));
+  cases.push(enamel, same(mergeGeometries([WATCH.open, 0.848].map((r) => new TorusGeometry(r, 0.006, 5, 96).translate(0, 0, 0.036))), METAL.gold));
   const set = marks(to, at.map((spot) => ({ at: spot.clone().setZ(spot.z + 0.085), r: 0.792 * WATCH.r, size: 0.158 })), { metal: METAL.old, fine: false });
 
   // the chain goes from watch to watch. Between the two records there is none
@@ -55,10 +54,10 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
   // each step: its name on a plate, and its moment
   const moments = VISITS.map(({ step }) => {
     const all = put(to, new Group(), [0, AXIS, DEEP[step]!]);
-    const plate = put(all, new Group(), [0, -WATCH.r * 1.07, 0.5]);
+    const plate = put(all, new Group(), [0, -PLATE.below, PLATE.before]);
     const { name } = told.steps[step - 1]!;
     const word = words(plate, name, 0.235, [0, 0, 0.06], { color: '#ffe9bf', weight: 700 });
-    solid(plate, box(word.wide + 0.42, 0.44, 0.06, 0.14), METAL.brass, [0, 0, -0.03], false);
+    solid(plate, box(word.wide + 0.42, PLATE.high, 0.06, 0.14), METAL.brass, [0, 0, -0.03], false);
     solid(plate, box(word.wide + 0.33, 0.35, 0.05, 0.11), paint('#0c1440'), [0, 0, 0.02], false);
     const scene = put(all, new Group(), [0, 0, 0.35]);
     return { step, all, scene, z: DEEP[step]!, moves: SCENES[step]!(scene, told) };
@@ -70,6 +69,8 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
     rush(pace, eve);
     mists(z);
     still(6 + t * 0.35, density, 0.85);
+    const ahead = at.filter((spot) => spot.z < z + 1).length;
+    for (const all of cases) all.count = ahead;
     for (const { from, until, links } of chains) links.visible = until < z + 1 && from > z - SEEN;
     for (const { step, all, scene, z: deep, moves } of moments) {
       const far = z - deep;

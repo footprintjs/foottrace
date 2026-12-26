@@ -6,11 +6,14 @@ import { T, VISITS } from '../script.ts';
 
 /** When, the place it looks at, how much around it has to be seen (across and up), how high above that place and how far around to the right it is, in degrees. */
 export type Shot = readonly [when: number, x: number, y: number, z: number, wide: number, tall: number, high: number, around: number];
-/** From watch to watch. It goes around each moment while the time stands still, and it is in the middle when it flies through a watch. `far` is about how far away it stands. */
-const visits = (least: number, tall: number, far: number, turns: number): readonly Shot[] => VISITS.flatMap(({ step, at, goes }, i): Shot[] => {
+/**
+ * From watch to watch. It goes around each moment while the time stands still, and it is in the middle when it flies through a watch.
+ * `far` is about how far away it stands, and `low` how far below the middle it looks, so that the name of the step is in the picture too.
+ */
+const visits = (least: number, tall: number, far: number, turns: number, low: number): readonly Shot[] => VISITS.flatMap(({ step, at, goes }, i): Shot[] => {
   const [z, next, side] = [DEEP[step]!, VISITS[i + 1], i % 2 ? 1 : -1];
   const wide = step === 4 ? Math.max(least, 5.35) : least; // the agent stands beside the app
-  const there: Shot[] = [[at, 0, AXIS, z, wide, tall, 3, side * turns], [goes, 0, AXIS, z, wide * 0.95, tall * 0.95, 6, side * -turns * 0.6]];
+  const there: Shot[] = [[at, 0, AXIS - low, z, wide, tall, 3, side * turns], [goes, 0, AXIS - low, z, wide * 0.95, tall * 0.95, 6, side * -turns * 0.6]];
   return next ? [...there, [lerp(goes, next.at, clamp(far / (z - DEEP[next.step]!), 0.3, 0.7)), 0, AXIS, lerp(z, DEEP[next.step]!, clamp(far / (z - DEEP[next.step]!), 0.3, 0.7)), wide, tall, 0.4, 0]] : [...there, [goes + 0.07, 0, AXIS, z + 7, wide, tall, 0.4, 0]];
 });
 export const WIDE: readonly Shot[] = [
@@ -19,7 +22,7 @@ export const WIDE: readonly Shot[] = [
   [1.96, 0, 5.2, 0, 13, 12.4, 2, 10], [2.52, 0, 5.2, 0, 12.2, 11.6, 2, -2],
   [2.86, 0, 5, 0, 11.4, 10.8, 1, -13], [3.5, 0, 5, 0, 11, 10.4, 1, 3],
   [3.78, 0, 5, 0, 11.4, 10.8, 1, 9], [4.3, 0, 4.5, 0, 10.8, 10.2, 1, 2], [4.56, 0, AXIS + 0.7, -0.6, 8.8, 8.4, 0.5, 0], [4.8, 0, AXIS, -9.4, 6.6, 6.6, 0.4, 0],
-  ...visits(5.5, 5.4, 9, 15),
+  ...visits(5.5, 5.4, 9, 15, 0.28),
   [T.home, 0, AXIS + 0.6, 0, 9.4, 9, 0.6, 0], [13.72, 1.9, 5, 1.6, 15.6, 14.8, 1, 10], [T.end, 2.2, 5, 1.8, 15.2, 14.4, 1, 14],
 ];
 export const NARROW: readonly Shot[] = [
@@ -28,7 +31,7 @@ export const NARROW: readonly Shot[] = [
   [1.96, 0, 5.4, 0, 12, 12.6, 2, 9], [2.52, 0, 5.4, 0, 11.6, 12, 2, -2],
   [2.86, 0, 5, 0, 11.2, 11, 1, -10], [3.5, 0, 5, 0, 10.9, 10.6, 1, 3],
   [3.78, 0, 5, 0, 11.2, 11, 1, 8], [4.3, 0, 4.5, 0, 10.6, 10.4, 1, 2], [4.56, 0, AXIS + 0.7, -0.6, 8, 8.6, 0.5, 0], [4.8, 0, AXIS, -9.4, 5.2, 6.4, 0.4, 0],
-  ...visits(4.75, 5.4, 10.5, 12),
+  ...visits(4.75, 5.4, 10.5, 12, 0),
   [T.home, 0, AXIS + 0.6, 0, 8.4, 9, 0.6, 0], [13.72, 1.4, 5.4, 1.6, 12, 13.4, 1, 8], [T.end, 1.7, 5.4, 1.8, 11.8, 13, 1, 12],
 ];
 

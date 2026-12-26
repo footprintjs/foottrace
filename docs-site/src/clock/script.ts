@@ -24,6 +24,8 @@ export const WORDS = [
   { title: 'A person had opened the list.', text: 'Only then could the agent change it.' },
   { title: 'Don’t guess. Go back and look.', text: '' },
 ] as const;
+/** What its first picture shows. The still pictures and the one for links show the same. */
+export const FIRST = 'A pocket watch as high as a house stands in the snow at night. It has ten boot prints in the place of hours. Beside it stands a sad girl, and her parcel is on the sled for the North.';
 
 /** The steps that the film stops at on the way back, when it gets there, and when it goes on. */
 export const VISITS: readonly { readonly step: number; readonly at: number; readonly goes: number }[] = [

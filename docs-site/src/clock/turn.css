@@ -133,15 +133,15 @@
 .turn[data-pulled] [data-grip] {
   cursor: grabbing;
 }
-/* The hand shows that it can go back, as long as nobody has turned it. */
-.turn[data-pulls]:not([data-pulled]):has(#step-10:checked) .hand picture {
-  animation: invites 6s 1.5s ease-in-out infinite;
+/* The hand shows two times that it can go back. */
+.turn[data-shows] .hand picture {
+  animation: invites 2.2s 0.6s ease-in-out 2;
 }
 @keyframes invites {
-  0%, 74%, 100% { rotate: 0deg; }
-  82% { rotate: -11deg; }
-  88% { rotate: -5deg; }
-  93% { rotate: -9deg; }
+  0%, 26%, 100% { rotate: 0deg; }
+  48% { rotate: -11deg; }
+  64% { rotate: -5deg; }
+  80% { rotate: -9deg; }
 }
 
 /* ---- The board: where the time stands, and what was true then. All steps lie on top of each other, so that nothing moves when one takes the place of another. */

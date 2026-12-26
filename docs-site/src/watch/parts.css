@@ -105,6 +105,45 @@
   font-size: 0.95rem;
 }
 
+/* ---- The pusher: a small round button that stops what moves, as on a stopwatch. While all stands still, it stays in. */
+.push {
+  --high: 2px;
+  display: grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--metal);
+  box-shadow: inset 0 1px #fff6da, inset 0 -1px #6d4108, 0 var(--high) #6b420e, 0 calc(var(--high) + 1px) #2a1604;
+  color: var(--on-brass);
+  cursor: pointer;
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+/* A thumb needs more room than that. */
+.push::after {
+  position: absolute;
+  inset: -0.5rem -0.2rem;
+  content: '';
+}
+.push::before {
+  width: 0.62rem;
+  height: 0.7rem;
+  background: currentcolor;
+  clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%);
+  content: '';
+}
+.push[aria-pressed='true']::before {
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+@media (forced-colors: active) {
+  .push { border: 1px solid; }
+  .push::before { background: ButtonText; forced-color-adjust: none; }
+}
+
 /* ---- The key: one of several to choose from. The chosen one is brass, and it stays in. */
 .key {
   --high: 3px;
@@ -130,13 +169,17 @@
   font-weight: 650;
   text-shadow: 0 1px rgb(255 243 208 / 0.6);
 }
-:is(.crown, .key, .pagination-links a):hover {
+:is(.crown, .push, .key, .pagination-links a):hover {
   filter: brightness(1.08);
 }
 :is(.crown, .key, .pagination-links a):active,
 .key:is([aria-current], :has(:checked)) {
   --high: 0.5px;
   translate: 0 2.5px;
+}
+.push:is(:active, [aria-pressed='true']) {
+  --high: 0.5px;
+  translate: 0 1.5px;
 }
 
 /* ---- The board of the time machine: what was true, in figures with a light behind them. */
@@ -233,6 +276,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .crown,
+  .push,
   .key,
   .pagination-links a,
   .opens::before,

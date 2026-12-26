@@ -6,8 +6,11 @@ import { load } from './load.mjs';
 
 const { NOW, SAYS, STOPS, T, VISITS, WORDS } = await load('src/clock/script.ts');
 const { ALL, agrees, told } = await load('src/clock/steps.ts');
-const { AXIS, DEEP, GATE, WATCH, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
+const { AXIS, DEEP, GATE, PLATE, WATCH, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
 const { eye } = await load('src/clock/scene/eye.ts');
+const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+/** The rules of a style sheet: what each one is for, and what it says. */
+const rules = (path) => [...read(path).replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, names, says]) => [names.trim(), says]);
 
 test('each step shows what was true right after it, and who wrote it', () => {
   agrees();
@@ -27,6 +30,30 @@ test('each step says which one led to it', () => {
   assert.equal(ALL[8].why.says, 'The answer in step 8 was: No town.');
   assert.equal(ALL[7].why.says, 'It read town. Step 7 wrote it.');
   assert.match(ALL[5].why.says, /came from outside, so this record ends here/);
+});
+
+test('each name, town and answer in the sentences is that of the records', async () => {
+  const { EVENING, NIGHT } = await load('src/snow/story.ts');
+  /** An empty town has many names. */
+  const facts = (text) => (text.match(/North|South|East|West|Leo|Mia|Zoe|Ben|Ada|No town|no town|none|empt(?:y|ies|ied)|[Tt]he app|[Aa] person|[Aa]n AI agent|two|first sled|Parcel \d+/g) ?? [])
+    .map((word) => (/^(?:no town|none|empt)/.test(word) ? '' : word.replace(/^(?:The|An?) |^P/, (start) => start.toLowerCase())));
+  const by = (no) => ALL[no - 1].by;
+  const value = (no, key) => JSON.parse(ALL[no - 1].values.find((one) => one.key === key).value);
+  const { answer } = told();
+  const [taken, loaded] = [ALL[8].name.toLowerCase(), value(10, 'loaded').split(':')[0]];
+  const many = ['none', 'one', 'two', 'three'][ALL[3].values.filter(({ fresh, value }) => fresh && value === '""').length];
+  assert.deepEqual(ALL.map(({ line }) => facts(line)), [
+    [by(1), 'Mia', value(1, 'town.Mia')], [by(2)], [by(3), 'Leo', value(3, 'town.Leo')], [by(4), value(4, 'town.Mia'), many, 'Mia'], [by(5), 'Mia', value(5, 'town.Mia')],
+    [], ['Mia', value(7, 'town')], [answer], [taken, value(9, 'sled')], [loaded],
+  ]);
+  const film = WORDS.map(({ title, text }) => facts(`${title} ${text}`));
+  assert.deepEqual(film.slice(0, 5), [[], ['Mia', value(1, 'town.Mia'), value(10, 'sled')], [], [], []]);
+  assert.deepEqual(Object.fromEntries(VISITS.map(({ step }, i) => [step, film[i + 5]])), {
+    9: [value(9, 'sled'), taken], 8: [answer, 'Mia', value(7, 'town')], 7: ['Mia', value(7, 'town')], 6: [], 5: [by(5)], 4: [by(4), value(4, 'town.Mia'), 'Mia'], 3: [value(3, 'town.Mia')], 2: [by(2)],
+  });
+  assert.deepEqual([...EVENING, ...NIGHT].map(({ says }) => says && facts(says)), [
+    undefined, [by(2)], undefined, [by(4), value(4, 'town.Mia'), 'Mia'], undefined, [], ['Mia', value(7, 'town')], [answer], [value(9, 'sled')], undefined,
+  ]);
 });
 
 test('the film shows the values of the records', async () => {
@@ -82,16 +109,33 @@ test('every part has its words, a place to stop at, and room to read it', () => 
   VISITS.forEach(({ at, goes }, i) => { assert.ok(STOPS[i + 5] > at && STOPS[i + 5] < goes); });
 });
 
-/** The way of the eye through the film, in a window of this size. */
-function flight(wide, tall, step = 0.004) {
+/** The eye of the film in a window of this size. The words stand to the left of the picture, or above it. */
+function looks(wide, tall) {
   const { camera, look, resize } = eye();
-  const beside = wide > tall;
-  const room = beside ? { x: wide * 0.4, y: 14, wide: wide * 0.57, tall: tall - 28 } : { x: 6, y: tall * 0.3, wide: wide - 12, tall: tall * 0.6 };
+  const room = wide > tall ? { x: wide * 0.4, y: 14, wide: wide * 0.57, tall: tall - 22 } : { x: 6, y: tall * 0.3, wide: wide - 12, tall: tall * 0.6 };
   resize(wide, tall, [room, room, room]);
-  const all = [];
-  for (let t = 0; t <= T.end; t += step) { look(t, 0, [0, 0]); all.push({ t, ...camera.position }); }
-  return { all, at: (t) => { look(t, 0, [0, 0]); return [camera.position.x, camera.position.y, camera.position.z, ...camera.quaternion]; } };
+  return { camera, look: (t) => look(t, 0, [0, 0]) };
 }
+/** Its way through the film. */
+function flight(wide, tall, step = 0.004) {
+  const { camera, look } = looks(wide, tall);
+  const all = [];
+  for (let t = 0; t <= T.end; t += step) { look(t); all.push({ t, ...camera.position }); }
+  return { all, at: (t) => { look(t); return [camera.position.x, camera.position.y, camera.position.z, ...camera.quaternion]; } };
+}
+test('in every window a watch and the name of its step can be seen whole', () => {
+  for (const [wide, tall] of [[1280, 736], [1366, 704], [1920, 1016], [2560, 1376], [1024, 704], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
+    const { camera, look } = looks(wide, tall);
+    /** How far below the upper edge of the window something is. */
+    const down = (y, z) => ((1 - camera.position.clone().set(0, y, z).project(camera).y) / 2) * tall;
+    for (const { step, at, goes } of VISITS) for (const t of [at, (at + goes) / 2, goes]) {
+      look(t);
+      camera.updateMatrixWorld();
+      const [top, low] = [down(AXIS + WATCH.r, DEEP[step]), down(AXIS - PLATE.below - PLATE.high / 2, DEEP[step] + PLATE.before)].map(Math.round);
+      assert.ok(top > 0 && low < tall, `${wide} × ${tall}, step ${step}: it goes from ${top} to ${low}`);
+    }
+  }
+});
 for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
   test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each watch, and not through its metal`, () => {
     const { all, at } = flight(wide, tall);
@@ -119,17 +163,41 @@ test('the hand that somebody pulls stops at the first step and at the last one',
   assert.equal(way(1, 3, 5.5, 8, 9.9, 0.1), 10);
 });
 
+test('whoever goes to another step chooses it, and the page stays where it is', async () => {
+  const { turn } = await load('src/clock/turn.ts');
+  const hears = () => ({ on: {}, addEventListener(name, act) { this.on[name] = act; }, setAttribute() {}, removeAttribute() {} });
+  const marks = ALL.map(({ no }) => ({ id: `step-${no}`, checked: no === NOW, focus(how) { this.how = how; } }));
+  const [grip, label] = [{ ...hears(), closest: () => ({}) }, { ...hears(), htmlFor: 'step-9' }];
+  globalThis.IntersectionObserver = class { observe() {} };
+  turn({ ...hears(), querySelector: () => grip, querySelectorAll: (names) => (names.startsWith('input') ? marks : [label]) });
+  let alone = true; // then the browser would choose it, and scroll to it
+  label.on.click({ preventDefault() { alone = false; } });
+  assert.deepEqual([alone, marks[8].checked, marks[8].how], [false, true, { preventScroll: true }]);
+});
+
+test('the whole story can be read aloud, also the parts that are not there at this moment', () => {
+  const parts = rules('clock/clock.css').filter(([names]) => /\[data-say\]$/.test(names) || /\[data-say\]\.on,/.test(names));
+  assert.ok(parts.length > 3);
+  for (const [names, says] of parts) assert.doesNotMatch(says, /visibility|display: none/, names);
+  assert.doesNotMatch(read('clock/play.ts'), /\binert\b|\.hidden\b.*card|aria-hidden/);
+});
+
+test('the board says who did a step before it says what was true then', () => {
+  for (const [file, value] of [['clock/Film.astro', '<dt>{seen.key}</dt>'], ['clock/Turn.astro', '<table>']]) {
+    const [step, by, then] = ['<dt>Step</dt>', '<dt>By</dt>', value].map((part) => read(file).indexOf(part));
+    assert.ok(step > 0 && step < by && by < then, file);
+  }
+});
+
 test('the still picture never lies over the film', () => {
-  const rules = readFileSync(new URL('../src/clock/clock.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
-  const still = [...rules].map(([, names, says]) => [names.trim(), says]).filter(([names]) => /\.still$/.test(names));
+  const still = rules('clock/clock.css').filter(([names]) => /\.still$/.test(names));
   // it is away while the film runs, and what places it holds only without the film
   assert.deepEqual(still.map(([names]) => names), ['.is-live .still', '.clock:not(.is-live) .still', '.clock:not(.is-live) .still']);
   assert.match(still[0][1], /display: none/);
 });
 
 test('the counter turns by the height of one of its rows', () => {
-  const rules = readFileSync(new URL('../src/clock/turn.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const says = (name) => rules.split(`\n${name} {`)[1].split('}')[0];
+  const says = (name) => rules('clock/turn.css').find(([names]) => names === name)[1];
   const high = [/height: ([\d.]+em);/.exec(says('.turn .count'))?.[1], /translate: 0 calc\(\(1 - var\(--at\)\) \* ([\d.]+em)\);/.exec(says('.turn .count span'))?.[1], /height: ([\d.]+em);/.exec(says('.turn .count i'))?.[1]];
   assert.deepEqual(high, ['1.3em', '1.3em', '1.3em']);
 });

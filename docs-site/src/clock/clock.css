@@ -197,17 +197,23 @@
   z-index: 2;
   inset: clamp(0.9rem, 2.6svh, 1.6rem) clamp(1.1rem, 4vw, 2.5rem) auto;
   max-width: none;
-  opacity: 0;
+  opacity: 0; /* and nothing more: all parts stay in the page, so that the whole story can be read aloud */
   translate: 0 0.8rem;
-  visibility: hidden;
-  transition: opacity 0.3s, translate 0.3s, visibility 0s 0.3s;
+  pointer-events: none;
+  transition: opacity 0.3s, translate 0.3s;
 }
 .is-live [data-say].on,
 .is-live:not([data-ready]) .hero {
   opacity: 1;
   translate: none;
-  visibility: visible;
-  transition: opacity 0.45s 0.12s, translate 0.45s 0.12s, visibility 0s;
+  pointer-events: auto;
+  transition: opacity 0.45s 0.12s, translate 0.45s 0.12s;
+}
+/* But nobody comes to a link that cannot be seen. */
+.is-live:not([data-ready]) .last a,
+.is-live[data-ready] [data-say]:not(.on) a {
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 .is-live .title,
 .is-live .last .title {
@@ -273,7 +279,15 @@
   background: color-mix(in srgb, var(--sky) 82%, transparent);
   translate: -50%;
 }
+.parts .push {
+  margin: 0 0.45rem 0 -0.15rem;
+}
 /* Its marks move together when the window is small. The one where we are is a hand. */
+.parts nav {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
 .parts [data-stop] {
   display: grid;
   flex: 0 1 auto;
@@ -298,6 +312,11 @@
 .parts [aria-current] i {
   background: linear-gradient(90deg, #ffe9b8 50%, #c5842c 50%);
   clip-path: polygon(50% 0, 100% 68%, 50% 100%, 0 68%) !important;
+}
+/* In colours that a reader has chosen, the marks have one of them. */
+@media (forced-colors: active) {
+  .parts i { background: CanvasText !important; forced-color-adjust: none; }
+  .parts [aria-current] i { background: Highlight !important; }
 }
 .parts .over {
   flex: none;
@@ -325,7 +344,7 @@
   pointer-events: none;
   translate: -50%;
   transition: opacity 0.3s;
-  animation: nods 1.8s ease-in-out infinite;
+  animation: nods 1.5s 0.8s ease-in-out 3;
 }
 .is-live[data-part='0'] .scroll-on {
   opacity: 1;
@@ -345,6 +364,7 @@
 @media (max-width: 26rem) {
   .is-live .parts { padding: 0 0.3rem; }
   .parts .over { padding-inline: 0.35rem 0.5rem; }
+  .parts .push { margin: 0 0.25rem 0 0; }
   .clock .read > div { padding-inline: 0.7rem; }
 }
 /* Little room for the words: the board has smaller figures, so that they stay inside of it. */
@@ -391,6 +411,7 @@
   .is-live [data-say] { top: 43%; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .parts .push { display: none; }
   .is-live [data-say] { translate: none; }
   .is-live .stage::before { transition: none; }
   .is-live .on .roll :is(i, b),

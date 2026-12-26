@@ -26,7 +26,7 @@ export interface Step {
   /** Why there was this step at all, and the step to go to for it. */
   readonly why: { readonly says: string; readonly step?: number };
 }
-/** What a step did, in the page's own words. `agrees` in ../snow/story.ts holds them against the records. */
+/** What a step did, in the page's own words. checks/clock.test.mjs holds each name, town and answer in them against the records. */
 const LINES = {
   evening: ['The app shows its list. Mia’s town is South.', 'A person opens the list, so that it can be changed.', 'A person writes a town for Leo: East.', 'An AI agent empties two towns. One of them is Mia’s.', 'A person sends the list. Mia has no town in it.'],
   night: ['A program takes the list as it is.', 'It looks for Mia’s town, and there is none.', 'It has to choose. The answer is: No town.', 'So the first sled is the one. It goes North.', 'Parcel 4 is on the sled. This is now.'],

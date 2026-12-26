@@ -9,8 +9,11 @@ export function turn(root: HTMLElement): void {
   const marks = [...root.querySelectorAll<HTMLInputElement>('input[name="step"]')];
   const all = marks.length;
   let at = all;
+  /** Somebody turned it, so it does not have to show any more that it can be turned. */
+  const known = () => root.removeAttribute('data-shows');
 
   const pull = ({ clientX, clientY }: PointerEvent) => {
+    known();
     const { left, top, width, height } = grip.parentElement!.getBoundingClientRect();
     at = pulled(at, ((Math.atan2(clientX - left - width / 2, top + height / 2 - clientY) / (2 * Math.PI) + 1) % 1) * all, all);
     root.style.setProperty('--at', at.toFixed(3));
@@ -34,10 +37,17 @@ export function turn(root: HTMLElement): void {
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) grip.addEventListener(end, drop);
   root.setAttribute('data-pulls', '');
 
-  // the names of other steps are labels: with a script they can be reached with the keyboard too
+  // the names of other steps are labels. With a script they can be reached with the keyboard too, and the page stays where it is:
+  // on a phone the browser would scroll up to the watch, and away from what somebody reads
   for (const label of root.querySelectorAll<HTMLLabelElement>('article label')) {
+    const mark = marks.find(({ id }) => id === label.htmlFor)!;
     label.tabIndex = 0;
     label.setAttribute('role', 'button');
+    label.addEventListener('click', (event) => { event.preventDefault(); known(); mark.checked = true; mark.focus({ preventScroll: true }); });
     label.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); label.click(); } });
   }
+
+  // when the watch is seen for the first time, its hand shows that it can go back
+  new IntersectionObserver((all, watch) => { if (all.at(-1)!.isIntersecting) { root.setAttribute('data-shows', ''); watch.disconnect(); } }, { threshold: 0.8 }).observe(grip.closest('.watch')!);
+  root.addEventListener('change', known);
 }

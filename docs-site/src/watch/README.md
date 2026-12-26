@@ -14,6 +14,7 @@ What every page of this site is made of. foottrace goes back in time, so the sit
 | Part | What it is for |
 |---|---|
 | `.crown` | A button, or a link that looks like one. `.quiet` when it is not the first thing to press, `.small` inside of a text. |
+| `.push` | A small round button that stops what moves. It stays in while all stands still. |
 | `.key` | One of several to choose from. The chosen one is brass and stays in. |
 | `.case` | A box. `.fine` when it holds words and no picture. |
 | `.lit` | A value or an answer from a record. |
@@ -43,5 +44,5 @@ The colours are in [`../styles/custom.css`](../styles/custom.css): one night and
 - **A page asks for a part, and never draws its own.** If something is missing, it becomes a part here.
 - **A colour has a name.** A page that needs one takes `--gold`, `--soft`, `--hair` or another name, so that it is right by night and by day.
 - **A page that is always dark says so in its head**, with `color-scheme: dark` ([`../about.ts`](../about.ts)). Its header and footer then are dark too, and nothing flashes. The build stops when one forgets it.
-- **What moves is an ornament.** The dials turn while a reader scrolls. Where the browser cannot do that, or the reader wants less motion, they stand still, and nothing is missing.
+- **What moves is an ornament, and it comes to rest.** The dials turn while a reader scrolls. Where the browser cannot do that, or the reader wants less motion, they stand still, and nothing is missing.
 - **Every word can be read.** [`checks/watch.test.mjs`](../../checks/watch.test.mjs) measures the letters against what is behind them.

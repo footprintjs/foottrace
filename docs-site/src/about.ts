@@ -1,4 +1,5 @@
 /** What a search engine and a link preview get to know about this site. */
+import { FIRST, WORDS } from './clock/script.ts';
 import { AUTHOR, ECOSYSTEM, NAME, NPM, ORGANIZATION, REPOSITORY, SITE } from './site.ts';
 
 const person = `${AUTHOR.site}#person`; // the same person as on the author's own website
@@ -14,7 +15,7 @@ const data = {
     { '@type': 'Person', '@id': person, name: AUTHOR.name, url: AUTHOR.site, sameAs: [AUTHOR.linkedin, AUTHOR.github] },
   ],
 };
-const card = { 'og:image': `${SITE}card.jpg`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Footprints in the snow at night, from one signpost to the next, and a sled with a parcel at the end. Every step leaves a track.' };
+const card = { 'og:image': `${SITE}card.jpg`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': `${WORDS[0].title} ${FIRST}` };
 
 export const head = [
   { tag: 'meta' as const, attrs: { name: 'author', content: AUTHOR.name } },
