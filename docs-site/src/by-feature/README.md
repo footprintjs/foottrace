@@ -4,18 +4,18 @@ The docs, one page for each feature: its picture, its code, what the code prints
 
 | File | One job |
 |---|---|
-| `list.ts` | The features in the order of the menu. For each one: its picture or its colour, its API, the options to show first, and its guides. |
-| `menu.ts` | The features as items of the menu, each with a mark in the colour of its page. |
+| `list.ts` | The features in the order of the menu. For each one: its picture, if it asks why, its API, the options to show first, and its guides. |
+| `menu.ts` | The features as items of the menu. Those that ask why have a green mark. |
 | `guides.ts` | On the page of a guide, marks its feature in the menu. |
 | `samples/` | A small whole program for each feature. It runs while the site is built, and the page shows its code and what it printed. |
 | `printed.ts` | For the samples: the saved night, and a `console` that keeps what it is given. |
-| `Feature.astro`, `Tracks.astro`, `feature.css` | The page. It is dark in both themes, as the Features page is. |
+| `Feature.astro`, `Tracks.astro`, `feature.css` | The page. It is dark in both themes, as the Features page is. Without a picture, a few footprints go across its top. |
 
 The cards themselves come from the package [`footprint-docs`](https://github.com/footprintjs/footprint-docs), which reads the comments and the types of the library. [`../reference.ts`](../reference.ts) tells it about this library.
 
 ## A new feature
 
-1. Give it a place in `list.ts`. Its `look` is the name of a picture, or a colour.
+1. Give it a place in `list.ts`. `look` is the name of its picture, if it has one. With `why: true` its page, its tile and its mark are those of [the detective](../detective/README.md), and its picture has to be one of theirs (`NOIR` in [`shots.ts`](../../pictures/shots.ts)).
 2. Write `samples/<slug>.ts`: the code between `// #region code` and `// #endregion`, and an `answer`.
 3. Run `npm run docs` in the root, then `npm test` here in `docs-site`.
 

@@ -1,4 +1,4 @@
-/** Does every link on the finished site lead somewhere, does every dark page say that it is one, and can every table be read on a phone? After a build: node checks/built.mjs */
+/** Does every link on the finished site lead somewhere, does every dark page say that it is one, can every table be read on a phone, and does what moves with the page still move? After a build: node checks/built.mjs */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ for (const [page, text] of html) {
     else if (anchor && !ids.get(file)?.has(anchor)) wrong.push(`${page}: ${raw} has no such place on its page`);
   }
 }
-// A page that is always dark says so in its head, for its header, its footer and the first moment (src/watch/README.md).
+// A page that is always dark says so in its head, for its header, its footer and the first moment (src/parts/README.md).
 let nights = 0;
 for (const [page, text] of html) {
   const isNight = /<[^>]+\sdata-night[\s=>]/.test(text) || /<div class="(?:[^"]* )?feature[" ]/.test(text);
@@ -42,6 +42,11 @@ for (const [page, text] of html) {
   }
 }
 if (tables.pairs < 4 || tables.stacks < 9) wrong.push(`only ${tables.pairs} + ${tables.stacks} tables make room on a phone`);
+// What moves while somebody scrolls names its timeline in a declaration of its own. A tool that writes it into `animation` makes a rule that no browser reads.
+const sheets = [...readdirSync(join(DIST, '_astro')).filter((file) => file.endsWith('.css')).map((file) => readFileSync(join(DIST, '_astro', file), 'utf8')), ...new Set([...html.values()].flatMap((text) => text.match(/<style\b[^>]*>.*?<\/style>/gs) ?? []))].join('\n');
+const timelines = new Set([...sheets.matchAll(/[{;]\s*animation-timeline:\s*([^;}]+)/g)].map(([, name]) => name));
+for (const [rule] of sheets.matchAll(/[{;]\s*animation:[^;}]*(?:scroll\(|view\(|\s--)[^;}]*/g)) wrong.push(`no browser reads this: ${rule.slice(1)}`);
+if (timelines.size < 3) wrong.push(`only ${timelines.size} things move with the page`);
 if (pages.length < 16) wrong.push(`only ${pages.length} pages`);
 console.log(`${pages.length} pages, ${links} links to the site itself${wrong.length ? '' : ', all of them good'}`);
 if (wrong.length) { console.error([...new Set(wrong)].join('\n')); process.exitCode = 1; }

@@ -1,14 +1,14 @@
 ---
-/** The end of every page: the framework's own footer, then the back of the watch with the name of who makes this library, and what it belongs to. */
+/** The end of every page: the framework's own footer, then the pendulum with the name of who makes this library, and what it belongs to. */
 import Default from '@astrojs/starlight/components/Footer.astro';
 import { AUTHOR, ECOSYSTEM, FAMILY, NAME, ORGANIZATION, REPOSITORY } from '../site.ts';
-import Back from '../watch/Back.astro';
+import Pendulum from '../parts/Pendulum.astro';
 ---
 
 <Default {...Astro.props} />
 <footer class="maker not-content" data-pagefind-ignore>
   <hr class="track" />
-  <Back around={`${NAME} · steps, not hours · open source · `}>
+  <Pendulum around={`${NAME} · steps, not hours · open source · `}>
     <p>Created by</p>
     <p class="name"><a href={AUTHOR.site} rel="author">{AUTHOR.name}</a></p>
     <ul>
@@ -16,7 +16,7 @@ import Back from '../watch/Back.astro';
       <li><a href={AUTHOR.linkedin} rel="me">LinkedIn</a></li>
       <li><a href={AUTHOR.github} rel="me">GitHub</a></li>
     </ul>
-  </Back>
+  </Pendulum>
   <div class="family">
     <p>{NAME} is part of the <a href={ECOSYSTEM}>FootprintJS ecosystem</a>.</p>
     <ul class="scale">
@@ -64,14 +64,14 @@ import Back from '../watch/Back.astro';
   .name a:hover {
     text-decoration: underline;
   }
-  .maker > :global(.back) ul {
+  .maker > :global(.pendulum) ul {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 0 0.9rem;
     font-weight: 600;
   }
-  .maker > :global(.back) li a,
+  .maker > :global(.pendulum) li a,
   .small a {
     display: inline-block;
     padding-block: 0.4rem;

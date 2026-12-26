@@ -1,0 +1,64 @@
+---
+/**
+ * "Why did this happen?": a street in the snow, five prints, and a lens. Whoever pulls the lens over a print sees if it led to
+ * the answer, and its line is written into the case file. Without a script all prints are lit and the whole file is there.
+ */
+import './detective.css';
+import Foot from './Foot.astro';
+import { CASE, CLUES, OTHER } from './case.ts';
+import { VIEWS, spotsOf } from './plan.ts';
+
+const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eager: true });
+const file = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]!.default;
+/** As in detective.css: a phone that is held upright gets the tall picture, and one that is turned the wide one. */
+const WIDE = '(min-width: 1000px), (orientation: landscape) and (max-height: 600px)';
+const spots = JSON.stringify({ tall: spotsOf(VIEWS.tall), wide: spotsOf(VIEWS.wide) });
+const other = JSON.stringify(Object.fromEntries(OTHER.map(({ print, says }) => [print, says])));
+---
+
+<section class="detective noir" id="why" aria-labelledby="why-title" data-spots={spots} data-other={other}>
+  <div class="reel" aria-hidden="true"></div>
+  <header>
+    <h2 id="why-title">Why did <span>this happen?</span></h2>
+    <p>The world is black and white. Only the lens shows a colour: green is a step that led to the answer.</p>
+  </header>
+  <div class="both">
+    <div class="scene">
+      <div class="street" role="img" aria-label="A street in the snow at night, in black and white. At its end is the tower with the lit clock. Under a lamp stands somebody with a hat and a long coat, and holds a lens over five boot prints. Four of them led to the answer, and the last one did not.">
+        {(['dark', 'seen'] as const).map((step) => {
+          const picture = (
+            <picture class={step}>
+              {(['wide', 'tall'] as const).flatMap((view) => (['avif', 'webp'] as const).map((kind) => <source media={view === 'wide' ? WIDE : undefined} srcset={file(`${view}-${step}`, kind).src} type={`image/${kind}`} />))}
+              <img src={file(`tall-${step}`, 'webp').src} alt="" loading="lazy" decoding="async" draggable="false" />
+            </picture>
+          );
+          return step === 'dark' ? picture : <div class="glass">{picture}</div>;
+        })}
+        <div class="lens" data-lens hidden><picture><source srcset={file('lens', 'avif').src} type="image/avif" /><img src={file('lens', 'webp').src} alt="" loading="lazy" decoding="async" draggable="false" /></picture></div>
+      </div>
+      <p class="subtitle" aria-live="polite" data-subtitle></p>
+      <p class="asks" data-asks hidden><button type="button" class="crown" data-next>Follow the prints</button> <button type="button" class="crown quiet" data-again>Start again</button></p>
+    </div>
+    <div class="case paper">
+      <h3>{CASE}</h3>
+      <ol>
+        {CLUES.map(({ print, step, says, line }) => (
+          <li data-print={print}>
+            <Foot />
+            <div>
+              <p>{says}</p>
+              <label for={`step-${step}`} data-step>Go to step {step}</label>
+              <code data-pagefind-ignore>{line}</code>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+  <div class="reel" aria-hidden="true"></div>
+</section>
+
+<script>
+  import { lens } from './lens.ts';
+  lens(document.querySelector('.detective')!);
+</script>

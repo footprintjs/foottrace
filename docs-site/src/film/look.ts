@@ -70,7 +70,7 @@ export function weld(group: Group): Group {
 
 const SANS = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-/** The letters of the titles: ../watch/parts.css has them too. */
+/** The letters of the titles: ../parts/parts.css has them too. */
 const LETTERS = "'Abril Fatface', 'Bodoni 72', Didot, Georgia, serif";
 /** What a pen writes on a canvas in one font. When the font comes late, it is all written once more. */
 export function printed(canvas: HTMLCanvasElement, font: string, write: () => void): CanvasTexture {

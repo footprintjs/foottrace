@@ -25,7 +25,7 @@ export const WORDS = [
   { title: 'Don’t guess. Go back and look.', text: '' },
 ] as const;
 /** What its first picture shows. The still pictures and the one for links show the same. */
-export const FIRST = 'A pocket watch as high as a house stands in the snow at night. It has ten boot prints in the place of hours. Beside it stands a sad girl, and her parcel is on the sled for the North.';
+export const FIRST = 'The lit clock of an old stone tower, high over the snowy roofs of a city at night. Its dial is a ring of white glass between ribs of black iron, with ten boot prints in the place of hours, and in its open middle one sees its golden wheels.';
 
 /** The steps that the film stops at on the way back, when it gets there, and when it goes on. */
 export const VISITS: readonly { readonly step: number; readonly at: number; readonly goes: number }[] = [

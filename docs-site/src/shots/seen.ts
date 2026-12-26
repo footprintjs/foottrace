@@ -12,9 +12,6 @@ export const seen: Readonly<Record<Name, string>> = {
   dies: 'Three footprints of five. The fourth pole has fallen, and a sign beside it says SIGKILL. The three footprints still give light.',
   secret: 'A sign with a phone number stands for the program. The card at the footprint says REDACTED.',
   plain: 'A footprint, and beside it a sheet of paper with a part of the same step as JSON.',
-};
-/** The same two pictures once their tracks are lit: the way back to an answer. */
-export const lit: Readonly<Partial<Record<Name, string>>> = {
-  marked: 'The row of poles again. The four footprints that led to the North are lit, and at each one a card says what the record holds.',
-  open: 'The open field again. Two footprints are lit: an AI agent had emptied Mia’s town, and a person had opened the list before.',
+  'marked-why': 'The row of poles again. The four footprints that led to the North are lit, and at each one a card says what the record holds.',
+  'open-why': 'The open field again. Two footprints are lit: an AI agent had emptied Mia’s town, and a person had opened the list before.',
 };

@@ -13,7 +13,7 @@ export function shine(scene: Scene): (x: number, world: World) => void {
   sun.shadow.normalBias = 0.05;
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 15, bottom: -15, near: 1, far: 90 });
   const front = new DirectionalLight('#fff1dd', 0.45); // so that faces and boards are not in their own shadow
-  const air = new HemisphereLight('#ffffff', '#2a3f86', 1.25);
+  const air = new HemisphereLight('#ffffff', '#39405c', 1.25);
   scene.add(sun, sun.target, front, front.target, air);
   return (x, { low, sun: shines, air: around, haze: thick }) => {
     // low, from behind and from the left: long shadows, and every track has a bright wall

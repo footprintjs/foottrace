@@ -32,7 +32,8 @@ await Promise.all([...drawn].map(async ([name, [base, ...steps]]) => {
   const { width, height } = await sharp(base).metadata();
   sizes.push(await save(`${TO}${name}-0`, sharp(base).removeAlpha()));
   // the colour of the snow at its lower edge: the page goes on with it
-  const { channels } = await sharp(base).removeAlpha().extract({ left: 0, top: height - 40, width, height: 40 }).stats();
+  const edge = await sharp(base).removeAlpha().extract({ left: 0, top: height - 40, width, height: 40 }).png().toBuffer(); // `stats` counts the whole picture, so the edge has to be one
+  const { channels } = await sharp(edge).stats();
   const ground = `#${channels.slice(0, 3).map(({ mean }) => Math.round(mean).toString(16).padStart(2, '0')).join('')}`;
   const parts = [];
   for (const [i, step] of steps.entries()) {

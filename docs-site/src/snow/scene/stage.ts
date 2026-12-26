@@ -25,7 +25,7 @@ export function lines(text: string, most = 16): string[] {
   return out;
 }
 
-const INK = '#16204a';
+const INK = '#3d1b0a';
 interface Line { readonly text: string; readonly small?: boolean; readonly color?: string }
 interface Look { readonly high?: number; readonly dark?: boolean; readonly tail?: number; readonly left?: boolean }
 /** A small board with words on it, one line under the other. Its lower edge is at the height of the group. With a `tail` it is something somebody says. */
@@ -38,11 +38,11 @@ export function board(to: Object3D, lines: readonly (string | Line)[], at: V, { 
   const made = all.map(({ text, small, color }, i) => {
     const middle = y - rows[i]! * 0.67;
     y -= rows[i]! * 1.34;
-    return words(one, text, rows[i]!, [0, middle, 0.09], { color: color ?? (dark ? '#e8eeff' : INK), weight: small ? 600 : 700, mono: !!small, from: left ? 'left' : 'middle' });
+    return words(one, text, rows[i]!, [0, middle, 0.09], { color: color ?? (dark ? '#f8e8cc' : INK), weight: small ? 600 : 700, mono: !!small, from: left ? 'left' : 'middle' });
   });
   const wide = Math.max(...made.map((word) => word.wide)) + high * 1.2;
   if (left) for (const word of made) word.position.x = -wide / 2 + high * 0.6;
-  const card = lamp(dark ? '#101a49' : '#f6eedb', dark ? 0.25 : 0.66);
+  const card = lamp(dark ? '#2a1208' : '#f6eedb', dark ? 0.25 : 0.66);
   solid(one, box(wide, tall, 0.14, high * 0.42), card, [0, tall / 2, 0]);
   if (tail !== undefined) solid(one, box(0.42, 0.42, 0.1, 0.04), card, [tail, 0.02, -0.01]).rotation.z = Math.PI / 4;
   one.tall = tall;

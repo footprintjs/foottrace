@@ -1,13 +1,14 @@
 /** Where the eye is at each moment, and how it keeps the picture clear of the words. */
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { clamp, ease, lerp, win } from '../../film/math.ts';
-import { AXIS, DEEP } from '../plan.ts';
+import { AXIS, CLOCK, DEEP } from '../plan.ts';
 import { T, VISITS } from '../script.ts';
 
+const { y: Y } = CLOCK;
 /** When, the place it looks at, how much around it has to be seen (across and up), how high above that place and how far around to the right it is, in degrees. */
 export type Shot = readonly [when: number, x: number, y: number, z: number, wide: number, tall: number, high: number, around: number];
 /**
- * From watch to watch. It goes around each moment while the time stands still, and it is in the middle when it flies through a watch.
+ * From frame to frame. It goes around each moment while the time stands still, and it is in the middle when it flies through a frame.
  * `far` is about how far away it stands, and `low` how far below the middle it looks, so that the name of the step is in the picture too.
  */
 const visits = (least: number, tall: number, far: number, turns: number, low: number): readonly Shot[] => VISITS.flatMap(({ step, at, goes }, i): Shot[] => {
@@ -17,22 +18,22 @@ const visits = (least: number, tall: number, far: number, turns: number, low: nu
   return next ? [...there, [lerp(goes, next.at, clamp(far / (z - DEEP[next.step]!), 0.3, 0.7)), 0, AXIS, lerp(z, DEEP[next.step]!, clamp(far / (z - DEEP[next.step]!), 0.3, 0.7)), wide, tall, 0.4, 0]] : [...there, [goes + 0.07, 0, AXIS, z + 7, wide, tall, 0.4, 0]];
 });
 export const WIDE: readonly Shot[] = [
-  [0, 1.7, 5.7, 0, 17, 16.6, -3, -9], [0.42, 1.7, 5.7, 0, 16.6, 16.2, -3, -5],
+  [0, 0, Y + 0.5, 0, 10.6, 10.4, -9, -24], [0.42, 0, Y + 0.3, 0, 10.2, 10, -8, -17],
   [0.92, 5.2, 1.75, 5.4, 6.8, 4.7, 5, 13], [1.5, 5.2, 1.75, 5.4, 6.4, 4.4, 5, 5],
-  [1.96, 0, 5.2, 0, 13, 12.4, 2, 10], [2.52, 0, 5.2, 0, 12.2, 11.6, 2, -2],
-  [2.86, 0, 5, 0, 11.4, 10.8, 1, -13], [3.5, 0, 5, 0, 11, 10.4, 1, 3],
-  [3.78, 0, 5, 0, 11.4, 10.8, 1, 9], [4.3, 0, 4.5, 0, 10.8, 10.2, 1, 2], [4.56, 0, AXIS + 0.7, -0.6, 8.8, 8.4, 0.5, 0], [4.8, 0, AXIS, -9.4, 6.6, 6.6, 0.4, 0],
+  [1.96, 0, Y - 0.6, 0, 12.4, 12.4, 2, 10], [2.52, 0, Y - 0.4, 0, 11.4, 11.4, 2, -2],
+  [2.86, 0, Y, 0, 9.4, 8.9, 1, -13], [3.5, 0, Y, 0, 9, 8.5, 1, 3],
+  [3.78, 0, Y, 0, 9.6, 9.1, 1, 9], [4.3, 0, Y - 0.3, 0, 8.6, 8.1, 1, 2], [4.56, 0, AXIS + 0.5, -0.6, 7, 6.8, 0.5, 0], [4.8, 0, AXIS, -9.4, 6.6, 6.6, 0.4, 0],
   ...visits(5.5, 5.4, 9, 15, 0.28),
-  [T.home, 0, AXIS + 0.6, 0, 9.4, 9, 0.6, 0], [13.72, 1.9, 5, 1.6, 15.6, 14.8, 1, 10], [T.end, 2.2, 5, 1.8, 15.2, 14.4, 1, 14],
+  [T.home, 0, AXIS + 0.5, 0, 8.4, 8, 0.6, 0], [13.72, 1.7, 13, 1.2, 19, 30, -2, 10], [T.end, 1.9, 12.6, 1.4, 18.6, 29.4, -2, 14],
 ];
 export const NARROW: readonly Shot[] = [
-  [0, 1.9, 5.7, 0, 15.2, 15, -1.5, -6.5], [0.42, 1.9, 5.7, 0, 14.8, 14.6, -1.5, -3],
+  [0, 0.1, Y + 0.6, 0, 9.4, 11, -9, -21], [0.42, 0.1, Y + 0.4, 0, 9, 10.6, -8, -14],
   [0.92, 4.75, 1.8, 5.6, 5.9, 4.8, 5, 12], [1.5, 4.75, 1.8, 5.6, 5.7, 4.6, 5, 5],
-  [1.96, 0, 5.4, 0, 12, 12.6, 2, 9], [2.52, 0, 5.4, 0, 11.6, 12, 2, -2],
-  [2.86, 0, 5, 0, 11.2, 11, 1, -10], [3.5, 0, 5, 0, 10.9, 10.6, 1, 3],
-  [3.78, 0, 5, 0, 11.2, 11, 1, 8], [4.3, 0, 4.5, 0, 10.6, 10.4, 1, 2], [4.56, 0, AXIS + 0.7, -0.6, 8, 8.6, 0.5, 0], [4.8, 0, AXIS, -9.4, 5.2, 6.4, 0.4, 0],
+  [1.96, 0, Y - 0.6, 0, 10.4, 12.4, 2, 9], [2.52, 0, Y - 0.4, 0, 10, 11.8, 2, -2],
+  [2.86, 0, Y + 0.6, 0, 8.9, 9, 1, -10], [3.5, 0, Y + 0.6, 0, 8.7, 8.7, 1, 3], // a little lower, so that the point of its roof is below the words
+  [3.78, 0, Y + 0.4, 0, 9, 9, 1, 8], [4.3, 0, Y - 0.3, 0, 8.4, 8.2, 1, 2], [4.56, 0, AXIS + 0.5, -0.6, 6.4, 6.9, 0.5, 0], [4.8, 0, AXIS, -9.4, 5.2, 6.4, 0.4, 0],
   ...visits(4.75, 5.4, 10.5, 12, 0.2),
-  [T.home, 0, AXIS + 0.6, 0, 8.4, 9, 0.6, 0], [13.72, 1.4, 5.4, 1.6, 12, 13.4, 1, 8], [T.end, 1.7, 5.4, 1.8, 11.8, 13, 1, 12],
+  [T.home, 0, AXIS + 0.5, 0, 7.6, 8, 0.6, 0], [13.72, 1.2, 11.4, 1.2, 13.2, 25, -2, 8], [T.end, 1.4, 11.2, 1.4, 13, 24.6, -2, 12],
 ];
 
 /** One value of a list of shots. It goes through all of them without a stop, never further than the next one, and rests where two are the same. */
@@ -78,7 +79,7 @@ export function eye(): Eye {
       const room = (name: keyof Room) => lerp(lerp(rooms[0][name], rooms[1][name], goes), rooms[2][name], ends);
       const half = Math.tan(MathUtils.degToRad(camera.fov / 2));
       const far = Math.max((value(5) / 2 / half) * (height / room('tall')), (value(4) / 2 / half) * (height / room('wide')));
-      const high = MathUtils.degToRad(clamp(value(6) + Math.sin(clock * 0.31) * 0.4 - up * 1.2, -6, 80));
+      const high = MathUtils.degToRad(clamp(value(6) + Math.sin(clock * 0.31) * 0.4 - up * 1.2, -30, 80));
       const around = MathUtils.degToRad(value(7) + Math.sin(clock * 0.23) * 0.6 + right * 2.4);
       at.set(value(1), value(2), value(3));
       camera.position.set(at.x + Math.sin(around) * Math.cos(high) * far, Math.max(0.6, at.y + Math.sin(high) * far), at.z + Math.cos(around) * Math.cos(high) * far);

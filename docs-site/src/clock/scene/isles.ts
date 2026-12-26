@@ -1,4 +1,4 @@
-/** One moment for each step, as if somebody had stopped the time in it. Each one stands on a piece of snow that floats in its watch. */
+/** One moment for each step, as if somebody had stopped the time in it. Each one stands on a piece of snow that floats in its frame. */
 import { CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape, SphereGeometry, type BufferGeometry, type Object3D } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ball, box, brick, halo, lamp, paint, put, ring, rod, solid, words, type V } from '../../film/look.ts';
@@ -12,12 +12,12 @@ import { LOCK, SEND, appOf, letter, pointer, rowAt } from './app.ts';
 import { METAL } from './metal.ts';
 import { snowy } from './snow.ts';
 
-/** The snow of an island is this high above the middle of its watch. */
+/** The snow of an island is this high above the middle of its frame. */
 const FLOOR = -1.06;
-const [PERSON, AGENT, WOOD] = ['#ffb524', '#7fb0ff', '#8a5636'];
+const [PERSON, AGENT, WOOD] = ['#ffb524', '#8fc9b4', '#8a5636'];
 type Moves = (clock: number) => void;
 
-/** A piece of snow with ice under it. */
+/** A piece of snow with earth under it. */
 function isle(to: Object3D, seed: number, r = 1.5): void {
   const shape: BufferGeometry = new SphereGeometry(1, 44, 30);
   shape.deleteAttribute('uv');
@@ -66,13 +66,13 @@ function sign(to: Object3D, { answer, notTaken }: Told): Moves {
     const turns = put(post, new Group(), [0, y, 0.1]); // it turns around its post
     turns.rotation.y = right ? -0.2 : 0.16;
     const one = put(turns, new Group());
-    const word = words(one, text, high, [0, 0, 0.082], { color: on ? '#221500' : '#aeb9e6', weight: 700 });
+    const word = words(one, text, high, [0, 0, 0.082], { color: on ? '#221500' : '#d9b98e', weight: 700 });
     const [w, h] = [word.wide + 0.5, high * 1.75];
     const shape = new Shape();
     ([[-w / 2, -h / 2], [w / 2 - 0.02, -h / 2], [w / 2 + h * 0.52, 0], [w / 2 - 0.02, h / 2], [-w / 2, h / 2]] as const).forEach(([x, z], i) => (i ? shape.lineTo(x, z) : shape.moveTo(x, z)));
     shape.closePath();
     const plate = new ExtrudeGeometry(shape, { depth: 0.09, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 });
-    solid(one, right ? plate : plate.rotateZ(Math.PI), on ? lamp('#ffc247', 0.85) : paint('#28336f'), [0, 0, -0.03]);
+    solid(one, right ? plate : plate.rotateZ(Math.PI), on ? lamp('#ffc247', 0.85) : paint('#4a2612'), [0, 0, -0.03]);
     one.position.x = (right ? 1 : -1) * (w / 2 - 0.42);
     if (on) halo(one, '#ffab3a', w * 1.7, 0.34, [0, 0, 0.1]);
   };
@@ -89,8 +89,8 @@ function list(to: Object3D, { book }: Told): Moves {
   solid(paper, box(2.35, 2.42, 0.07, 0.07), paint('#fff6e2'));
   const row = (i: number) => 0.86 - i * 0.43;
   book.forEach(([name, town], i) => {
-    words(paper, name, 0.24, [-0.96, row(i), 0.045], { color: '#26305e', from: 'left' });
-    if (town) words(paper, town, 0.24, [0.1, row(i), 0.045], { color: '#26305e', from: 'left', weight: 600 });
+    words(paper, name, 0.24, [-0.96, row(i), 0.045], { color: '#3d1b0a', from: 'left' });
+    if (town) words(paper, town, 0.24, [0.1, row(i), 0.045], { color: '#3d1b0a', from: 'left', weight: 600 });
     else solid(paper, brick(0.84, 0.012, 0.004), paint('#b9ab87'), [0.5, row(i) - 0.12, 0.04], false);
     solid(paper, brick(2.05, 0.008, 0.004), paint('#e6d9b8'), [0, row(i) - 0.215, 0.038], false);
   });
@@ -104,7 +104,7 @@ function list(to: Object3D, { book }: Told): Moves {
   grip.rotation.z = Math.PI / 4;
   solid(grip, rod(0.075, 0.78, { top: 0.06, fine: 16 }), paint('#5a2f1c'), [0, -0.3, 0]);
   solid(grip, rod(0.085, 0.14, { fine: 16 }), METAL.gold, [0, 0.12, 0]);
-  words(glass, 'Mia', 0.38, [0, 0.19, 0.02], { color: '#26305e' });
+  words(glass, 'Mia', 0.38, [0, 0.19, 0.02], { color: '#3d1b0a' });
   solid(glass, box(0.8, 0.3, 0.01, 0.05), paint('#f1a33a'), [0, -0.2, 0.0], false);
   solid(glass, box(0.755, 0.255, 0.012, 0.04), lamp('#fffdf6', 0.62), [0, -0.2, 0.004], false);
   words(glass, 'empty', 0.2, [0, -0.2, 0.02], { color: '#a85a00', weight: 650 });
@@ -121,7 +121,7 @@ function mail(to: Object3D, { mark }: Told): Moves {
   one.rotation.set(-0.12, 0.2, -0.07);
   const page = put(one, new Group(), [0.02, 0.5, 0.0]);
   solid(page, box(1.06, 0.94, 0.03, 0.03), paint('#ffffff'));
-  words(page, 'The list', 0.21, [0, 0.25, 0.025], { color: '#26305e' });
+  words(page, 'The list', 0.21, [0, 0.25, 0.025], { color: '#3d1b0a' });
   // the front of the letter stands before the page
   solid(one, box(1.5, 0.98, 0.02, 0.06), paint('#fff4dc'), [0, -0.01, 0.052], false);
   for (const side of [-1, 1]) solid(one, brick(0.88, 0.014, 0.004), paint('#dcc89c'), [side * 0.37, 0.16, 0.064], false).rotation.z = side * 0.62;
@@ -164,7 +164,7 @@ function app(to: Object3D, { app: all, steps }: Told, step: number): Moves {
     own.scale.setScalar(0.5);
     const robot = helperOf(own);
     const tag = put(to, new Group(), [-1.34, FLOOR + 0.2, 1.1]);
-    const word = words(tag, by, 0.2, [0, 0, 0.045], { color: '#0d1838', weight: 700 });
+    const word = words(tag, by, 0.2, [0, 0, 0.045], { color: '#10251c', weight: 700 });
     solid(tag, box(word.wide + 0.2, 0.32, 0.05, 0.09), lamp(AGENT, 0.7), [0, 0, 0], false);
     return (clock) => {
       robot({ x: -3.25, y: -0.5, z: 1.9, dx: 0, dy: 0, there: 1, looks: -0.8, lost: 0, t: 0 }, clock * 0.6);

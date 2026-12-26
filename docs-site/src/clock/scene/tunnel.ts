@@ -5,7 +5,7 @@ import { rng, win } from '../../film/math.ts';
 import { AXIS, DEEP } from '../plan.ts';
 import { theBoot } from './snow.ts';
 
-/** Where the last watch hangs, and a little more. */
+/** Where the last frame hangs, and a little more. */
 const END = -205;
 
 /** A spiral that goes on for ever: two lines with sixty short ones between them in each turn, and ten prints beside them, as on the large dial. */
@@ -29,10 +29,10 @@ void main() {
   vec2 at = vec2(-cell / 10. * 6.2831853 * K, f - .62 - (mod(one, 2.) - .5) * .13) / vec2(.36, .225) + .5;
   vec4 b = texture2D(boot, vec2(at.x, mod(one, 2.) > .5 ? 1. - at.y : at.y));
   float print = smoothstep(.52, .82, b.b) * step(abs(at.x - .5), .49) * step(abs(at.y - .5), .49);
-  vec3 night = mix(vec3(.012, .022, .115), vec3(.035, .075, .33), exp(-th * 2.1)), dusk = mix(vec3(.040, .014, .095), vec3(.33, .115, .27), exp(-th * 2.1));
+  vec3 night = mix(vec3(.030, .014, .006), vec3(.27, .135, .050), exp(-th * 2.1)), dusk = mix(vec3(.036, .008, .006), vec3(.31, .075, .035), exp(-th * 2.1));
   vec3 c = mix(night, dusk, eve);
-  c += mix(vec3(.16, .26, .8), vec3(1., .46, .24), eve) * exp(-th * 7.5) * .46;
-  c = mix(c, vec3(.20, .21, .37), mist * .8 * (1. - smoothstep(.2, 1.5, th) * .6));
+  c += mix(vec3(1., .66, .30), vec3(1., .40, .20), eve) * exp(-th * 7.5) * .46;
+  c = mix(c, vec3(.30, .235, .17), mist * .8 * (1. - smoothstep(.2, 1.5, th) * .6));
   float rim = smoothstep(.10, .5, th) * (1. - smoothstep(1.0, 1.9, th) * .6);
   c += mix(vec3(1., .70, .30), vec3(1., .62, .40), eve) * (track * .32 + print * .26) * fades * rim * much * (1. - mist * .75);
   gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) / 160., 1.);
@@ -78,7 +78,7 @@ void main() {
   to.add(all);
   return (pace, eve) => {
     uniforms.reach.value = pace * 11;
-    uniforms.warm.value.set('#cfe0ff').lerp(new Color('#ffc9a0'), eve);
+    uniforms.warm.value.set('#ffe6bd').lerp(new Color('#ffb994'), eve);
     uniforms.much.value = 0.16 + pace * 0.7;
   };
 }
@@ -88,7 +88,7 @@ export function banks(to: Object3D): (eye: number) => void {
   const [from, until] = [DEEP[6]! - 7, DEEP[5]! + 9];
   const random = rng(31);
   const all = Array.from({ length: 9 }, (_, i) => {
-    const one = put(to, new Sprite(new SpriteMaterial({ map: softly(), color: '#8f96c4', blending: NormalBlending, transparent: true, depthWrite: false, fog: false })), [(random() - 0.5) * 5, AXIS + (random() - 0.5) * 3.4, from + ((until - from) * i) / 8]);
+    const one = put(to, new Sprite(new SpriteMaterial({ map: softly(), color: '#b89c7e', blending: NormalBlending, transparent: true, depthWrite: false, fog: false })), [(random() - 0.5) * 5, AXIS + (random() - 0.5) * 3.4, from + ((until - from) * i) / 8]);
     one.scale.set(15 + random() * 8, 9 + random() * 5, 1);
     one.renderOrder = 3;
     return one;

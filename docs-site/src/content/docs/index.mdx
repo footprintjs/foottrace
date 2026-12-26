@@ -13,10 +13,12 @@ import '../../styles/wide-page.css';
 import '../../night/night.css';
 import Film from '../../clock/Film.astro';
 import Turn from '../../clock/Turn.astro';
+import Detective from '../../detective/Detective.astro';
+import Sides from '../../detective/Sides.astro';
 import Asks from '../../night/Asks.astro';
 import First from '../../night/First.astro';
 import Ways from '../../night/Ways.astro';
-import BigDial from '../../watch/BigDial.astro';
+import BigDial from '../../parts/BigDial.astro';
 import { agrees } from '../../snow/story.ts';
 
 {agrees()}
@@ -24,6 +26,8 @@ import { agrees } from '../../snow/story.ts';
 <div class="not-content"><Film /></div>
 <div class="not-content" data-night data-wide-page>
   <Turn />
+  <Detective />
+  <Sides />
   <BigDial at={9} />
   <Ways />
   <BigDial at={6} />

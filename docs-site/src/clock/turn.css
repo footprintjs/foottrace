@@ -1,4 +1,4 @@
-/* The watch that a reader turns. One number says where its hand is, and all that moves is worked out from it. */
+/* The clock that a reader turns. One number says where its hand is, and all that moves is worked out from it. */
 @property --at {
   syntax: '<number>';
   inherits: true;
@@ -10,44 +10,52 @@
 }
 [data-night] > .turn {
   --at: 10;
+  --lamp: 28% 58%; /* the middle of the light in the mist */
   position: relative;
   isolation: isolate;
   width: auto;
   padding-inline: max(24px, 50% - 660px);
   padding-bottom: clamp(3.5rem, 10vh, 6.5rem);
+  border-top: 14px solid;
+  border-image: linear-gradient(#050a16 0 1px, #d9d3c6 1px 3px, #aaa396 3px 7px, #6f6a62 7px 8px, #bdb6a8 8px 11px, #3b3a3c 11px 12px, #d8a04a 12px 13px, #050a16 13px) 14 0 0 / 14px 0 0;
   transition: --at 0.75s cubic-bezier(0.35, 1.25, 0.5, 1);
 }
-/* The night of the program, and over it the evening in the app. Above it is the snow of the film, and below it the night of the page. */
+/* The night around the tower, with the light of its dial in the mist: blue in the program, and red in the evening of the app. Above it is the snow of the film, so it begins with a ledge of stone. Below it the page goes on. */
 .turn::before,
 .turn::after {
   position: absolute;
   z-index: -2;
   inset: 0;
-  background: linear-gradient(#5d5aa0, transparent 15rem), radial-gradient(60rem 44rem at 28% 56%, #1b2f86, transparent 72%), linear-gradient(#0b1440, #070d2b);
+  background: radial-gradient(44rem 42rem at var(--lamp), #465a92, #243565 46%, transparent 80%), linear-gradient(#16233f, var(--night));
   mask: linear-gradient(#000 calc(100% - 18rem), transparent);
   content: '';
 }
 .turn::after {
   z-index: -1;
-  background: linear-gradient(#7f5a96, transparent 15rem), radial-gradient(60rem 44rem at 28% 56%, #7a2f62, transparent 72%), linear-gradient(#2a0f33, #170818);
+  background: radial-gradient(44rem 42rem at var(--lamp), #a0605f, #5f3557 46%, transparent 80%), linear-gradient(#2f2144, var(--night));
   opacity: 0;
   transition: opacity 0.7s;
+}
+.turn > header {
+  position: relative;
 }
 .turn:has(:is(#step-1, #step-2, #step-3, #step-4, #step-5):checked)::after {
   opacity: 1;
 }
 .turn .both {
   display: grid;
-  grid-template-columns: minmax(0, clamp(18rem, (100svh - 17rem) * 0.8, 29rem)) minmax(0, 36rem);
+  --tall: clamp(24rem, 100svh - 9rem, 46rem);
+  grid-template-columns: auto minmax(0, 36rem);
   gap: clamp(2rem, 6vw, 6rem);
   align-items: center;
   justify-content: center;
 }
 
-/* ---- The watch. */
-.turn .watch {
+/* ---- The clock. */
+.turn .old {
   position: relative;
-  aspect-ratio: 1040 / 1300;
+  aspect-ratio: var(--wide) / var(--high);
+  height: var(--tall);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -63,36 +71,42 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.turn .watch picture {
+.turn .old > div:not(.hand),
+.turn .old picture {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.turn .watch img {
+.turn .old img {
   display: block;
   width: 100%;
   height: 100%;
 }
-.turn .metal {
-  filter: drop-shadow(0 2.2rem 1.6rem rgb(2 4 20 / 0.6));
+/* It hangs in the middle of the dial, and is seen through its window. Between two steps it swings out, and at a step it hangs still. */
+.turn .pendulum {
+  clip-path: inset(var(--window) round 50% 50% 0 0 / 38% 38% 0 0);
+}
+.turn .pendulum picture {
+  transform-origin: 50% var(--middle);
+  rotate: calc(sin(var(--at) * 180deg) * 5deg);
 }
 /* The picture with light in all marks is cut to the one that the hand points at. */
 .turn .marks {
-  mask: conic-gradient(from calc(var(--at) * 36deg - 18deg) at 50% 60%, transparent, #000 5deg 31deg, transparent 36deg);
+  mask: conic-gradient(from calc(var(--at) * 36deg - 18deg) at 50% var(--middle), transparent, #000 5deg 31deg, transparent 36deg);
 }
 .turn .mark {
   position: absolute;
-  width: 17%;
+  width: 14.5%;
   aspect-ratio: 1;
   border-radius: 50%;
   cursor: pointer;
   translate: -50% -50%;
 }
 .turn .mark:hover {
-  background: radial-gradient(rgb(255 194 71 / 0.34), transparent 70%);
+  background: radial-gradient(rgb(214 92 26 / 0.3), transparent 70%);
 }
 .turn .mark:has(:focus-visible) {
-  outline: 3px solid var(--gold);
+  outline: 3px solid #a8330c;
 }
 .turn .mark input {
   position: absolute;
@@ -105,9 +119,9 @@
 }
 .turn .hand {
   position: absolute;
-  top: 60%;
+  top: var(--middle);
   left: 50%;
-  width: 63.46%;
+  width: var(--hand);
   aspect-ratio: 1;
   translate: -50% -50%;
   rotate: calc(var(--at) * 36deg);
@@ -132,9 +146,18 @@
 .turn[data-pulled] [data-grip] {
   cursor: grabbing;
 }
-/* The hand shows two times that it can go back. */
+/* The hand shows two times that it can go back, and the pendulum goes with it. */
 .turn[data-shows] .hand picture {
   animation: invites 2.2s 0.6s ease-in-out 2;
+}
+.turn[data-shows] .pendulum img {
+  transform-origin: 50% var(--middle);
+  animation: swings-here 2.2s 0.6s ease-in-out 3;
+}
+@keyframes swings-here {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: 5deg; }
+  75% { rotate: -5deg; }
 }
 @keyframes invites {
   0%, 26%, 100% { rotate: 0deg; }
@@ -143,7 +166,7 @@
   80% { rotate: -9deg; }
 }
 
-/* ---- The board: where the time stands, and what was true then. All steps lie on top of each other, so that nothing moves when one takes the place of another. */
+/* ---- The board says where the time stands, and the paper below it what was true then. All steps lie on top of each other, so that nothing moves when one takes the place of another. */
 .turn [data-no] {
   opacity: 0;
   visibility: hidden;
@@ -154,6 +177,10 @@
 }
 .turn .stack > * {
   grid-area: 1 / 1;
+}
+.turn .paper {
+  margin-top: 1.1rem;
+  padding: clamp(1.4rem, 3vw, 2.1rem) clamp(1.35rem, 3vw, 2.2rem) clamp(1.5rem, 3vw, 2.2rem);
 }
 .turn .where {
   display: flex;
@@ -197,12 +224,11 @@
   text-align: right;
 }
 [data-night] .turn article > h3 {
-  margin-top: 1.6rem;
   font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.5rem);
 }
 .turn article > p {
   margin-top: 0.5rem;
-  color: #dfe5fb;
+  color: var(--soft);
 }
 .turn table {
   width: 100%;
@@ -232,7 +258,7 @@
   font: 500 0.95em var(--sl-font-mono);
 }
 .turn td {
-  color: #fff;
+  color: var(--ink);
 }
 .turn td:nth-child(2) {
   font: 600 1em var(--sl-font-mono);
@@ -250,7 +276,8 @@
   font-size: 0.95em;
 }
 .turn .none td {
-  color: rgb(189 200 238 / 0.65);
+  color: var(--soft);
+  opacity: 0.8;
 }
 .turn .fresh :is(th, td) {
   color: var(--gold);
@@ -259,7 +286,7 @@
 .turn td label {
   display: inline-block;
   padding-block: 0.5rem;
-  color: #fff;
+  color: var(--ink);
   text-decoration: underline 1px;
   text-underline-offset: 0.22em;
   cursor: pointer;
@@ -273,7 +300,7 @@
   border-top: 1px solid var(--hair);
 }
 .turn .why b {
-  color: #fff;
+  color: var(--ink);
 }
 .turn .why label {
   margin: 0.35rem 0 0.4rem 0.35rem;
@@ -281,7 +308,7 @@
 [data-night] .turn article > code {
   display: block;
   margin-top: 0.9rem;
-  color: var(--lit-soft);
+  color: var(--soft);
   font-size: 0.95rem;
 }
 /* Without :has() the board stays where it is: at now. */
@@ -298,8 +325,11 @@
     justify-items: center;
   }
   /* The hand and what it says are seen together. */
-  .turn .watch {
-    width: clamp(15.5rem, (100svh - 25rem) * 0.8, 24rem);
+  .turn .both {
+    --tall: clamp(21rem, 100svh - 23.5rem, 38rem);
+  }
+  [data-night] > .turn {
+    --lamp: 50% 32rem;
   }
   .turn .board {
     width: min(100%, 36rem);
@@ -317,14 +347,24 @@
   .turn .where > div {
     padding: 0.4rem 0.9rem 0.45rem;
   }
-  [data-night] .turn article > h3 {
-    margin-top: 1.1rem;
-  }
   .turn table {
     margin-top: 0.7rem;
   }
   .turn td:last-child {
     width: 6.7rem;
+  }
+}
+/* A small phone: the room goes to the values, so that no word is cut in two. */
+@media (max-width: 23rem) {
+  .turn .paper {
+    padding-inline: 0.8rem;
+  }
+  .turn td {
+    padding-right: 0.5rem;
+  }
+  .turn td:last-child {
+    width: 4.7rem;
+    padding-right: 0;
   }
 }
 @media (max-width: 22rem) {
@@ -338,7 +378,8 @@
   .turn [data-no] {
     transition: none;
   }
-  .turn .hand picture {
+  .turn .hand picture,
+  .turn .pendulum img {
     animation: none !important;
   }
 }

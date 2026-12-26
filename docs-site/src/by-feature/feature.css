@@ -44,7 +44,7 @@
   display: block;
   width: 100%;
   max-width: 640px;
-  fill: color-mix(in oklab, var(--ground) 45%, #fff);
+  fill: color-mix(in oklab, var(--ground) 45%, #fff0d6);
 }
 .feature > header > div:last-child {
   position: relative;
@@ -56,12 +56,12 @@
 }
 .feature > header p {
   max-width: 54ch;
-  color: rgb(255 255 255 / 0.86);
+  color: color-mix(in srgb, var(--ink) 86%, transparent);
   font-size: 1.1rem;
   text-wrap: pretty;
 }
 .feature > header .crumb {
-  color: rgb(255 255 255 / 0.8);
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
   font-size: 0.86rem;
 }
 .feature .crumb a {
@@ -70,13 +70,13 @@
 }
 .feature > header .title {
   margin: 0.25rem 0 0.6rem;
-  color: #fff;
+  color: var(--ink);
   font: 400 clamp(2.3rem, 7vw, 3.3rem)/1.05 var(--letters);
   text-wrap: balance;
 }
 .feature h2 {
   margin: 2.6rem 0 1rem;
-  color: #fff;
+  color: var(--ink);
   font: 400 1.7rem/1.2 var(--letters);
 }
 /* the tile of the Features page: the same colour, but mostly night */
@@ -86,14 +86,14 @@
   background: linear-gradient(color-mix(in oklab, var(--ground) 32%, var(--night)), color-mix(in oklab, var(--ground) 16%, var(--night)));
 }
 .feature .card :is(p, dd) {
-  color: rgb(255 255 255 / 0.82);
+  color: color-mix(in srgb, var(--ink) 82%, transparent);
   font-size: 0.98rem;
 }
 .feature .card :is(p, dd) code {
   padding: 0.05em 0.3em;
   border-radius: 4px;
   background: rgb(0 0 0 / 0.3);
-  color: #fff;
+  color: var(--ink);
 }
 .feature .card h3 {
   margin-bottom: 0.35rem;
@@ -122,12 +122,12 @@
   gap: 0 0.7rem;
 }
 .feature dt :is(a, span) {
-  color: #fff;
+  color: var(--ink);
   font: 600 0.98rem/1.5 var(--sl-font-mono);
   text-decoration: none;
 }
 .feature dt i {
-  color: rgb(255 255 255 / 0.62);
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
   font: 400 0.8rem/1.5 var(--sl-font-mono);
 }
 .feature dt b {
@@ -155,7 +155,7 @@
 }
 .feature .card .small {
   margin-top: 0.7rem;
-  color: rgb(255 255 255 / 0.68);
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
   font-size: 0.86rem;
 }
 .feature .card .small a {
@@ -164,16 +164,16 @@
 
 .feature .astro-code {
   --astro-code-background: transparent;
-  --astro-code-foreground: #f2f5ff;
-  --astro-code-token-constant: #fff;
+  --astro-code-foreground: #e6eaf4;
+  --astro-code-token-constant: #f3f5fb;
   --astro-code-token-string: #ffd27a;
   --astro-code-token-string-expression: #ffd27a;
-  --astro-code-token-comment: rgb(255 255 255 / 0.62);
-  --astro-code-token-keyword: #b9c8f5;
-  --astro-code-token-parameter: #fff;
-  --astro-code-token-function: #fff;
-  --astro-code-token-punctuation: #fff;
-  --astro-code-token-link: #b9c8f5;
+  --astro-code-token-comment: color-mix(in srgb, var(--ink) 62%, transparent);
+  --astro-code-token-keyword: #9dbcf5;
+  --astro-code-token-parameter: #f3f5fb;
+  --astro-code-token-function: #f3f5fb;
+  --astro-code-token-punctuation: #f3f5fb;
+  --astro-code-token-link: #9dbcf5;
   padding: 1.5rem 1.25rem;
   background: var(--screws), var(--plate) !important; /* its own style is on the element */
   font: 400 0.8rem/1.65 var(--sl-font-mono);
@@ -203,7 +203,7 @@
   padding-bottom: 0.7rem;
 }
 .feature .scale a {
-  color: #fff;
+  color: var(--ink);
   text-underline-offset: 0.2em;
 }
 .feature .chips {

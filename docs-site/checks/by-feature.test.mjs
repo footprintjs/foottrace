@@ -8,7 +8,7 @@ import { load } from './load.mjs';
 
 const inside = (path) => fileURLToPath(new URL(`../src/${path}`, import.meta.url));
 const samples = globSync('*.ts', { cwd: inside('by-feature/samples') }).map((file) => file.replace('.ts', '')).sort();
-const [{ FEATURES, hrefOf, shotOf, groundOf }, { featuresIn }, { onRequest }, { reference: made, DOORS }, { region }, ran] = await Promise.all([
+const [{ FEATURES, hrefOf }, { featuresIn }, { onRequest }, { reference: made, DOORS }, { region }, ran] = await Promise.all([
   ...['by-feature/list.ts', 'by-feature/menu.ts', 'by-feature/guides.ts', 'reference.ts', 'code.ts'].map((path) => load(`src/${path}`)),
   Promise.all(samples.map(async (name) => [name, (await load(`src/by-feature/samples/${name}.ts`)).answer])),
 ]);
@@ -140,22 +140,21 @@ test('a feature has a name of its own, and its address is that name', () => {
   for (const { slug, name } of FEATURES) assert.equal(slug, name.toLowerCase().replaceAll(' ', '-'));
 });
 
-test('the menu has every feature once, with its colour', () => {
+test('the menu has every feature once, and marks those that ask why', () => {
   const groups = [...new Set(FEATURES.map(({ group }) => group))];
   const items = groups.flatMap(featuresIn);
   assert.deepEqual(items.map(({ label, link }) => [label, link]), FEATURES.map(({ name, slug }) => [name, `/features/${slug}/`]));
-  items.forEach(({ attrs }, i) => assert.ok(attrs.style.includes(groundOf(FEATURES[i]))));
-  assert.equal(new Set(FEATURES.map(groundOf)).size, FEATURES.length);
+  assert.deepEqual(items.map(({ attrs }) => 'data-why' in attrs), FEATURES.map(({ why }) => why === true));
   const config = readFileSync(inside('../astro.config.mjs'), 'utf8');
   assert.ok(config.includes(`[${groups.map((one) => `'${one}'`).join(', ')}].map((group) => ({ label: group, items: featuresIn(group) }))`), 'The menu in astro.config.mjs has other groups');
 });
 
 test('the home page and the page Features have each feature with a picture, and its words', async () => {
   const { CAN } = await load('src/night/can.ts');
-  assert.deepEqual(CAN.map(({ href }) => href).sort(), FEATURES.filter(shotOf).map(hrefOf).sort());
-  for (const { href, name, what } of CAN) {
+  assert.deepEqual(CAN.map(({ href }) => href).sort(), FEATURES.filter(({ look }) => look).map(hrefOf).sort());
+  for (const { href, name, what, why } of CAN) {
     const feature = FEATURES.find((one) => hrefOf(one) === href);
-    assert.ok(name.startsWith(feature.name) && what.startsWith(feature.what), name);
+    assert.ok(name.startsWith(feature.name) && what.startsWith(feature.what) && why === (feature.why ?? false), name);
   }
 });
 

@@ -1,0 +1,268 @@
+/* The street of the detective, and the case file beside it. What the parts look like in this world: noir.css. */
+[data-night] > .detective {
+  width: auto;
+  padding: 0;
+  background: var(--night);
+}
+.detective > :is(header, .both) {
+  padding-inline: max(24px, 50% - 660px);
+}
+[data-night] .detective > header {
+  margin-bottom: clamp(1.5rem, 4vh, 2.6rem);
+  padding-top: clamp(2.6rem, 8vh, 5rem);
+}
+.detective .both {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 3vw, 2.75rem);
+  align-items: center;
+  padding-bottom: clamp(2.6rem, 8vh, 5rem);
+}
+
+/* ---- The street. The glass holds the same picture with the light in the prints. As long as there is no lens, it lies over all of it. */
+.street {
+  --x: 0.82;
+  --y: 0.17;
+  --larger: 1.45;
+  --lens: 40cqw;
+  --high: calc(100cqw / 1.5);
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #000;
+}
+.street::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--night), transparent 9%, transparent 91%, var(--night)), linear-gradient(90deg, var(--night), transparent 6%, transparent 94%, var(--night));
+  content: '';
+  pointer-events: none;
+}
+.street :is(.dark, .glass, .glass picture) {
+  position: absolute;
+  inset: 0;
+}
+.street img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.detective:not([data-live]) .dark {
+  display: none;
+}
+/* In the picture of the lens, the middle of its glass is at 38.33 % from the left and from the top, and the glass is 64.4 % wide. */
+.detective[data-live] :is(.lens, .glass) {
+  position: absolute;
+  z-index: 1;
+  inset: auto;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+}
+.detective .lens {
+  width: var(--lens);
+  aspect-ratio: 1;
+  translate: -38.33% -38.33%;
+  cursor: grab;
+  touch-action: none;
+}
+.detective .lens:active {
+  cursor: grabbing;
+}
+.detective[data-live] .glass {
+  --wide: calc(var(--lens) * 0.644);
+  width: var(--wide);
+  height: var(--wide);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #000;
+  translate: -50% -50%;
+}
+.detective[data-live] .glass picture {
+  inset: auto;
+  width: calc(100cqw * var(--larger));
+  height: auto;
+  left: calc(var(--wide) / 2 - var(--x) * 100cqw * var(--larger));
+  top: calc(var(--wide) / 2 - var(--y) * var(--high) * var(--larger));
+  aspect-ratio: 3 / 2;
+}
+.glass::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(60% 34% at 32% 14%, rgb(255 255 255 / 0.3), transparent 70%);
+  box-shadow: inset 0 0 1.6rem rgb(0 0 0 / 0.7);
+  content: '';
+}
+.detective:not([data-live]) .glass::after {
+  display: none;
+}
+
+/* ---- Below the picture: what is found, as the words of a film, and what to press. */
+.subtitle {
+  display: grid;
+  place-content: center;
+  min-height: 3.4em;
+  text-align: center;
+  text-wrap: balance;
+}
+[data-night] .subtitle {
+  font: 400 1.12rem/1.5 var(--typed);
+}
+.detective:not([data-live]) .subtitle {
+  display: none;
+}
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+[data-night] .asks {
+  margin-top: 0.9rem;
+}
+.asks[hidden] {
+  display: none;
+}
+
+/* ---- The case file. What is not found yet has its room already, so nothing moves when it comes. */
+.detective .case {
+  padding: 1.35rem 1.4rem 1rem;
+}
+[data-night] .detective .case h3 {
+  padding-bottom: 0.7rem;
+  border-bottom: 2px solid;
+  font: 400 1.28rem/1.3 var(--typed);
+}
+.detective .case li {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  gap: 0 0.9rem;
+  padding: 0.75rem 0;
+}
+.detective .case li + li {
+  border-top: 1px dashed var(--hair);
+}
+.detective .foot {
+  width: 100%;
+  fill: #a3a39e;
+  transition: fill 0.4s;
+}
+.detective li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  transition: opacity 0.4s;
+}
+.detective li p {
+  font-family: var(--typed);
+  line-height: 1.4;
+}
+.detective li code {
+  width: 100%;
+  color: var(--soft);
+  font: 500 0.78rem/1.45 var(--sl-font-mono);
+  overflow-wrap: anywhere;
+}
+/* the way to the other world: a small dial */
+.detective li label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.2rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.detective li label::before {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-right: 0.45rem;
+  background: url('../parts/small-dial.svg') center / contain no-repeat;
+  content: '';
+}
+.detective li label:hover {
+  text-decoration-thickness: 2px;
+}
+/* found: its print is green, and its words are there */
+.detective:not([data-live]) li .foot,
+.detective .found .foot {
+  fill: var(--found-ink);
+}
+.detective[data-live] li:not(.found) > div {
+  opacity: 0;
+}
+.detective[data-live] li:not(.found) label {
+  visibility: hidden;
+}
+.detective[data-live] li:not(.found)::after {
+  position: absolute;
+  top: 1.25rem;
+  left: 2.3rem;
+  width: 2.2rem;
+  height: 0.32rem;
+  background: radial-gradient(circle, #8a8a85 0 0.14rem, transparent 0.16rem) 0 0 / 0.8rem 100%;
+  content: '';
+}
+.detective li[data-here] p {
+  text-decoration: underline;
+  text-decoration-color: var(--found-ink);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 999px) {
+  .detective .both {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .detective :is(.scene, .case) {
+    width: min(100%, 38rem);
+  }
+  .detective li label {
+    order: 1; /* below its line */
+  }
+  .detective li :is(p, label) {
+    width: 100%;
+  }
+}
+@media (max-width: 999px) and (orientation: portrait), (max-width: 999px) and (min-height: 600.02px) {
+  .street {
+    --lens: 56cqw;
+    --high: calc(100cqw * 1.25);
+    aspect-ratio: 4 / 5;
+  }
+  .detective[data-live] .glass picture {
+    aspect-ratio: 4 / 5;
+  }
+}
+/* A turned phone: all of the street fits below the header. */
+@media (max-width: 999px) and (orientation: landscape) and (max-height: 600px) {
+  .detective .street {
+    width: min(100%, (100svh - 4.5rem) * 1.5);
+    margin-inline: auto;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .detective .street {
+    width: 100vw;
+    margin-inline: -16px;
+  }
+}
+@media (max-width: 700px) {
+  .detective > :is(header, .both) {
+    padding-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detective li > div,
+  .detective .foot {
+    transition: none !important;
+  }
+}

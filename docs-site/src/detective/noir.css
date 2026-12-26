@@ -1,0 +1,141 @@
+/*
+ * The other world of the site: an old detective film. A part of a page that asks "why did this happen?" has the class `noir`, and
+ * a whole page says so in its head. In it the same parts as everywhere (../parts/parts.css) are in black and white, with hard
+ * edges, and only what the question found is green.
+ */
+.noir,
+:root:has(meta[name='look'][content='noir']) {
+  --night: #050506;
+  --ink: #f2f2f0;
+  --soft: #c6c6c1;
+  --gold: #f2f2f0;
+  --hair: rgb(242 242 240 / 0.3);
+  --found: #25c878; /* on black */
+  --found-ink: #0c7a41; /* on paper */
+  --typed: 'Special Elite', 'American Typewriter', 'Courier New', monospace;
+
+  --brass: #f2f2f0;
+  --brass-line: #b9b9b4;
+  --lit: var(--found);
+  --lit-soft: #a9c4b6;
+  --glow: none;
+  --metal: linear-gradient(#f2f2f0, #f2f2f0);
+  --on-brass: #050506;
+  --enamel: linear-gradient(#f2f2f0, #f2f2f0);
+  --on-enamel: #050506;
+  --panel: linear-gradient(#101012, #101012);
+  --on-panel: #f2f2f0;
+  --under: #6e6e6b;
+  --plate: linear-gradient(#131315, #0c0c0d);
+  --screws: linear-gradient(transparent, transparent);
+  --tick: rgb(242 242 240 / 0.4);
+  --mark: #f2f2f0;
+  --hand: linear-gradient(var(--found) 50%, #128a4f 50%);
+  color: var(--ink);
+}
+:root:has(meta[name='look'][content='noir']) {
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #f2f2f0;
+  --sl-color-gray-2: #d2d2cd;
+  --sl-color-gray-3: #a9a9a4;
+  --sl-color-gray-4: #7d7d79;
+  --sl-color-gray-5: #434345;
+  --sl-color-gray-6: #1e1e20;
+  --sl-color-gray-7: #121213;
+  --sl-color-black: #050506;
+  --sl-color-accent-low: #2a2a2c;
+  --sl-color-accent: #b9b9b4;
+  --sl-color-accent-high: #f2f2f0;
+  --sl-color-text: #dededa;
+  --sl-color-text-invert: #050506;
+  --sl-color-bg: #050506;
+  --sl-color-bg-nav: #050506;
+  --sl-color-bg-sidebar: #050506;
+  --sl-color-bg-inline-code: #1e1e20;
+  --sl-color-bg-accent: #f2f2f0;
+  --sl-color-hairline-light: #2a2a2c;
+  --sl-color-backdrop-overlay: rgb(0 0 0 / 0.72);
+}
+
+/* ---- The edge of a film: a strip of its own, or above a picture. */
+.reel,
+:is(.tile, .panel, .answer).noir::before,
+:root:has(meta[name='look'][content='noir']) .feature > header::before {
+  display: block;
+  grid-column: 1 / -1;
+  height: 26px;
+  content: '';
+  background: radial-gradient(circle, transparent, transparent), repeating-linear-gradient(90deg, transparent 0 11px, #e9e9e6 11px 25px, transparent 25px 36px) 50% 7px / 36px 12px repeat-x var(--night);
+}
+
+/* ---- What a hand can press: a label with a hard shadow. */
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.crown, .key, .pagination-links a) {
+  --high: 5px;
+  --side: 0.2rem;
+  border: 2px solid #f2f2f0;
+  border-radius: 0;
+  box-shadow: var(--high) var(--high) 0 var(--under);
+  text-shadow: none;
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.crown:not(.quiet), .pagination-links a[rel='next']) {
+  background: var(--enamel);
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.crown, .key, .pagination-links a):active,
+:is(.noir, :root:has(meta[name='look'][content='noir'])) .key:is([aria-current], :has(:checked)) {
+  --high: 2px;
+  translate: 3px 3px;
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) .push {
+  box-shadow: 0 var(--high) var(--under);
+}
+
+/* ---- What is read: a sheet from the file. A frame is a plain line, and the shadow is hard. */
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.case, .feature .card, .ref-doors li) {
+  border-radius: 0;
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.case, .feature .card, .ref-doors li)::after {
+  border: 2px solid #f2f2f0;
+  border-image: none;
+}
+.noir.paper,
+.noir .paper {
+  --ink: #121212;
+  --soft: #474743;
+  --gold: #121212;
+  --hair: #8d8d88;
+  background: linear-gradient(#ecebe6, #e2e1db);
+  box-shadow: 9px 9px 0 #2b2b2d;
+}
+.noir .paper::after {
+  display: none;
+}
+
+/* ---- What is on every page has no colour in this film. */
+:is(.noir, :root:has(meta[name='look'][content='noir'])) .opens::before,
+:root:has(meta[name='look'][content='noir']) :is(.logo, .sl-menu-button, .pendulum) {
+  filter: grayscale(1) contrast(1.15);
+}
+
+/* ---- What was true, and code. */
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.lit, .plate, .expressive-code .frame pre) {
+  border-radius: 0;
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.lit, .expressive-code .frame.is-terminal pre) {
+  background: #050506;
+  box-shadow: none;
+}
+:is(.noir, :root:has(meta[name='look'][content='noir'])) .plate {
+  outline: 0;
+}
+:root:has(meta[name='look'][content='noir']) .feature .astro-code {
+  --astro-code-foreground: #e4e4e0;
+  --astro-code-token-constant: #ffffff;
+  --astro-code-token-string: #ffffff;
+  --astro-code-token-string-expression: #ffffff;
+  --astro-code-token-comment: #9a9a95;
+  --astro-code-token-keyword: #b4b4af;
+  --astro-code-token-parameter: #e4e4e0;
+  --astro-code-token-function: #ffffff;
+  --astro-code-token-punctuation: #b4b4af;
+  --astro-code-token-link: #b4b4af;
+}

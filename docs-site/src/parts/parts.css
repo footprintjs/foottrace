@@ -1,0 +1,295 @@
+/* The parts of the clock tower. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
+:root {
+  --brass: #d8993f;
+  --brass-line: #b27a2c;
+  --on-brass: #1c1503;
+  --lit: #ffb52e; /* figures with a light behind them */
+  --lit-soft: #a9b6d3;
+  --glow: 0 0 0.7em rgb(255 150 20 / 0.6);
+  --letters: 'Abril Fatface', 'Letters while loading', 'Other letters while loading', Georgia, serif;
+
+  --metal: linear-gradient(#ffe7ad, #f8c866 24%, #e7a842 62%, #c5842c 88%, #94601d);
+  --enamel: linear-gradient(#2f5cae, #234a94);
+  --on-enamel: #ffffff;
+  --rim: url('./rim.svg') 90 / 30px stretch;
+  --rim-fine: url('./rim-fine.svg') 90 / 30px stretch;
+  --screws: url('./screw.svg') 8px 8px / 10px no-repeat, url('./screw-other.svg') right 8px top 8px / 10px no-repeat, url('./screw-other.svg') 8px calc(100% - 8px) / 10px no-repeat, url('./screw.svg') right 8px bottom 8px / 10px no-repeat;
+
+  --panel: linear-gradient(#22345f, #1a2a4f);
+  --on-panel: #f3f5fb;
+  --under: #060b17; /* the side of a button, below it */
+  --plate: linear-gradient(#101a32, #0b1427);
+  --tick: rgb(150 170 212 / 0.55);
+  --mark: var(--brass);
+  --hand: linear-gradient(#ffe9b8 50%, #c5842c 50%);
+}
+/* By day the quiet parts are of pale stone. */
+:root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) {
+  --panel: linear-gradient(#fdfcf9, #e9e6de);
+  --on-panel: #14213f;
+  --under: #a7a294;
+  --plate: linear-gradient(#fdfcfa, #f1efe9);
+  --tick: rgb(52 74 122 / 0.36);
+  --mark: #2f4f8f;
+  --hand: linear-gradient(#b8501c 50%, #7a2f08 50%);
+}
+
+/* ---- The case: a box. Its frame of stone lies over what is in it, so it takes no room. */
+.case,
+.feature .card,
+.ref-doors li {
+  position: relative;
+  border-radius: 4px;
+}
+.case::after,
+.feature .card::after,
+.ref-doors li::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 30px solid transparent;
+  border-image: var(--rim);
+  content: '';
+  pointer-events: none;
+}
+.case.fine::after,
+.feature .card::after,
+.ref-doors li::after {
+  border-image: var(--rim-fine);
+}
+
+/* ---- The paper: words to read, in blue ink, by night too. */
+.paper {
+  --ink: #14213f;
+  --soft: #4a5672;
+  --gold: #a8330c;
+  --hair: rgb(52 74 122 / 0.34);
+  background: radial-gradient(120% 90% at 50% 35%, #fdfaf2, #e9e4d8);
+  color: var(--ink);
+}
+
+/* ---- The crown: a button. Blue enamel that brass holds at both ends. It goes in when it is pressed. */
+.crown,
+.pagination-links a {
+  --side: 0.6rem;
+  --high: 3px;
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.25rem calc(var(--side) + 0.85rem) 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background:
+    linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(8 16 38 / 0.85) 0 calc(var(--side) + 0.5px), transparent 0 calc(100% - var(--side) - 0.5px), rgb(8 16 38 / 0.85) 0 calc(100% - var(--side) + 1px), transparent 0),
+    var(--metal) left / var(--side) 100% no-repeat,
+    var(--metal) right / var(--side) 100% no-repeat,
+    var(--enamel);
+  background-origin: border-box;
+  box-shadow: inset 0 1px rgb(255 240 205 / 0.6), inset 0 -1px rgb(6 12 30 / 0.7), 0 var(--high) #12264f, 0 calc(var(--high) + 1px) #050a16, 0 calc(var(--high) * 3 + 1px) 1rem rgb(4 8 18 / 0.36);
+  color: var(--on-enamel);
+  font: 650 1rem/1.2 var(--sl-font);
+  text-align: center;
+  text-decoration: none;
+  text-shadow: 0 1px 1px rgb(8 16 38 / 0.7);
+  cursor: pointer;
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+/* One that is not the first thing to press: quieter, and only a thin line of brass around it. */
+.crown.quiet,
+.pagination-links a[rel='prev'] {
+  background: var(--panel);
+  background-origin: border-box;
+  box-shadow: inset 0 0 0 1.5px var(--brass-line), inset 0 0 0 2.5px rgb(6 12 30 / 0.22), 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(5 10 22 / 0.8), 0 calc(var(--high) * 3 + 1px) 1rem rgb(4 8 18 / 0.24);
+  color: var(--on-panel);
+  text-shadow: none;
+}
+.crown.small {
+  min-height: 2.5rem;
+  font-size: 0.95rem;
+}
+
+/* ---- The pusher: a small round knob of brass that stops what moves. While all stands still, it stays in. */
+.push {
+  --high: 2px;
+  display: grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--metal);
+  box-shadow: inset 0 1px #fff6da, inset 0 -1px #6d4108, 0 var(--high) #6b420e, 0 calc(var(--high) + 1px) #050a16;
+  color: var(--on-brass);
+  cursor: pointer;
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+/* A thumb needs more room than that. */
+.push::after {
+  position: absolute;
+  inset: -0.5rem -0.2rem;
+  content: '';
+}
+.push::before {
+  width: 0.62rem;
+  height: 0.7rem;
+  background: currentcolor;
+  clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%);
+  content: '';
+}
+.push[aria-pressed='true']::before {
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+@media (forced-colors: active) {
+  .push { border: 1px solid; }
+  .push::before { background: ButtonText; forced-color-adjust: none; }
+}
+
+/* ---- The key: one of several to choose from. The chosen one is brass, and it stays in. */
+.key {
+  --high: 3px;
+  display: inline-grid;
+  position: relative;
+  place-content: center;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.95rem;
+  border: 1.5px solid var(--brass-line);
+  border-radius: 0.45rem;
+  background: var(--panel);
+  box-shadow: 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(5 10 22 / 0.8);
+  color: var(--on-panel);
+  font: 500 0.95rem/1.25 var(--sl-font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: translate 0.08s, box-shadow 0.08s;
+}
+.key:is([aria-current], :has(:checked)) {
+  background: var(--metal);
+  color: var(--on-brass);
+  font-weight: 650;
+  text-shadow: 0 1px rgb(255 243 208 / 0.6);
+}
+:is(.crown, .push, .key, .pagination-links a):hover {
+  filter: brightness(1.08);
+}
+:is(.crown, .key, .pagination-links a):active,
+.key:is([aria-current], :has(:checked)) {
+  --high: 0.5px;
+  translate: 0 2.5px;
+}
+.push:is(:active, [aria-pressed='true']) {
+  --high: 0.5px;
+  translate: 0 1.5px;
+}
+
+/* ---- The board of the time machine: what was true, in figures with a light behind them. */
+.lit,
+.expressive-code .frame.is-terminal pre {
+  border: 1.5px solid var(--brass-line);
+  border-radius: 0.3rem;
+  outline: 0;
+  background: linear-gradient(#0c1220, #060a13);
+  box-shadow: 0 0 0 3px rgb(8 14 30 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
+  color: var(--lit);
+  font-family: var(--sl-font-mono);
+}
+
+/* ---- The plate, held by four screws: code. It scrolls inside its edge, and the screws stay where they are. */
+.plate,
+.sl-markdown-content .ref-shape,
+.expressive-code .frame:not(.is-terminal) pre {
+  border: 1.5px solid var(--brass-line);
+  border-radius: 5px;
+  outline: 1px solid var(--hair);
+  outline-offset: -5px;
+  background: var(--screws), var(--plate);
+  overflow-x: auto;
+}
+.plate,
+.sl-markdown-content .ref-shape {
+  padding: 1.5rem 1.25rem;
+}
+
+/* ---- The track of the minutes: a line between two things. */
+.track {
+  height: 9px;
+  border: 0;
+  background:
+    repeating-linear-gradient(90deg, var(--mark) 0 1.5px, transparent 0 40px) 0 0 / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 8px) 0 0 / 100% 5px no-repeat;
+}
+
+/* ---- The scale: a list. Each thing has a mark, and at the one that is meant a hand points. */
+.scale > li,
+.sidebar-content ul ul a,
+.right-sidebar-panel a,
+.sl-markdown-content .ref-names li,
+.sl-markdown-content li:has(> .ref-param, > p > .ref-param) {
+  --first: 0.8em; /* the middle of its first line */
+  position: relative;
+  padding-inline-start: 1.75rem;
+  background: linear-gradient(var(--tick) 0 1px, transparent 0) 0 calc(var(--first) - 0.5px) / 6px 8px no-repeat round;
+}
+.scale > li::before,
+.sidebar-content ul ul a::before,
+.right-sidebar-panel a::before,
+.sl-markdown-content .ref-names li::before,
+.sl-markdown-content li:has(> .ref-param, > p > .ref-param)::before {
+  position: absolute;
+  top: calc(var(--first) - 5px);
+  left: 0;
+  width: 1.2rem;
+  height: 10px;
+  background: var(--mark);
+  clip-path: polygon(0 40%, 62% 40%, 62% 60%, 0 60%);
+  content: '';
+  transition: clip-path 0.2s;
+}
+:is(.scale, .ref-names ul) > li:has(> a:is(:hover, :focus-visible, [aria-current]))::before,
+:is(.sidebar-content ul ul, .right-sidebar-panel) a:is(:hover, :focus-visible, [aria-current])::before {
+  background: var(--hand);
+  clip-path: polygon(0 50%, 66% 0, 100% 50%, 66% 100%);
+}
+
+/* ---- What opens has a small dial. Its hand goes from three to six. */
+.opens {
+  list-style: none;
+}
+.opens::-webkit-details-marker {
+  display: none;
+}
+.opens::before,
+.feature summary::before {
+  display: inline-block;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-right: 0.6rem;
+  background: url('./small-dial.svg') center / contain no-repeat;
+  content: '';
+  vertical-align: -0.3rem;
+  transition: rotate 0.3s cubic-bezier(0.35, 1.6, 0.5, 1);
+}
+[open] > :is(.opens, .feature summary)::before {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crown,
+  .push,
+  .key,
+  .pagination-links a,
+  .opens::before,
+  .feature summary::before,
+  .scale > li::before,
+  .sidebar-content a::before,
+  .right-sidebar-panel a::before {
+    transition: none;
+  }
+}

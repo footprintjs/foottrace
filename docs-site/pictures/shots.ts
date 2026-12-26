@@ -9,10 +9,12 @@ import { ground, prints, snow } from '../src/snow/scene/snow.ts';
 import { board, size, type Act } from '../src/snow/scene/stage.ts';
 import { card, pole, poles, screen, sled, theSled } from '../src/snow/scene/things.ts';
 import { T } from '../src/snow/script.ts';
-import { DUSK, NIGHT, world, type World } from '../src/snow/worlds.ts';
+import { NIGHT, type World } from '../src/snow/worlds.ts';
+import { GREEN, NOIR } from './looks.ts';
 
 export interface Shot {
   readonly size: readonly [wide: number, high: number];
+  /** Its sky and its light. With `NOIR` it is black and white, for the features that ask why. The others are old photographs (looks.ts). */
   readonly world: World;
   /** The place it looks at (x, height, z), how far away it is, how high above the ground and how far around to the right (in degrees). */
   readonly eye: readonly [x: number, up: number, z: number, far: number, high: number, around: number];
@@ -20,13 +22,6 @@ export interface Shot {
   /** Puts the things there. Returns what shows a step. */
   readonly build: (to: Object3D, words: Words) => (step: number) => void;
 }
-const VIOLET = world('#1b1050', '#3a2f8f', '#b3a8ff', '#5a4cc8', 0);
-const TEAL = world('#04253a', '#0f5a6b', '#8fe0ea', '#1f8a9a', 0);
-const MAUVE = world('#231a45', '#5d4d8c', '#b7a6dc', '#7565ab', 0, 0.02);
-const PLUM = world('#3a0f45', '#8a2f6f', '#ff9fd0', '#9a3f96', 0);
-const STEEL = world('#0b1626', '#24405e', '#9fc0e6', '#3d5f88', 0);
-const DAWN = world('#4a2a5a', '#d07a5c', '#ffc79a', '#cf6f6a', 0);
-
 /** Prints in a row: every other one is a left boot. */
 const row = (spots: readonly (readonly [x: number, z: number, turn: number])[]): Print[] => spots.map(([x, z, turn], i) => ({ x, z, turn, left: i % 2 === 1, at: 0 }));
 /** A pole with a sign that can turn into a card. */
@@ -51,9 +46,11 @@ const long = (parts: (to: Object3D, words: Words) => readonly Act[], moments: re
 });
 
 export const SHOTS: Readonly<Record<string, Shot>> = {
-  // ---- The two ways. The steps after the tracks light those on the way back.
-  marked: { size: [1320, 880], world: NIGHT, eye: [9.6, 0, -2.6, 32, 38, 0], ...long((to, words) => [snow(to), poles(to, words), sled(to)], [0.6, 2, 3.1, 4.3, 5.4, 7.6, T.back + 2.8, T.back + 5, T.back + 7.4, T.back + 9.6]) },
-  open: { size: [1320, 880], world: DUSK, eye: [-17.2, 0.4, -4.6, 28.4, 35, 0], ...long((to, words) => [snow(to), poles(to, words), screen(to, words)], [T.plays - 0.05, T.plays + 0.7, T.plays + 1.45, T.plays + 2.2, T.plays + 2.95, T.plays + 4.6, T.agent + 2.2, T.person + 2]) },
+  // ---- The two ways, and the way back in each of them.
+  marked: { size: [1320, 880], world: NIGHT, eye: [9.6, 0, -2.6, 32, 38, 0], ...long((to, words) => [snow(to), poles(to, words), sled(to)], [0.6, 2, 3.1, 4.3, 5.4, 7.6]) },
+  'marked-why': { size: [1320, 880], world: NOIR, eye: [9.6, 0, -2.6, 32, 38, 0], ...long((to, words) => [snow(to, GREEN), poles(to, words), sled(to)], [7.6, T.back + 2.8, T.back + 5, T.back + 7.4, T.back + 9.6]) },
+  open: { size: [1320, 880], world: NIGHT, eye: [-17.2, 0.4, -4.6, 28.4, 35, 0], ...long((to, words) => [snow(to), poles(to, words), screen(to, words)], [T.plays - 0.05, T.plays + 0.7, T.plays + 1.45, T.plays + 2.2, T.plays + 2.95, T.plays + 4.6]) },
+  'open-why': { size: [1320, 880], world: NOIR, eye: [-17.2, 0.4, -4.6, 28.4, 35, 0], ...long((to, words) => [snow(to, GREEN), poles(to, words), screen(to, words)], [T.plays + 4.6, T.agent + 2.2, T.person + 2]) },
   // ---- One print from near.
   one: {
     size: [1320, 1010], world: NIGHT, eye: [0.1, 0, -0.35, 8.6, 46, 14], steps: 2,
@@ -65,11 +62,11 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
   },
   // ---- What foottrace can do.
   why: {
-    size: [1290, 860], world: VIOLET, eye: [6.9, 0.5, -1.2, 25, 36, 0], steps: 5,
+    size: [1290, 860], world: NOIR, eye: [6.9, 0.5, -1.2, 25, 36, 0], steps: 5,
     build: (to, { night }) => {
       ground(to);
       const all = row([[0, 0.3, 0.07], [4.4, -0.5, -0.05], [9, 0.4, 0.06], [13.6, -0.3, -0.1]]);
-      const set = prints(to, all);
+      const set = prints(to, all, GREEN);
       const signs = all.map((one, i) => signed(to, one, night[i]!.name, first(night[i]!.says!)));
       return (step) => all.forEach((_, i) => { const told = i >= all.length - step; set(i, 1, told ? 1 : 0); signs[i]!(told); });
     },
@@ -85,11 +82,11 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
     },
   },
   forward: {
-    size: [960, 640], world: TEAL, eye: [4.6, 1, -0.8, 19, 33, 0], steps: 4,
+    size: [960, 640], world: NOIR, eye: [4.6, 1, -0.8, 19, 33, 0], steps: 4,
     build: (to, { night, sled: chosen, loaded }) => {
       ground(to);
       const all = row([[0, 0.5, 0.05], [4.4, -0.2, 0.12]]);
-      const set = prints(to, all);
+      const set = prints(to, all, GREEN);
       const cards = [[['sled:', chosen], 3], [['loaded:', loaded], 4]] as const;
       const papers = all.map(({ x, z }, i) => board(pole(to, x - 0.2, z - 1.9), [...cards[i]![0], { text: night[cards[i]![1]]!.name, small: true, color: '#8a4b00' }], [0, 1.4, 0.14], { high: 0.46 }));
       const parcel = theSled(to, { x: 9, z: -0.3, turn: -0.3 }, chosen.toUpperCase());
@@ -100,11 +97,11 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
     },
   },
   ends: {
-    size: [960, 640], world: MAUVE, eye: [0.7, 0.7, -0.5, 20.8, 33, 0], steps: 4,
+    size: [960, 640], world: NOIR, eye: [0.7, 0.7, -0.5, 20.8, 33, 0], steps: 4,
     build: (to, { night, mark }) => {
       ground(to);
       const all = row([[2.2, 0.4, 0.05], [6.2, -0.3, -0.06]]);
-      const set = prints(to, all);
+      const set = prints(to, all, GREEN);
       const signs = all.map((one, i) => signed(to, one, night[i]!.name, first(night[i]!.says!)));
       const edge = board(to, mark.split(' — ').map((text) => ({ text, small: true, color: '#ffc247' })), [-3.2, high(-3.2, 0.4) + 0.05, 0.9], { high: 0.64, dark: true });
       edge.rotation.x = -0.3;
@@ -115,7 +112,7 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
     },
   },
   dies: {
-    size: [960, 640], world: STEEL, eye: [5.8, 0.6, -0.8, 21.4, 36, 0], steps: 6,
+    size: [960, 640], world: NIGHT, eye: [5.8, 0.6, -0.8, 21.4, 36, 0], steps: 6,
     build: (to, { killed }) => {
       ground(to);
       const all = row([[0, 0.5, 0.07], [3, -0.4, -0.05], [6, 0.5, 0.06]]);
@@ -134,12 +131,12 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
     },
   },
   secret: {
-    size: [960, 640], world: PLUM, eye: [2.6, 1.3, -0.4, 14.4, 29, 0], steps: 4,
+    size: [960, 640], world: NIGHT, eye: [2.6, 1.3, -0.4, 14.4, 29, 0], steps: 4,
     build: (to, { secret }) => {
       ground(to);
       const all = row([[4.6, 0.3, 0.12]]);
       const set = prints(to, all);
-      const real = board(pole(to, 0, -1.4), [secret.inProgram, { text: 'in the program', small: true, color: '#aab6ea' }], [0, 1.3, 0.14], { high: 0.6, dark: true });
+      const real = board(pole(to, 0, -1.4), [secret.inProgram, { text: 'in the program', small: true, color: '#e6c9a0' }], [0, 1.3, 0.14], { high: 0.6, dark: true });
       const kept = board(pole(to, 4.8, -1.6), [secret.inRecord, { text: 'in the record', small: true, color: '#8a4b00' }], [0, 1.3, 0.14], { high: 0.6 });
       return (step) => {
         size(real, step > 0 ? 1 : 0);
@@ -149,7 +146,7 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
     },
   },
   plain: {
-    size: [1290, 860], world: DAWN, eye: [3.5, 1.9, -0.4, 16.9, 25, 0], steps: 3,
+    size: [1290, 860], world: NIGHT, eye: [3.5, 1.9, -0.4, 16.9, 25, 0], steps: 3,
     build: (to, { commit }) => {
       ground(to);
       const all = row([[-0.6, 0.9, 0.3]]);

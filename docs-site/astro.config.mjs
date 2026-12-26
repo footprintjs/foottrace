@@ -15,6 +15,8 @@ export default defineConfig({
   base: '/foottrace',
   vite: {
     environments: { client: { build: { minify: 'terser', rolldownOptions: { output: { minify: true } } } } },
+    // Not lightningcss: it writes `animation-timeline` into `animation`. No browser reads that, and what moves with the page stands still (checks/built.mjs).
+    build: { cssMinify: 'esbuild' },
     // The site shows this repository's foottrace, not a published copy.
     resolve: {
       alias: [
@@ -37,7 +39,7 @@ export default defineConfig({
         { icon: 'linkedin', label: `${AUTHOR.name} on LinkedIn`, href: AUTHOR.linkedin },
       ],
       components: { SiteTitle: './src/components/HeaderLinks.astro', Banner: './src/components/SmallNav.astro', Footer: './src/components/Footer.astro' },
-      customCss: ['./src/styles/custom.css', './src/watch/parts.css', './src/watch/frame.css', './src/watch/reading.css'],
+      customCss: ['./src/styles/custom.css', './src/parts/parts.css', './src/parts/frame.css', './src/parts/reading.css', './src/detective/noir.css'],
       head,
       routeMiddleware: ['footprint-docs/starlight/menu', './src/by-feature/guides.ts'],
       pagefind: { ranking: { pageLength: 0.3, metaWeights: { title: 0 } } },

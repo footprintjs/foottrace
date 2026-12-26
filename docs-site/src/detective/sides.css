@@ -1,0 +1,60 @@
+[data-night] > .sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: auto;
+  padding: 0;
+}
+[data-night] .sides h2 {
+  grid-column: 1 / -1;
+  padding: clamp(2.6rem, 8vh, 4.5rem) 24px clamp(1.6rem, 4vh, 2.4rem);
+  font-size: clamp(2rem, 1.3rem + 2.6vw, 3.4rem);
+  text-align: center;
+}
+.side {
+  --edge: max(24px, 50vw - 660px);
+  padding: 2rem 3rem 2.2rem;
+  background: radial-gradient(70% 90% at 35% 40%, #3f61a8, #274178 60%, transparent), #1b2d55;
+}
+.side.noir {
+  padding-left: var(--edge);
+  background: var(--night);
+}
+.side:last-child {
+  padding-right: var(--edge);
+}
+[data-night] .side h3 {
+  font-size: 1.7rem;
+}
+[data-night] .side p {
+  margin-top: 0.3rem;
+}
+[data-night] .side .row {
+  display: flex;
+  gap: 1rem;
+  margin: 1.1rem 0 0.9rem;
+}
+.side .foot {
+  width: 2.3rem;
+  fill: #55555a;
+}
+.side .on {
+  fill: #ffd693;
+}
+.side.noir .on {
+  fill: var(--found);
+}
+[data-night] .side code {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  [data-night] > .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-night] .sides h2 {
+    padding-inline: 16px;
+  }
+  [data-night] .side.side {
+    padding-inline: 16px;
+  }
+}

@@ -1,0 +1,95 @@
+---
+/** The pendulum of the clock, with the name of its maker engraved on the disc. It hangs on the line above it, and swings out while a reader comes to it. The words around the edge are an ornament: the page has them as text too. */
+interface Props { around: string }
+const { around } = Astro.props;
+const R = 133;
+---
+
+<div class="pendulum">
+  <svg viewBox="0 0 320 320" aria-hidden="true">
+    <defs><path id="disc-edge" d={`M160 ${160 + R}a${R} ${R} 0 0 1 0 ${-2 * R}a${R} ${R} 0 0 1 0 ${2 * R}`} /></defs>
+    <text><textPath href="#disc-edge" textLength={Math.round(2 * Math.PI * R - 8)}>{around}</textPath></text>
+  </svg>
+  <div><slot /></div>
+</div>
+
+<style>
+  .pendulum {
+    --long: 2.75rem; /* the rod: from the line down to the disc */
+    display: grid;
+    position: relative;
+    place-items: center;
+    width: min(100%, 20.5rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle closest-side, transparent 73%, rgb(42 22 4 / 0.75) 73.4% 74.2%, rgb(255 246 218 / 0.85) 74.6% 75.2%, transparent 75.6% 92.6%, rgb(255 246 218 / 0.8) 93% 93.6%, rgb(42 22 4 / 0.7) 94% 94.6%, transparent 95%),
+      conic-gradient(from 20deg, #f2c878, #dba14a 14%, #c78a36 27%, #e6b159 40%, #f7d48c 52%, #dba14a 66%, #c78a36 78%, #e6b159 90%, #f2c878);
+    box-shadow: 0 0 0 2px #0a1226, 0 0 0 4px #c98d3b, 0 0 0 5px #0a1226, 0 1.4rem 2rem rgb(4 8 18 / 0.35);
+    color: var(--on-brass);
+    text-align: center;
+    text-shadow: 0 1px rgb(255 246 218 / 0.65);
+    transform-origin: 50% calc(-1 * var(--long));
+  }
+  /* The rod, and the brass that holds the disc. */
+  .pendulum::before {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    width: 0.8rem;
+    height: calc(var(--long) - 4px);
+    background: linear-gradient(90deg, #6d4a17, #e6b159 40%, #94601d);
+    box-shadow: 0 0 0 1px #0a1226;
+    content: '';
+  }
+  .pendulum::after {
+    position: absolute;
+    bottom: calc(100% - 2px);
+    width: 1.9rem;
+    height: 0.8rem;
+    border-radius: 3px 3px 0 0;
+    background: var(--metal);
+    box-shadow: 0 0 0 1px #0a1226;
+    content: '';
+  }
+  .pendulum > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .pendulum text {
+    fill: #4a2c08;
+    font: 600 12.5px var(--sl-font);
+    text-transform: uppercase;
+  }
+  .pendulum > div {
+    position: relative;
+    width: 68%;
+  }
+  @keyframes swings-out {
+    from {
+      rotate: 7deg;
+    }
+    30% {
+      rotate: -5deg;
+    }
+    55% {
+      rotate: 3deg;
+    }
+    78% {
+      rotate: -1.5deg;
+    }
+    to {
+      rotate: 0deg;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .pendulum {
+        animation: swings-out ease-in-out both;
+        animation-range: entry;
+        animation-timeline: view();
+      }
+    }
+  }
+</style>

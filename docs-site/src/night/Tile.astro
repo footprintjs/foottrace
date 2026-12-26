@@ -4,11 +4,11 @@ import Shot from '../shots/Shot.astro';
 import list from '../shots/shots.json';
 import type { Can } from './can.ts';
 interface Props { can: Can; wide?: boolean; leads?: boolean }
-const { can: { id, shot, name, what, call, says }, wide, leads } = Astro.props;
+const { can: { id, shot, why, name, what, call, says }, wide, leads } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<article class:list={['tile', 'case', { wide, leads }]} id={leads ? undefined : id} style={`--ground:${list.shots[shot].ground}`} data-tile>
+<article class:list={['tile', 'case', { wide, leads, noir: why }]} id={leads ? undefined : id} style={`--ground:${list.shots[shot].ground}`} data-tile>
   <Shot name={shot} />
   <div class="words">
     {leads ? <h3><a href={`${base}/features/#${id}`}>{name}</a></h3> : <h2>{name}</h2>}

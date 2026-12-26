@@ -27,3 +27,5 @@ export const head = [
 
 /** For the head of a page that is night in both themes. The browser knows it before it draws, and the style reads it: styles/custom.css. */
 export const night = [{ tag: 'meta' as const, attrs: { name: 'color-scheme', content: 'dark' } }];
+/** For the head of a page that asks "why did this happen?": it is black and white. What that means is in detective/noir.css. */
+export const noir = [...night, { tag: 'meta' as const, attrs: { name: 'look', content: 'noir' } }];

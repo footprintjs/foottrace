@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="3.4" r="2.3" stroke="#c98d3b" stroke-width="1.7"/><path d="M13.2 4.8h5.6v3h-5.6z" fill="#b27a2c"/><path d="M16 6.6a11.8 11.8 0 0 0 0 23.6Z" fill="#3353b5"/><path d="M16 6.6a11.8 11.8 0 0 1 0 23.6Z" fill="#a03a6c"/><circle cx="16" cy="18.4" r="11.6" stroke="#2a1604" stroke-width="3.6"/><circle cx="16" cy="18.4" r="11.6" stroke="#e0a34a" stroke-width="2.5"/><path d="M16 23.2 13.7 18.9 16 9.4l2.3 9.5Z" fill="#fff6da"/><circle cx="16" cy="18.4" r="1.7" fill="#ffc247"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="foottrace">
+  <title>foottrace</title>
+  <!-- The foot of the family. On its ball is a clock, because foottrace goes back in time. The hand of the clock is the lens of a detective, because foottrace finds out why, and the hat is on the large toe. -->
+  <g fill="#ffc700">
+    <circle cx="17.2" cy="17.8" r="5.2"/>
+    <circle cx="30.4" cy="14.4" r="3.4"/>
+    <circle cx="38.8" cy="15.3" r="3.1"/>
+    <circle cx="45.2" cy="19" r="2.8"/>
+    <circle cx="49.5" cy="24.4" r="2.5"/>
+  </g>
+  <path fill="#8a4a22" stroke="#8a4a22" stroke-width="1.6" transform="translate(1.6 9.6) scale(.885)" d="M33 12.6c8.2-.6 16 3.8 16 12.4 0 8.8-4.6 13.4-6.4 21.2C41.2 52.8 36 60 28.6 60c-7 0-11.4-5.4-10.4-12.2.8-5.4 5.2-8.8 5-14.8-.2-4.6-5.6-5.6-5.6-12 0-5.6 6.6-8 15.4-8.4Z"/>
+  <circle cx="32.2" cy="32" r="10.4" fill="#fff4da" stroke="#e0962f" stroke-width="2.8"/>
+  <g class="lens">
+    <path stroke="#3b1c0c" stroke-width="4" stroke-linecap="round" d="M33.32 27.54L28.35 47.39"/>
+    <circle cx="26.8" cy="53.6" r="6.4" fill="#ffdf85" stroke="#3b1c0c" stroke-width="3"/>
+    <path stroke="#fffaf0" stroke-width="1.5" stroke-linecap="round" d="M23.21 53.37A3.6 3.6 0 0 1 25.9 50.11"/>
+    <circle cx="32.2" cy="32" r="1.2" fill="#ffc700"/>
+  </g>
+  <g transform="translate(17 14) rotate(-13) scale(0.8)">
+    <path fill="#a0602f" d="M-10.4 0-8.7-11.2C-8-15.4-3.6-15.6 0-12.9 3.6-15.6 8-15.4 8.7-11.2L10.4 0Z"/>
+    <path fill="#ffc700" d="M-10.6-.6-9.9-5.2C-5-3.6 5-3.6 9.9-5.2L10.6-.6Z"/>
+    <path fill="#a0602f" d="M-18-2.4C-16.4-3.6-13.4-1.2-10-.7-4 .2 4 .2 10-.7 13.4-1.2 16.4-3.6 18-2.4 18.6 2 9 5 0 5S-18.6 2-18-2.4Z"/>
+  </g>
+</svg>
