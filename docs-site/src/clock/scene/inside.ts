@@ -3,7 +3,7 @@ import { Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial,
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, paint, put, solid, words } from '../../film/look.ts';
 import { ease, win } from '../../film/math.ts';
-import { AXIS, DEEP, GATE, PLATE, WATCH, evening, mist, sunk } from '../plan.ts';
+import { AXIS, DEEP, GATE, PLATE, WATCH, ahead, evening, mist, sunk } from '../plan.ts';
 import { NOW, VISITS } from '../script.ts';
 import type { Told } from '../steps.ts';
 import { SCENES } from './isles.ts';
@@ -69,8 +69,7 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
     rush(pace, eve);
     mists(z);
     still(6 + t * 0.35, density, 0.85);
-    const ahead = at.filter((spot) => spot.z < z + 1).length;
-    for (const all of cases) all.count = ahead;
+    for (const all of cases) all.count = ahead(z);
     for (const { from, until, links } of chains) links.visible = until < z + 1 && from > z - SEEN;
     for (const { step, all, scene, z: deep, moves } of moments) {
       const far = z - deep;

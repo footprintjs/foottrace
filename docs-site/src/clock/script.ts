@@ -45,5 +45,10 @@ export const T = {
 export const SAYS: readonly (readonly [from: number, until: number])[] = [
   [-1, 0.42], [0.68, 1.5], [1.66, 2.5], [2.66, 3.54], [3.68, 4.6], ...VISITS.map(({ at, goes }) => [at - 0.1, goes + 0.02] as const), [13.5, 16],
 ];
+/** Which part of the story a moment belongs to, and whether its words are there. Between the words of two parts it is still the first of the two. */
+export function partOf(t: number): { readonly no: number; readonly says: boolean } {
+  const no = SAYS.findLastIndex(([from]) => t >= from);
+  return { no, says: t < SAYS[no]![1] };
+}
 /** Where the page goes to when somebody chooses a part. */
 export const STOPS: readonly number[] = [0, 1.26, 2.36, 3.44, 4.5, ...VISITS.map(({ at, goes }) => at + (goes - at) * 0.62), T.end - 0.02];
