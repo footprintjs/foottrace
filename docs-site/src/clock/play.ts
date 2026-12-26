@@ -3,7 +3,7 @@ import { clamp } from '../film/math.ts';
 import { css } from '../snow/worlds.ts';
 import type { Room } from './scene/eye.ts';
 import type { Picture } from './scene/scene.ts';
-import { SAYS, STOPS, T } from './script.ts';
+import { STOPS, T, partOf } from './script.ts';
 import type { Told } from './steps.ts';
 import { behind } from './worlds.ts';
 
@@ -37,17 +37,19 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
   /** Who asks for less motion sees one picture for each part, and does not fly from one to the next. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const nearest = (at: number) => STOPS.reduce((best, stop) => (Math.abs(stop - at) < Math.abs(best - at) ? stop : best));
-  let part = -1;
+  let [part, mark] = [-1, -1]; // whose words are there, and at which mark we are
   /** What passes behind the words is dimmed there: as much as these words need. */
   const dim = () => { const card = cards[part]; if (card) stage.style.setProperty('--words', `${card.offsetTop + card.offsetHeight}px`); };
   const show = () => {
     picture.draw(t, clock, lean);
     stage.style.setProperty('--sky', css(behind(t)));
-    const now = SAYS.findIndex(([from, until]) => t >= from && t < until);
+    const { no, says } = partOf(t);
+    if (no !== mark) stops.forEach((stop, i) => { stop.classList.toggle('past', i <= no); if (i === no) stop.setAttribute('aria-current', 'step'); else stop.removeAttribute('aria-current'); });
+    mark = no;
+    const now = says ? no : -1;
     if (now === part) return;
     part = now;
     cards.forEach((card, i) => card.classList.toggle('on', i === now));
-    if (now >= 0) stops.forEach((stop, i) => { stop.classList.toggle('past', i <= now); if (i === now) stop.setAttribute('aria-current', 'step'); else stop.removeAttribute('aria-current'); });
     root.dataset['part'] = String(now);
     dim();
   };
@@ -98,7 +100,7 @@ export function play(root: HTMLElement, told: Told, open: (canvas: HTMLCanvasEle
   for (const [on, name] of [[window, 'scroll'], [document, 'visibilitychange'], [canvas, 'webglcontextrestored']] as const) on.addEventListener(name, wake, { passive: true });
   document.fonts.addEventListener('loadingdone', wake); // the signs are written again
   if (matchMedia('(hover: hover)').matches && !calm.matches) root.addEventListener('pointermove', ({ clientX, clientY }) => { if (paused) return; mouse[0] = (clientX / innerWidth) * 2 - 1; mouse[1] = (clientY / innerHeight) * 2 - 1; wake(); }, { passive: true });
-  pause.addEventListener('click', () => { paused = !paused; pause.setAttribute('aria-pressed', String(paused)); wake(); });
+  pause.addEventListener('click', () => { paused = !paused; pause.setAttribute('aria-pressed', String(paused)); pause.title = paused ? 'Let it move again' : pause.getAttribute('aria-label')!; wake(); });
   stops.forEach((stop, i) => stop.addEventListener('click', (event) => {
     event.preventDefault();
     const { top, height } = root.getBoundingClientRect();

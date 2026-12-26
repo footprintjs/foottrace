@@ -15,6 +15,9 @@ export const PLATE = { below: WATCH.r * 1.07, before: 0.5, high: 0.44 } as const
 /** How far inside each step hangs. Between the two records there is a gap. */
 export const DEEP: Readonly<Record<number, number>> = { 9: -18, 8: -38, 7: -58, 6: -78, 5: -110, 4: -130, 3: -150, 2: -170 };
 
+/** How many of the watches can be before an eye at `z`, or around it. The deepest ones are, because the eye has passed the others. */
+export const ahead = (z: number) => VISITS.filter(({ step }) => DEEP[step]! < z + 1).length;
+
 /** How far the large hand has gone back, in turns. It opens the clock as it goes. */
 export const turned = (t: number) => ease.inOut(win(T.turns, T.open, t)) * (1 - ease.inOut(win(T.closes, T.closed, t)));
 /** How much ice is on the clock, 0..1. */
