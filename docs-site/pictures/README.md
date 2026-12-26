@@ -46,6 +46,7 @@ way back comes from foottrace: the build stops when that is not what the pages a
 - `clock`, `marks`, `hand` and `pendulum` are the clock that the reader turns under the film. They lie over each other, and the
   page turns the hand, lights the marks and lets the pendulum swing.
 - `wide` and `tall` are the film for a browser that cannot draw it, or that has scripts switched off.
-- `public/card.jpg` is the picture for links in messages and feeds, at 1200 × 630.
+- `public/card.jpg` is the picture for links in messages and feeds, at 1200 × 630. It shows the logo too (`public/logo.svg`).
+  `public/favicon.svg` is the same logo with fewer and thicker lines, for the tab of a browser.
 
 `chrome.mjs` lets the browser draw and saves the files, for all of these programs. `send.ts` is its other half: it runs in the browser.

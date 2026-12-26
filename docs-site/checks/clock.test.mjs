@@ -7,7 +7,8 @@ import { standIn, thing } from './stand-in.mjs';
 
 const { FIRST, NOW, SAYS, STOPS, T, VISITS, WORDS, partOf } = await load('src/clock/script.ts');
 const { ALL, agrees, told } = await load('src/clock/steps.ts');
-const { AXIS, DEEP, FRAME, GATE, PLATE, ahead, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
+const { AXIS, CLOCK, DEEP, FRAME, GATE, PLATE, ahead, dawn, frost, light, turned, when } = await load('src/clock/plan.ts');
+const { GLASS } = await load('src/clock/scene/dial.ts');
 const { eye } = await load('src/clock/scene/eye.ts');
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 /** The rules of a style sheet: what each one is for, and what it says. */
@@ -153,7 +154,8 @@ test('in every window a frame and the name of its step can be seen whole', () =>
 for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
   test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each frame, and not through its wood`, () => {
     const { all, at } = flight(wide, tall);
-    const gates = [[GATE, AXIS, 2.4], ...VISITS.slice(0, -1).map(({ step }) => [DEEP[step], AXIS, FRAME.r * FRAME.open * 0.8])];
+    // first through the open middle of the dial, and not through the iron ring around it
+    const gates = [[0.12, CLOCK.y, CLOCK.r * GLASS.from - 0.12], [GATE, AXIS, 2.4], ...VISITS.slice(0, -1).map(({ step }) => [DEEP[step], AXIS, FRAME.r * FRAME.open * 0.8])];
     all.slice(1).forEach(({ t, x, y, z }, i) => {
       const last = all[i];
       assert.ok([x, y, z].every(Number.isFinite) && y > 0.5, `${t}: it is above the snow`);

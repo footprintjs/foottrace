@@ -80,7 +80,7 @@ export function marks(to: Object3D, dials: readonly { readonly at: Vector3; read
   const many = dials.length * NOW;
   const glows = new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, toneMapped: false, fog: false });
   // the colour of each print says how much light is in it. It has to be seen on pale enamel, so it is an ember and not gold
-  glows.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'float lit = vColor.r; diffuseColor = vec4(mix(vec3(.34, .05, .005), vec3(.86, .095, .008), smoothstep(.1, .9, lit)), smoothstep(0., .75, lit));'); };
+  glows.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'float lit = vColor.r; diffuseColor = vec4(mix(vec3(.34, .05, .005), vec3(.74, .065, .005), smoothstep(.1, .9, lit)), smoothstep(0., .75, lit));'); };
   // left and right are two shapes, and each of them is drawn at once for all dials
   const feet = [false, true].map((left) => {
     const shape = bootShape(left, 0.1, fine);

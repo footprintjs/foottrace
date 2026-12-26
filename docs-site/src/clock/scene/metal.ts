@@ -5,6 +5,8 @@ const metal = (color: string, roughness = 0.22, glow = 0) => new MeshStandardMat
 /** One material for each colour, so that what stands still can be welded into one piece. */
 export const METAL = {
   brass: metal('#dca044'), old: metal('#a06c2a', 0.36), gold: metal('#ffce6b', 0.16, 0.1), rose: metal('#cf7a4c', 0.28), steel: metal('#b9ab97', 0.28), print: metal('#6b3c17', 0.42), iron: metal('#34200f', 0.36),
+  /** Cast iron, old and dull. */
+  black: new MeshStandardMaterial({ color: '#131114', metalness: 0.3, roughness: 0.5, envMapIntensity: 0.8 }),
 } as const;
 
 /** Metal that was brushed around its middle, as the wheels of an old clock are. The bright fans on it stay where the light is while it turns. */

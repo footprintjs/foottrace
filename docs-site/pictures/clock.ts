@@ -1,10 +1,12 @@
 /** Runs in a browser: draws the clock that a reader can turn, the first picture of the film for a browser without 3D, and the card for links. */
 import { Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Sprite, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { clock, type Clock } from '../src/clock/scene/clock.ts';
+import { GLASS } from '../src/clock/scene/dial.ts';
 import type { Rooms } from '../src/clock/scene/eye.ts';
 import { outside } from '../src/clock/scene/light.ts';
 import { mirrored } from '../src/clock/scene/metal.ts';
 import { open } from '../src/clock/scene/scene.ts';
+import logo from '../public/logo.svg?raw';
 import { CLOCK, PICTURE } from '../src/clock/plan.ts';
 import { NOW, WORDS } from '../src/clock/script.ts';
 import { told } from '../src/clock/steps.ts';
@@ -62,8 +64,8 @@ async function alone(size: number) {
   for (const step of STEPS) parts.mark(step, 1);
   draw();
   const { canvas: ring, pen } = flat(canvas.width, canvas.height);
-  pen.arc(side * size, up * size, 0.752 * size, 0, Math.PI * 2);
-  pen.arc(side * size, up * size, 0.503 * size, 0, Math.PI * 2, true);
+  pen.arc(side * size, up * size, (GLASS.ring - 0.015) * size, 0, Math.PI * 2);
+  pen.arc(side * size, up * size, (GLASS.from + 0.045) * size, 0, Math.PI * 2, true);
   pen.clip();
   pen.drawImage(canvas, 0, 0);
   await picture(ring, 'marks');
@@ -103,7 +105,10 @@ run(async () => {
   const write = (text: string, x: number, y: number, font: string, colour: string) => { Object.assign(pen, { font, fillStyle: colour }); pen.fillText(text, x, y); };
   WORDS[0].title.split(/(?<=back) /).forEach((line, i) => write(line, 62, 250 + i * 90, '400 90px "Abril Fatface"', '#ffffff'));
   write('Time travel for your programs and apps', 66, 412, '500 25px Inter', '#ead3ae');
-  write('foottrace', 64, 104, '400 37px "Abril Fatface"', '#ffffff');
-  write(`by ${AUTHOR.name}`, 65, 138, '500 20px Inter', '#ead3ae');
+  const sign = Object.assign(new Image(), { src: `data:image/svg+xml,${encodeURIComponent(logo.replace('<svg ', '<svg width="512" height="512" '))}` });
+  await sign.decode();
+  pen.drawImage(sign, 56, 48, 104, 104);
+  write('foottrace', 172, 104, '400 37px "Abril Fatface"', '#ffffff');
+  write(`by ${AUTHOR.name}`, 173, 138, '500 20px Inter', '#ead3ae');
   await picture(canvas, 'card');
 });

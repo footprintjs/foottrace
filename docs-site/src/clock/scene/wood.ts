@@ -17,7 +17,7 @@ function wood(color: string, { rough = 0.62, glow = 0.12 }: { readonly rough?: n
   return one;
 }
 export const WOOD = {
-  body: wood('#5c321d', { glow: 0.1 }), dark: wood('#38190d', { rough: 0.54, glow: 0.1 }), trim: wood('#733f23', { rough: 0.54, glow: 0.1 }), ring: wood('#482210', { rough: 0.46, glow: 0.1 }),
+  body: wood('#432415', { glow: 0.06 }), dark: wood('#25120a', { rough: 0.54, glow: 0.06 }), trim: wood('#54301c', { rough: 0.54, glow: 0.06 }), ring: wood('#2a1610', { rough: 0.46, glow: 0.06 }),
   /** The back of the case. Warm light falls on it. */
   back: wood('#6a3819', { rough: 0.7, glow: 0.32 }),
 } as const;
