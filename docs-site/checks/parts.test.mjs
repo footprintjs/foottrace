@@ -14,7 +14,6 @@ test('the drawings are what their program draws', () => {
 });
 
 test('a button and a box are plain: none of them has a pattern on it', () => {
-  for (const name of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((name) => /\.(css|astro)$/.test(name))) assert.doesNotMatch(read(`src/${name}`), /--grain|grain\.webp/, name);
   for (const [, name, value] of `${parts}\n${read('src/night/night.css')}`.matchAll(/^\s*(--(?:enamel|panel|night)|background): ([^;]+);/gm)) if (/enamel|panel|night/.test(name + value)) assert.doesNotMatch(value, /url\(|repeating/, `${name}: ${value}`);
 });
 

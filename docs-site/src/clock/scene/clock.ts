@@ -110,7 +110,6 @@ export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: 
     uniforms.open.value = open < 0.0005 ? 0 : open;
     uniforms.ice.value = cold;
     uniforms.sheen.value = sheen = 0.7 + Math.sin(t * 1.9) * 0.55 + Math.sin(clock * 0.21) * 0.08;
-    uniforms.glow.value = 1;
     pendulum.rotation.z = leans(swings(t, clock));
     corners.forEach((one, i) => { one.rotation.z = (i % 2 ? -1 : 1) * (clock * 0.12 + open * Math.PI * 3); });
     panes.visible = open < 0.9995;

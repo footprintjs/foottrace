@@ -12,14 +12,14 @@ export const GLASS = { from: 0.47, ring: 0.785, to: 0.86, marks: PICTURE.marks }
 
 /** Milky glass with a lamp behind it: bright in the middle of each pane, and darker towards the iron. Behind the hand that goes back, there is none. */
 function glass(r: number) {
-  const uniforms = { open: { value: 0 }, ice: { value: 0 }, sheen: { value: 0 }, glow: { value: 0 } };
+  const uniforms = { open: { value: 0 }, ice: { value: 0 }, sheen: { value: 0 } };
   const material = new MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.3, envMapIntensity: 0.3 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vD;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvD = position.xy / ${r.toFixed(3)};`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec2 vD; uniform float open, ice, sheen, glow;
+varying vec2 vD; uniform float open, ice, sheen;
 float dh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float dn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dh(i), dh(i + vec2(1, 0)), f.x), mix(dh(i + vec2(0, 1)), dh(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -43,7 +43,7 @@ pale *= 1. - .93 * (1. - smoothstep(.006, .006 + thin, ticks)) * smoothstep(.935
 diffuseColor.rgb = mix(pale, snowy, frosty * .96);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, frosty);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += pale * mix(.34, .72, lamp) * vec3(1., .95, .86) * (1. - frosty) * glow;
+totalEmissiveRadiance += pale * mix(.34, .72, lamp) * vec3(1., .95, .86) * (1. - frosty);
 totalEmissiveRadiance += snowy * frosty * .07;
 totalEmissiveRadiance += vec3(1., .62, .18) * exp(-(1. - open - turn) * 6.2831853 * rr * 16.) * step(.001, open) * 1.6;`);
   };

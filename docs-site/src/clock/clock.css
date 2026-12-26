@@ -95,6 +95,7 @@
     height: 100%;
     object-fit: cover;
     object-position: 70% 50%;
+    mask: linear-gradient(90deg, rgb(0 0 0 / 0.3) 34%, #000 58%); /* the stone behind the words is darker, so that they can be read */
   }
   .clock:not(.is-live) .hero > :not(picture) {
     position: relative;
@@ -182,8 +183,8 @@
   z-index: 1;
   inset: 0 0 auto;
   height: calc(var(--words, 30%) + 4.5rem);
-  background: linear-gradient(var(--sky) calc(100% - 7.5rem), transparent);
-  opacity: 0.86;
+  background: linear-gradient(var(--sky) calc(100% - 5.5rem), transparent);
+  opacity: 0.9;
   pointer-events: none;
   transition: height 0.4s;
 }
@@ -379,8 +380,8 @@
     inset: 0 auto 0 0;
     width: min(56vw, 58rem);
     height: auto;
-    background: linear-gradient(90deg, var(--sky) 42%, transparent);
-    opacity: 0.84;
+    background: linear-gradient(90deg, var(--sky) 48%, transparent);
+    opacity: 0.87;
   }
   .is-live [data-say] {
     inset: 47% auto auto clamp(1.4rem, 4.4vw, 5rem);

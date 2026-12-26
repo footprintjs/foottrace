@@ -1,8 +1,6 @@
 /* The parts of the clock tower. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
 :root {
   --brass: #d8993f;
-  --brass-top: #ffe2a0;
-  --brass-low: #8d5a1c;
   --brass-line: #b27a2c;
   --on-brass: #1c1503;
   --lit: #ffb52e; /* figures with a light behind them */

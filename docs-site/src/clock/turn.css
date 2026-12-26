@@ -354,6 +354,19 @@
     width: 6.7rem;
   }
 }
+/* A small phone: the room goes to the values, so that no word is cut in two. */
+@media (max-width: 23rem) {
+  .turn .paper {
+    padding-inline: 0.8rem;
+  }
+  .turn td {
+    padding-right: 0.5rem;
+  }
+  .turn td:last-child {
+    width: 4.7rem;
+    padding-right: 0;
+  }
+}
 @media (max-width: 22rem) {
   .turn .where dd {
     font-size: 1.15rem;

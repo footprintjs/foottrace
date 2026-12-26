@@ -82,7 +82,7 @@ const roles = [
     <article>
       <h3>{asks}</h3>
       <div class="pair">
-        {(['marked', 'open'] as const).map((kind) => <div class:list={['answer', 'case', 'fine', { noir: why }]} style={ground(lit ? `${kind}-why` : kind)}>{lit && <Shot name={`${kind}-why`} />}<p>{both[kind].says}</p></div>)}
+        {(['marked', 'open'] as const).map((kind) => <div class:list={['answer', 'case', 'fine', { noir: why }]} style={ground(why ? `${kind}-why` : kind)}>{lit && <Shot name={`${kind}-why`} />}<p>{both[kind].says}</p></div>)}
       </div>
       <details class:list={{ noir: why }}><summary class="opens">What <code>{name}</code> gives back</summary><div class="pair">{(['marked', 'open'] as const).map((kind) => <pre class="plate" tabindex="0"><code>{both[kind].gives}</code></pre>)}</div></details>
     </article>

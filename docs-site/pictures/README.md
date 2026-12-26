@@ -17,7 +17,7 @@ node pictures/rim.mjs               # the frames, the screws and the small dial
 
 `looks.ts` develops each picture after it was drawn:
 
-- **What goes back in time is an old photograph.** It is brown, and only a lit track keeps its colour, amber.
+- **What goes back in time is a photograph of the night.** It is blue, and only a lit track keeps its colour, amber.
 - **What asks why is a film in black and white.** Only a lit track has a colour, green.
 
 A lit track means one thing: it is on the way back to an answer, or it is the one that is looked at now. Which tracks are on the

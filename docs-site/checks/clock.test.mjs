@@ -169,6 +169,16 @@ for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], 
   });
 }
 
+test('the colour behind the words is dark at every moment, also by day, because the words are light', async () => {
+  const { behind, worldOf } = await load('src/clock/worlds.ts');
+  const lightOf = (colour) => { const [r, g, b] = colour.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const [, soft] = read('clock/clock.css').match(/--soft: (#[0-9a-f]{6});/);
+  const letters = lightOf(soft.match(/[0-9a-f]{2}/g).map((part) => parseInt(part, 16) / 255));
+  // a little of the picture shows through, so it has to be more than the 4.5 to 1 that the letters need
+  for (let t = 0; t <= T.end; t += 0.05) { const is = (letters + 0.05) / (lightOf(behind(t)) + 0.05); assert.ok(is > 7, `at ${t.toFixed(2)} it is only ${is.toFixed(1)} to 1`); }
+  assert.ok(lightOf(worldOf(T.end).top) > lightOf(behind(T.end)), 'the sky itself is lighter in the morning');
+});
+
 test('a frame is left out of the picture only when all of it is behind the eye', async () => {
   const { frameShapes } = await load('src/clock/scene/works.ts');
   const deep = Math.max(...Object.values(frameShapes(24)).map((shape) => { shape.computeBoundingBox(); return -shape.boundingBox.min.z; })) * FRAME.r;
