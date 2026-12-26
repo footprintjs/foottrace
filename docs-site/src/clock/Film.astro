@@ -29,7 +29,7 @@ const still = (name: string, kind: string) => files[`./pictures/${name}.${kind}`
             <Title class="title">{title}</Title>
             {text && <p class="text">{text}</p>}
             {seen && (
-              <dl class="read">
+              <dl class="read lit">
                 <div><dt>Step</dt><dd><span class="roll"><i aria-hidden="true">{Math.min(NOW, step! + 1)}</i><b>{step}</b></span> of {NOW}</dd></div>
                 <div><dt>{seen.key}</dt><dd>{seen.value}{seen.value === '""' && <small>empty</small>}</dd></div>
                 {seen.by && <div><dt>By</dt><dd>{seen.by}</dd></div>}
@@ -37,7 +37,7 @@ const still = (name: string, kind: string) => files[`./pictures/${name}.${kind}`
             )}
             {ends && (
               <>
-                <div class="links"><a href={`${base}/how-it-works/`}>See how it works</a><a href={`${base}/getting-started/quick-start/`}>Quick start</a></div>
+                <div class="links"><a class="crown" href={`${base}/how-it-works/`}>See how it works</a><a class="crown quiet" href={`${base}/getting-started/quick-start/`}>Quick start</a></div>
                 <p class="made">Created by <a href={AUTHOR.site} rel="author">{AUTHOR.name}</a></p>
               </>
             )}
@@ -52,7 +52,7 @@ const still = (name: string, kind: string) => files[`./pictures/${name}.${kind}`
         );
       })}
     </div>
-    <p class="scroll-on" aria-hidden="true">Scroll to go back<svg viewBox="0 0 24 24"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" /></svg></p>
+    <p class="scroll-on lit" aria-hidden="true">Scroll to go back<svg viewBox="0 0 24 24"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" /></svg></p>
     <nav class="parts" aria-label="The parts of the story">
       {cards.map(({ title, id }) => <a data-stop href={`#${id}`} aria-label={title}><i></i></a>)}
       <a class="over" href="#your-turn">Skip</a>

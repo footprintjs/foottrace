@@ -29,7 +29,7 @@ const at = others.findIndex((one) => one.slug === slug);
 ---
 
 <div class="not-content feature" style={`--ground:${groundOf(feature)}`} data-film-page>
-  <header data-tile>
+  <header class="case" data-tile>
     {shot ? <Shot name={shot} /> : <Tracks />}
     <div>
       <p class="crumb"><a href={`${base}/features/`}>Features</a> · {group} · {at + 1} of {others.length}</p>
@@ -40,20 +40,20 @@ const at = others.findIndex((one) => one.slug === slug);
   </header>
 
   <h2>Write it</h2>
-  <div class="card code"><Code {code} lang="ts" theme="css-variables" /></div>
+  <Code {code} class="plate" lang="ts" theme="css-variables" />
 
   <h2>{answer.title}</h2>
-  <div class="card answer"><pre>{answer.lines.map((line) => <span style={`--in:${/^ */.exec(line)![0].length}ch`}>{line.trimStart()}</span>)}</pre></div>
+  <pre class="answer lit">{answer.lines.map((line) => <span style={`--in:${/^ */.exec(line)![0].length}ch`}>{line.trimStart()}</span>)}</pre>
 
   <h2>Its API, and what each option means</h2>
   {api.map((one) => <Card card={cardOf(one, reference())} />)}
 
   <h2>Go deeper</h2>
-  <ul class="deeper">{deeper.map(([title, path]) => <li><a href={`${base}/${path}`}>{title}</a></li>)}</ul>
+  <ul class="scale">{deeper.map(([title, path]) => <li><a href={`${base}/${path}`}>{title}</a></li>)}</ul>
 
   <h2 data-pagefind-ignore>{group}</h2>
   <ul class="chips" data-pagefind-ignore>
-    {others.map((one) => <li><a href={hrefOf(one)} style={`--ground:${groundOf(one)}`} aria-current={one.slug === slug ? 'page' : undefined}>{one.name}</a></li>)}
+    {others.map((one) => <li><a class="key" href={hrefOf(one)} aria-current={one.slug === slug ? 'page' : undefined}>{one.name}</a></li>)}
   </ul>
 </div>
 

@@ -11,7 +11,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <p>The words and values in these pictures come from runs that were recorded. Only one picture moves at a time.</p>
   </header>
   <div class="bento">{CAN.map((can, i) => <Tile {can} leads wide={i === 0 || i === CAN.length - 1} />)}</div>
-  <p class="on"><a href={`${base}/features/`}>All of it, with the answers</a> <a href={`${base}/how-it-works/`}>How it works</a></p>
+  <p class="on"><a class="crown" href={`${base}/features/`}>All of it, with the answers</a> <a class="crown quiet" href={`${base}/how-it-works/`}>How it works</a></p>
 </section>
 
 <script>

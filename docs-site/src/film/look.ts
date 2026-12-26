@@ -70,6 +70,8 @@ export function weld(group: Group): Group {
 
 const SANS = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+/** The letters of the titles: ../watch/parts.css has them too. */
+const LETTERS = "'Abril Fatface', 'Bodoni 72', Didot, Georgia, serif";
 /** What a pen writes on a canvas in one font. When the font comes late, it is all written once more. */
 export function printed(canvas: HTMLCanvasElement, font: string, write: () => void): CanvasTexture {
   write();
@@ -79,14 +81,14 @@ export function printed(canvas: HTMLCanvasElement, font: string, write: () => vo
   if (!document.fonts.check(font)) document.fonts.load(font).then(() => { write(); map.needsUpdate = true; }, () => {}); // without it, the letters of the computer stay
   return map;
 }
-interface Type { readonly color?: string; readonly weight?: number; readonly mono?: boolean; readonly from?: 'left' | 'middle' }
+interface Type { readonly color?: string; readonly weight?: number; readonly mono?: boolean; readonly engraved?: boolean; readonly from?: 'left' | 'middle' }
 export interface Words extends Mesh<PlaneGeometry, MeshBasicMaterial> { readonly wide: number }
 /** Words printed on a plane. `high` is the size of the letters in the yard. */
-export function words(to: Object3D, text: string, high: number, at: V, { color = '#ffffff', weight = 700, mono = false, from = 'middle' }: Type = {}): Words {
+export function words(to: Object3D, text: string, high: number, at: V, { color = '#ffffff', weight = 700, mono = false, engraved = false, from = 'middle' }: Type = {}): Words {
   const px = 80;
   const canvas = document.createElement('canvas');
   const pen = canvas.getContext('2d')!;
-  const font = `${weight} ${px}px ${mono ? MONO : SANS}`;
+  const font = engraved ? `400 ${px}px ${LETTERS}` : `${weight} ${px}px ${mono ? MONO : SANS}`;
   pen.font = font;
   canvas.width = Math.ceil(pen.measureText(text).width) + 8;
   canvas.height = Math.ceil(px * 1.4);

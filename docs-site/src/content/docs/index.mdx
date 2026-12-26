@@ -4,6 +4,8 @@ description: Go back in time. foottrace keeps a record of each step in a program
 head:
   - tag: title
     content: 'foottrace: time travel for your programs and apps'
+  - tag: meta
+    attrs: { name: color-scheme, content: dark }
 template: splash
 ---
 
@@ -14,6 +16,7 @@ import Turn from '../../clock/Turn.astro';
 import Asks from '../../night/Asks.astro';
 import First from '../../night/First.astro';
 import Ways from '../../night/Ways.astro';
+import BigDial from '../../watch/BigDial.astro';
 import { agrees } from '../../snow/story.ts';
 
 {agrees()}
@@ -21,7 +24,10 @@ import { agrees } from '../../snow/story.ts';
 <div class="not-content"><Film /></div>
 <div class="not-content" data-night data-wide-page>
   <Turn />
+  <BigDial at={9} />
   <Ways />
+  <BigDial at={6} />
   <Asks />
+  <BigDial at={3} />
   <First />
 </div>

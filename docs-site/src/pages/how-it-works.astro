@@ -1,5 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { night } from '../about.ts';
 import How from '../how/How.astro';
 import { agrees } from '../snow/story.ts';
 import '../styles/wide-page.css';
@@ -14,6 +15,7 @@ agrees();
   title: 'How foottrace works',
   description: 'One kind of record for two ways to walk: a program built as a flow, and an app that people and AI agents act in. What a commit holds, who writes it, and what you can ask.',
   template: 'splash',
+  head: night,
   prev: false,
   next: false,
 }}>

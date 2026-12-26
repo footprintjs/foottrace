@@ -85,12 +85,10 @@ run(async () => {
   await picture(first(900, 1100, all(10, 30, 880, 1040)), 'tall');
   const { canvas, pen } = flat(1200, 630);
   pen.drawImage(first(1200, 630, all(500, 10, 690, 610)), 0, 0);
-  const write = (text: string, x: number, y: number, font: string, colour: string) => { Object.assign(pen, { font: `${font} Inter`, fillStyle: colour }); pen.fillText(text, x, y); };
-  pen.letterSpacing = '-3px';
-  WORDS[0].title.split(/(?<=back) /).forEach((line, i) => write(line, 64, 250 + i * 88, '800 88px', '#ffffff'));
-  pen.letterSpacing = '0px';
-  write('Time travel for your programs and apps', 66, 412, '500 25px', '#ccd6f4');
-  write('foottrace', 64, 104, '700 34px', '#ffffff');
-  write(`by ${AUTHOR.name}`, 65, 138, '500 20px', '#ccd6f4');
+  const write = (text: string, x: number, y: number, font: string, colour: string) => { Object.assign(pen, { font, fillStyle: colour }); pen.fillText(text, x, y); };
+  WORDS[0].title.split(/(?<=back) /).forEach((line, i) => write(line, 62, 250 + i * 90, '400 90px "Abril Fatface"', '#ffffff'));
+  write('Time travel for your programs and apps', 66, 412, '500 25px Inter', '#ccd6f4');
+  write('foottrace', 64, 104, '400 37px "Abril Fatface"', '#ffffff');
+  write(`by ${AUTHOR.name}`, 65, 138, '500 20px Inter', '#ccd6f4');
   await picture(canvas, 'card');
 });

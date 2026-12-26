@@ -1,7 +1,9 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { night } from '../about.ts';
 import Features from '../features/Features.astro';
 import First from '../night/First.astro';
+import BigDial from '../watch/BigDial.astro';
 import '../styles/wide-page.css';
 import '../night/night.css';
 import '../features/features.css';
@@ -11,11 +13,13 @@ import '../features/features.css';
   title: 'Features',
   description: 'Go back to any moment of a run, ask why a value is what it is, see where it went, and keep the record when the program dies. Each answer on this page is a real one.',
   template: 'splash',
+  head: night,
   prev: false,
   next: false,
 }}>
   <div class="not-content" data-night data-wide-page>
     <Features />
+    <BigDial at={3} />
     <First />
   </div>
 </StarlightPage>

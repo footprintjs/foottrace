@@ -23,3 +23,6 @@ export const head = [
   { tag: 'link' as const, attrs: { rel: 'author', href: AUTHOR.site } },
   { tag: 'script' as const, attrs: { type: 'application/ld+json' }, content: JSON.stringify(data) },
 ];
+
+/** For the head of a page that is night in both themes. The browser knows it before it draws, and the style reads it: styles/custom.css. */
+export const night = [{ tag: 'meta' as const, attrs: { name: 'color-scheme', content: 'dark' } }];

@@ -74,7 +74,7 @@
   width: 100%;
   height: 100%;
 }
-.turn .case {
+.turn .metal {
   filter: drop-shadow(0 2.2rem 1.6rem rgb(2 4 20 / 0.6));
 }
 /* The picture with light in all marks is cut to the one that the hand points at. */
@@ -158,11 +158,6 @@
 }
 .turn .where {
   display: flex;
-  border: 1.5px solid #b27a2c;
-  border-radius: 0.7rem;
-  background: linear-gradient(#171005, #0a0703);
-  box-shadow: 0 0 0 4px rgb(20 12 3 / 0.8), 0 0 0 5.5px rgb(178 122 44 / 0.4);
-  font-family: var(--sl-font-mono);
 }
 .turn .where > div {
   padding: 0.65rem 1.3rem 0.75rem;
@@ -172,17 +167,17 @@
   border-left: 1.5px solid rgb(178 122 44 / 0.45);
 }
 .turn .where dt {
-  color: #cfae7c;
+  color: var(--lit-soft);
   font-size: 0.85rem;
   line-height: 1.3;
 }
 .turn .where dd {
-  color: #ffb52e;
+  color: var(--lit);
   font-size: clamp(1.3rem, 1rem + 1vw, 1.75rem);
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
-  text-shadow: 0 0 0.7em rgb(255 150 20 / 0.6);
+  text-shadow: var(--glow);
 }
 /* The numbers turn like those of a counter. */
 .turn .count {
@@ -261,7 +256,7 @@
   color: var(--gold);
 }
 /* The names of other steps lead to them. */
-.turn article label {
+.turn td label {
   display: inline-block;
   padding-block: 0.5rem;
   color: #fff;
@@ -269,14 +264,9 @@
   text-underline-offset: 0.22em;
   cursor: pointer;
 }
-.turn article label:hover {
+.turn td label:hover {
   color: var(--gold);
   text-decoration-thickness: 2px;
-}
-.turn article label:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 .turn .why {
   padding-top: 0.8rem;
@@ -285,22 +275,13 @@
 .turn .why b {
   color: #fff;
 }
-[data-night] .turn .why label {
-  margin-top: 0.2rem;
-  padding: 0.35rem 0.85rem;
-  border-radius: 0.5rem;
-  background: var(--gold);
-  color: #221500;
-  font-weight: 650;
-  text-decoration: none;
-}
-[data-night] .turn .why label:hover {
-  background: #ffd483;
+.turn .why label {
+  margin: 0.35rem 0 0.4rem 0.35rem;
 }
 [data-night] .turn article > code {
   display: block;
   margin-top: 0.9rem;
-  color: #cfae7c;
+  color: var(--lit-soft);
   font-size: 0.95rem;
 }
 /* Without :has() the board stays where it is: at now. */
@@ -325,6 +306,11 @@
   }
 }
 @media (max-width: 700px) {
+  .turn .why label {
+    display: flex;
+    width: fit-content;
+    margin: 0.7rem 0 0.5rem;
+  }
   [data-night] > .turn {
     padding-inline: 16px;
   }
@@ -339,6 +325,11 @@
   }
   .turn td:last-child {
     width: 6.7rem;
+  }
+}
+@media (max-width: 22rem) {
+  .turn .where dd {
+    font-size: 1.15rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

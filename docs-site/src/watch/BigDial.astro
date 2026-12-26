@@ -1,0 +1,144 @@
+---
+/**
+ * Between two parts of a page the edge of a very large dial rises. While a reader scrolls on, it turns back below a hand that
+ * stands still. It is an ornament: without scripts, and in a browser that does not know timelines of scrolling, it stands still.
+ */
+interface Props {
+  /** The number below the hand when the dial is in the middle of the window. */
+  at: number;
+}
+const { at: number } = Astro.props;
+const APART = 8;
+const LONG = 5; // each fifth mark is a long one
+const NUMBER = 10; // and each second long one has a number
+/** How large the dial is, and how far its marks go to both sides: enough for the width of the window and for its turning. */
+const sizes = [
+  { name: 'small', r: 640, half: 560 / 2 },
+  { name: 'middle', r: 1300, half: 1080 / 2 },
+  { name: 'large', r: 2600, half: 2600 / 2 },
+].map(({ name, r, half }) => {
+  const at = r - 13; // where the marks begin
+  const step = APART / at;
+  const reach = Math.asin(half / r) + 0.12;
+  const many = Math.ceil(reach / step / NUMBER) * NUMBER;
+  const line = (every: number, not: number, length: number) => {
+    let d = '';
+    for (let i = -many; i <= many; i += 1) {
+      if (i % every || (not && i % not === 0)) continue;
+      const [x, y] = [Math.sin(i * step), Math.cos(i * step)];
+      d += `M${(at * x).toFixed(1)} ${(r - at * y).toFixed(1)}l${(-length * x).toFixed(1)} ${(length * y).toFixed(1)}`;
+    }
+    return d;
+  };
+  const numbers = Array.from({ length: (2 * many) / NUMBER + 1 }, (_, i) => i - many / NUMBER).map((i) => ({ no: ((((number - 1 + i) % 10) + 10) % 10) + 1, turned: ((i * NUMBER * step * 180) / Math.PI).toFixed(2) }));
+  const wide = Math.ceil(r * Math.sin(reach + 0.02));
+  return { name, r, wide, high: Math.ceil(r - (r - 40) * Math.cos(reach)), small: line(1, LONG, 6), long: line(LONG, 0, 11), numbers };
+});
+---
+
+<div class="big-dial" aria-hidden="true">
+  {sizes.map(({ name, r, wide, high, small, long, numbers }) => (
+    <div class:list={['dial', name]} style={`--r:${r}px`}>
+      <svg class="marks" width={2 * wide} height={high} viewBox={`${-wide} 0 ${2 * wide} ${high}`} fill="none">
+        <path class="few" d={small} /><path d={long} />
+        {numbers.map(({ no, turned }) => <text transform={`rotate(${turned} 0 ${r})`} y="48">{no}</text>)}
+      </svg>
+    </div>
+  ))}
+  <i class="points"></i>
+</div>
+
+<style>
+  .big-dial {
+    position: relative;
+    height: 7.5rem;
+    margin-top: clamp(3.5rem, 9vh, 6rem);
+    view-timeline: --dial block;
+  }
+  .dial {
+    display: none;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    height: 44rem;
+    overflow: clip;
+    pointer-events: none;
+  }
+  /* the face, and on its edge the metal */
+  .dial::before {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle var(--r) at 50% var(--r), #1b2c78 calc(100% - 5px), #2a1604 calc(100% - 4.6px), #8d5a1c calc(100% - 4px), #ffe2a0 calc(100% - 2.4px), #d8993f calc(100% - 0.8px), transparent);
+    content: '';
+    mask: linear-gradient(#000 5rem, transparent);
+  }
+  .marks {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50%;
+    transform-origin: 50% var(--r);
+    stroke: rgb(244 247 255 / 0.8);
+    stroke-width: 1.6;
+  }
+  .marks .few {
+    stroke: rgb(244 247 255 / 0.45);
+    stroke-width: 1;
+  }
+  .marks text {
+    fill: var(--brass-top);
+    font: 400 1.35rem var(--letters);
+    stroke: none;
+    text-anchor: middle;
+  }
+  .points {
+    position: absolute;
+    top: 3.9rem;
+    left: 50%;
+    width: 13px;
+    height: 3.4rem;
+    background: linear-gradient(90deg, #ffe2a0 50%, #a36a22 50%);
+    clip-path: polygon(50% 0, 100% 74%, 50% 100%, 0 74%);
+    translate: -50%;
+  }
+  @media (max-width: 560px) {
+    .small {
+      display: block;
+    }
+  }
+  @media (min-width: 560.02px) and (max-width: 1080px) {
+    .middle {
+      display: block;
+    }
+  }
+  @media (min-width: 1080.02px) {
+    .large {
+      display: block;
+    }
+  }
+  @keyframes winds {
+    from {
+      rotate: calc(-1 * var(--turns));
+    }
+    to {
+      rotate: var(--turns);
+    }
+  }
+  .small {
+    --turns: 6deg;
+  }
+  .middle {
+    --turns: 4deg;
+  }
+  .large {
+    --turns: 2.6deg;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .marks {
+        animation: winds linear both;
+        animation-timeline: --dial;
+      }
+    }
+  }
+</style>

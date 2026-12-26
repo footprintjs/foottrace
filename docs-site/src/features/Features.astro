@@ -7,6 +7,7 @@ import Pause from '../night/Pause.astro';
 import Tile from '../night/Tile.astro';
 import Shot from '../shots/Shot.astro';
 import list from '../shots/shots.json';
+import BigDial from '../watch/BigDial.astro';
 import { agree, moments } from './shown.ts';
 
 agree();
@@ -18,7 +19,7 @@ const moment = CAN.find(({ id }) => id === 'moments')!;
 ---
 
 <section class="moments" aria-labelledby="moments">
-  <div class="panel" style={`--ground:${list.shots.moment.ground}`}>
+  <div class="panel case" style={`--ground:${list.shots.moment.ground}`}>
     <div class="words">
       <h1 id="moments">Go back to any moment.</h1>
       <p>This is a real run of a small program: it chooses a sled for a parcel. Pick a step, and see everything that was there right after it.</p>
@@ -28,14 +29,16 @@ const moment = CAN.find(({ id }) => id === 'moments')!;
       <Shot name="moment" still />
       <fieldset>
         <legend class="sr-only">A step of the night</legend>
-        {moments.map(({ id, name }, i) => <label><input type="radio" name="moment" value={id} checked={i === START} /><span>{name}</span></label>)}
+        {moments.map(({ id, name }, i) => <label class="key"><input type="radio" name="moment" value={id} checked={i === START} /><span>{name}</span></label>)}
       </fieldset>
     </div>
-    <div class="states">
+    <div class="states lit">
       {moments.map(({ state }) => <dl>{state.map(({ key, value, fresh }) => <div class:list={{ fresh }}><dt>{key}</dt><dd><code>{value}</code></dd></div>)}</dl>)}
     </div>
   </div>
 </section>
+
+<BigDial at={9} />
 
 <section aria-labelledby="more">
   <header>
@@ -51,7 +54,7 @@ const moment = CAN.find(({ id }) => id === 'moments')!;
         {can.more.map((one) => <p>{one}</p>)}
         <Fragment slot="after">
           {can.values && <dl>{can.values.map(([what, value]) => <div><dt>{what}</dt><dd>{value}</dd></div>)}</dl>}
-          {can.asks && <details><summary>{can.asks[0]}</summary><pre tabindex="0"><code>{can.asks[1]}</code></pre></details>}
+          {can.asks && <details><summary class="opens">{can.asks[0]}</summary><pre class="plate" tabindex="0"><code>{can.asks[1]}</code></pre></details>}
           <p class="more"><a href={can.href}>Its API and options</a> <a href={`${base}/${can.on[0]}`}>{can.on[1]}</a></p>
         </Fragment>
       </Tile>
@@ -59,14 +62,16 @@ const moment = CAN.find(({ id }) => id === 'moments')!;
   </div>
 </section>
 
+<BigDial at={6} />
+
 <section class="guides" aria-labelledby="others">
   <header><h2 id="others">And more</h2></header>
-  <ul>{others.map(({ href, name, what }) => <li><a href={href}>{name}</a><span>{what}</span></li>)}</ul>
+  <ul class="scale">{others.map(({ href, name, what }) => <li><a href={href}>{name}</a><span>{what}</span></li>)}</ul>
 </section>
 
 <section class="guides" aria-labelledby="guides">
   <header><h2 id="guides">The guides</h2></header>
-  <ul>{GUIDES.map(([slug, title, , what]) => <li><a href={`${base}/guides/${slug}/`}>{title}</a><span>{what}</span></li>)}</ul>
+  <ul class="scale">{GUIDES.map(([slug, title, , what]) => <li><a href={`${base}/guides/${slug}/`}>{title}</a><span>{what}</span></li>)}</ul>
 </section>
 
 <script>

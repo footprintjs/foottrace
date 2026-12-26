@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const FONTS = 'https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600&display=swap';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600&display=swap';
 
 /** Runs a module of this folder in a browser (send.ts). Returns the pictures that it sends, by their names, and what it says at the end. */
 export async function draw(module, query = '') {

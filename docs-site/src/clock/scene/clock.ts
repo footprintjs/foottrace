@@ -88,7 +88,7 @@ export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: 
   scale.add(lines);
   for (const [r, thick] of [[R * 0.755, 0.014], [R * 0.5, 0.012]] as const) scale.add(new Mesh(new TorusGeometry(r, thick, 6, 120), METAL.gold));
   const maker = put(all, new Group(), [0, 0, 0.14]);
-  words(maker, 'foottrace', 0.42, [0, -1.18, 0], { color: '#ffe3ab', weight: 700 }); // below the middle, where the hands at rest do not cover it
+  words(maker, 'foottrace', 0.46, [0, -1.18, 0], { color: '#ffe3ab', engraved: true }); // below the middle, where the hands at rest do not cover it
   words(maker, 'steps, not hours', 0.25, [0, -1.72, 0], { color: '#d9c89d', weight: 500 });
   const ink = maker.children as (Mesh & { material: MeshBasicMaterial })[];
 

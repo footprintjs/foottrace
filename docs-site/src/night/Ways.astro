@@ -19,7 +19,7 @@ const ways = [
   </header>
   <div class="bento">
     {ways.map(({ shot, to, name, what, href, by, does }) => (
-      <article class="tile half" style={`--ground:${list.shots[shot].ground}`} data-tile>
+      <article class="tile half case" style={`--ground:${list.shots[shot].ground}`} data-tile>
         <Shot name={shot} {to} back />
         <div class="words"><h3>{name}</h3><p>{what} <a {href}>{by}</a> {does}</p></div>
       </article>

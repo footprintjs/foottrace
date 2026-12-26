@@ -1,0 +1,142 @@
+/* The running text of the guides and of the reference, made of the parts of the watch (parts.css). */
+.content-panel h1#_top {
+  font: 400 clamp(2.3rem, 1.6rem + 2.4vw, 3.3rem)/1.08 var(--letters);
+  text-wrap: balance;
+}
+.sl-markdown-content :is(h2, h3):not(:where(.not-content *)) {
+  font-family: var(--letters);
+  font-weight: 400;
+}
+/* A name from the code keeps the letters of the code. */
+.sl-markdown-content :is(h2, h3) code {
+  font-weight: 600;
+}
+/* Before each part of a page: a piece of the track. */
+.sl-markdown-content .level-h2,
+.feature h2 {
+  padding-top: 1.6rem;
+  background:
+    repeating-linear-gradient(90deg, var(--mark) 0 1.5px, transparent 0 40px) 0 0 / 121.5px 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 8px) 0 0 / 121.5px 5px no-repeat;
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-thickness: 2px;
+}
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+  border-radius: 0.3rem;
+}
+
+.sl-markdown-content :is(ul, ol) > li:not(:where(.not-content *))::marker {
+  color: var(--gold);
+}
+/* On a phone these signs are always there. They are not what a reader looks for. */
+.sl-markdown-content .sl-anchor-link {
+  color: var(--sl-color-gray-4);
+}
+
+/* ---- Code: a plate with four screws. */
+.expressive-code {
+  --ec-codePadBlk: 1.5rem;
+  --ec-codePadInl: 1.25rem;
+}
+/* The name of its file is on a tab that is one piece with the plate. */
+.expressive-code .frame.has-title:not(.is-terminal) .header {
+  padding-inline-start: 1.4rem;
+  background: none;
+}
+.expressive-code .frame.has-title:not(.is-terminal) .header::before,
+.expressive-code .frame.has-title:not(.is-terminal) .title::after {
+  display: none;
+}
+.expressive-code .frame.has-title:not(.is-terminal) .title {
+  margin-bottom: -1.5px;
+  padding: 0.3rem 0.95rem;
+  border: 1.5px solid var(--brass-line);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: var(--sl-color-gray-7);
+  color: var(--sl-color-white);
+  font: 500 0.85rem/1.5 var(--sl-font-mono);
+}
+/* What is typed into a terminal is on the board. */
+.expressive-code .frame.is-terminal {
+  --button-spacing: 0.35rem;
+  --ec-codeFg: var(--lit);
+}
+.expressive-code .frame.is-terminal .header {
+  display: none;
+}
+.expressive-code .frame.is-terminal code {
+  padding-block: 0.8rem;
+}
+.expressive-code .frame.is-terminal .ec-line span {
+  color: inherit;
+}
+/* The button that copies is a knob on the edge of the plate, so that it does not lie on the code. */
+.expressive-code .frame:not(.is-terminal) .copy {
+  inset-block-start: 0;
+  inset-inline-end: 1.75rem;
+}
+.expressive-code .frame:not(.is-terminal, .has-title) .copy {
+  translate: 0 -50%;
+}
+.expressive-code .copy button {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1.5px solid var(--brass-line);
+  border-radius: 50%;
+  background: var(--enamel);
+  opacity: 1;
+}
+.expressive-code .copy button::before {
+  display: none;
+}
+.expressive-code .copy button::after {
+  margin: 0.48rem;
+  background: var(--gold);
+}
+@media (hover: hover) {
+  .expressive-code .copy button {
+    opacity: 0;
+  }
+  .expressive-code .frame:hover .copy button,
+  .expressive-code .copy button:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* ---- Tables: thin lines of brass. */
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  border-color: var(--hair);
+}
+.sl-markdown-content thead th:not(:where(.not-content *)) {
+  border-bottom: 1.5px solid var(--brass-line);
+}
+
+/* ---- The reference: what kind of name it is, its shape, and the lists of names. */
+.sl-markdown-content .ref-names ul {
+  gap: 0 2rem;
+}
+.sl-markdown-content .ref-names li {
+  --first: 1.5rem;
+  --mark: var(--ref);
+  padding: 0.55rem 0 0.8rem 1.75rem;
+  border: 0;
+  border-radius: 0;
+}
+.sl-markdown-content .ref-doors li {
+  padding: 1.35rem 1.6rem 1.5rem;
+  border: 0;
+  border-radius: 28px;
+  background: var(--enamel);
+}
+.sl-markdown-content li:has(> .ref-param, > p > .ref-param) {
+  --first: 0.9rem;
+  margin: 0;
+  padding-block-end: 1rem;
+  border: 0;
+}

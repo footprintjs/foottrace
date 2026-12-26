@@ -1,47 +1,22 @@
 /* The main pages: the night of the film goes on below it. They are dark in both themes, and each picture gives its colour to its tile. */
-body:has([data-night]) {
-  --sl-color-white: #ffffff;
-  --sl-color-gray-1: #e8edff;
-  --sl-color-gray-2: #c3cdf0;
-  --sl-color-gray-3: #a3b0dc;
-  --sl-color-gray-4: #6675ad;
-  --sl-color-gray-5: #34427c;
-  --sl-color-gray-6: #1a2558;
-  --sl-color-black: #070d2b;
-  --sl-color-text: #d9e1fb;
-  --sl-color-text-accent: #ffffff;
-  --sl-color-text-invert: #070d2b;
-  --sl-color-bg: #070d2b;
-  --sl-color-bg-nav: #070d2b;
-  --sl-color-hairline-light: #1f2b63;
-  --sl-color-hairline-shade: transparent;
-  --sl-color-hairline: #1f2b63;
-  color-scheme: dark;
-}
-:root[data-theme='light'] body:has([data-night]) :is(.by, .header-links a) {
-  color: var(--sl-color-gray-2);
-}
 [data-night] {
-  --night: #070d2b;
-  --ink: #f4f7ff;
-  --soft: #bdc8ee;
-  --gold: #ffc247;
-  --hair: rgb(189 200 238 / 0.22);
+  isolation: isolate;
   background: var(--night);
   color: var(--ink);
   font-size: 1.0625rem;
   line-height: 1.6;
 }
-[data-night] :is(h1, h2, h3, p, ol, ul, li, dl, dt, dd) {
+/* What the framework gives to plain text is taken away, so that a class is always stronger. */
+:where([data-night]) :is(h1, h2, h3, p, ol, ul, li, dl, dt, dd) {
   margin: 0;
   padding: 0;
   color: inherit;
   list-style: none;
 }
 [data-night] :is(h1, h2, h3) {
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  font-family: var(--letters);
+  font-weight: 400;
+  line-height: 1.12;
   text-wrap: balance;
 }
 [data-night] :is(h1, h2) span {
@@ -50,20 +25,15 @@ body:has([data-night]) {
 [data-night] p {
   text-wrap: pretty;
 }
-[data-night] a {
+[data-night] a:where(:not(.crown)) {
   color: inherit;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
-[data-night] a:hover {
+[data-night] a:where(:not(.crown)):hover {
   text-decoration-thickness: 2px;
 }
-[data-night] :is(a, summary, button):focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
-  border-radius: 4px;
-}
-[data-night] :is(pre, code) {
+:where([data-night] :is(pre, code)) {
   padding: 0;
   border: 0;
   background: none;
@@ -73,10 +43,6 @@ body:has([data-night]) {
 }
 [data-night] pre {
   margin: 0.4rem 0 0;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: rgb(4 8 30 / 0.55);
-  overflow-x: auto;
 }
 [data-night] details {
   width: 100%;
@@ -98,6 +64,9 @@ body:has([data-night]) {
   margin-inline: auto;
   padding-top: clamp(3.5rem, 10vh, 6.5rem);
 }
+[data-night] > .big-dial + section {
+  padding-top: 1.75rem;
+}
 [data-night] > section:last-of-type {
   padding-bottom: clamp(3.5rem, 10vh, 6.5rem);
 }
@@ -109,43 +78,12 @@ body:has([data-night]) {
   margin-bottom: clamp(1.75rem, 5vh, 3.25rem);
 }
 [data-night] section > header :is(h1, h2) {
-  font-size: clamp(2.1rem, 1.2rem + 3.3vw, 3.9rem);
-  letter-spacing: -0.045em;
-  line-height: 1.02;
+  font-size: clamp(2.3rem, 1.4rem + 3.3vw, 4.1rem);
+  line-height: 1.04;
 }
 [data-night] section > header p {
   max-width: 46ch;
   color: var(--soft);
-}
-.pause {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-top: 0.9rem;
-  padding: 0 16px 0 14px;
-  border: 1px solid rgb(189 200 238 / 0.35);
-  border-radius: 8px;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-.pause[hidden] {
-  display: none;
-}
-.pause:hover {
-  border-color: var(--gold);
-}
-.pause i {
-  width: 12px;
-  height: 12px;
-  background: linear-gradient(90deg, var(--gold) 34%, transparent 34% 66%, var(--gold) 66%);
-}
-.pause[data-state='paused'] i {
-  background: var(--gold);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 /* ---- The tiles. The snow of the picture runs out into the colour of its tile. */
@@ -157,7 +95,6 @@ body:has([data-night]) {
 :is(.tile, .panel) {
   display: grid;
   overflow: clip;
-  border-radius: 18px;
   background: linear-gradient(color-mix(in oklab, var(--ground) 62%, var(--night)), color-mix(in oklab, var(--ground) 34%, var(--night)));
 }
 .tile {
@@ -179,12 +116,10 @@ body:has([data-night]) {
   flex-direction: column;
   align-items: start;
   margin-top: -1.25rem;
-  padding: 0 24px 24px;
+  padding: 0 28px 30px;
 }
 [data-night] .tile :is(h2, h3) {
-  font-size: 1.5rem;
-  letter-spacing: -0.028em;
-  line-height: 1.15;
+  font-size: 1.65rem;
 }
 [data-night] .tile p {
   margin-top: 0.55rem;
@@ -203,15 +138,12 @@ body:has([data-night]) {
   display: grid;
   width: 100%;
   margin-top: auto;
-  padding: 10px 13px;
-  border-radius: 9px;
-  background: rgb(4 8 30 / 0.5);
-  translate: 0 6px;
+  padding: 9px 13px;
 }
 [data-night] .tile .said p {
   grid-area: 1 / 1;
   margin: 0;
-  color: #fff;
+  color: var(--lit);
   font: 400 0.78rem/1.55 var(--sl-font-mono);
   opacity: 0;
   overflow-wrap: anywhere;
@@ -242,8 +174,7 @@ body:has([data-night]) {
     padding: 28px 28px 28px 6px;
   }
   [data-night] .tile.wide :is(h2, h3) {
-    font-size: 2.1rem;
-    letter-spacing: -0.035em;
+    font-size: 2.35rem;
   }
   .tile.wide .said {
     margin-top: 1rem;
@@ -285,15 +216,10 @@ body:has([data-night]) {
 .on:is(p) {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 2rem;
+  gap: 0.9rem;
 }
 [data-night] > section > .on {
   margin-top: 1.75rem;
-}
-[data-night] .on a {
-  color: var(--gold);
-  font-size: 1.1rem;
-  font-weight: 600;
 }
 
 /* ---- How to begin. */
@@ -301,25 +227,14 @@ body:has([data-night]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
+  gap: 0.9rem;
 }
 [data-night] .install code {
-  font-size: clamp(1.0625rem, 0.95rem + 0.6vw, 1.4rem);
+  padding: 0.6rem 1.1rem;
+  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.3rem);
 }
 .install button {
-  min-width: 6rem;
-  min-height: 44px;
-  padding: 0 1.1rem;
-  border: 0;
-  border-radius: 8px;
-  background: var(--gold);
-  color: #221500;
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-.install button:hover {
-  background: #ffd27a;
+  min-width: 6.2rem;
 }
 .first ul {
   display: grid;
@@ -327,12 +242,11 @@ body:has([data-night]) {
   gap: 16px;
 }
 [data-night] .first li {
-  padding: 22px 24px 24px;
-  border-radius: 18px;
-  background: #121b4a;
+  padding: 26px 28px 28px;
+  background: linear-gradient(#22357f, #0f1a4d);
 }
 [data-night] .first h3 {
-  font-size: 1.2rem;
+  font-size: 1.4rem;
 }
 [data-night] .first li p {
   margin-top: 0.5rem;
@@ -373,7 +287,7 @@ body:has([data-night]) {
     grid-column: 1 / -1;
   }
   .tile .words {
-    padding: 0 20px 20px;
+    padding: 0 24px 28px;
   }
 }
 @media print {

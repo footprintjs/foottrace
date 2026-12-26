@@ -27,7 +27,7 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
     <fieldset class="watch">
       <legend>The step to go to</legend>
       {(['watch', 'marks'] as const).map((name) => (
-        <picture class={name === 'watch' ? 'case' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
+        <picture class={name === 'watch' ? 'metal' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
       ))}
       {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} /><span>Step {no}: {name}</span></label>)}
       <div class="hand" aria-hidden="true">
@@ -36,8 +36,8 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
       </div>
     </fieldset>
     <div class="board">
-      <dl class="where">
-        <div><dt>Step</dt><dd><span class="count" aria-hidden="true"><span>{ALL.map(({ no }) => <i>{no}</i>)}</span></span>{ALL.map(({ no }) => <b data-no={no}>{no}</b>)} of {NOW}</dd></div>
+      <dl class="where lit">
+        <div><dt>Step</dt><dd><span class="count" aria-hidden="true" data-pagefind-ignore><span>{ALL.map(({ no }) => <i>{no}</i>)}</span></span>{ALL.map(({ no }) => <b data-no={no}>{no}</b>)} of {NOW}</dd></div>
         <div><dt>By</dt><dd class="stack">{[...doers].map(([by, steps]) => <span data-no={steps.map(({ no }) => no).join(' ')}>{by}</span>)}</dd></div>
       </dl>
       <div class="stack" aria-live="polite">
@@ -58,7 +58,7 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
                 ))}
               </tbody>
             </table>
-            <p class="why"><b>Why this step?</b> {why.says} {why.step && <label for={`step-${why.step}`}>Go to step {why.step}</label>}</p>
+            <p class="why"><b>Why this step?</b> {why.says} {why.step && <label class="crown small" for={`step-${why.step}`}>Go to step {why.step}</label>}</p>
             <code>{call}</code>
           </article>
         ))}
