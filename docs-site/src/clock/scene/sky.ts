@@ -22,8 +22,8 @@ void main() {
   vec2 m = vec2(dot(v, side), dot(v, cross(side, moon))) / .1;
   float seas = n(m * 1.7 + 4.) * .6 + n(m * 4.2 + 9.) * .4;
   float disc = smoothstep(.1008, .0985, far);
-  vec3 lit = mix(vec3(.80, .83, .93), vec3(1., .985, .94), smoothstep(.34, .62, seas)) * (1. - .16 * smoothstep(.6, 1., far / .1));
-  c += (vec3(.42, .56, 1.) * exp(-far * 5.2) * .5 + vec3(.8, .88, 1.) * exp(-max(far - .1, 0.) * 26.) * .3) * stars;
+  vec3 lit = mix(vec3(.86, .78, .64), vec3(1., .955, .85), smoothstep(.34, .62, seas)) * (1. - .16 * smoothstep(.6, 1., far / .1));
+  c += (vec3(1., .62, .30) * exp(-far * 5.2) * .34 + vec3(1., .86, .62) * exp(-max(far - .1, 0.) * 26.) * .3) * stars;
   c = mix(c, lit, disc * stars);
   gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) / 200., 1.);
 }`;
@@ -61,7 +61,7 @@ void main() {
   gl_PointSize = clamp(${high.toFixed(3)} * (.6 + own * .8) * px / -v.z, 1., 26.);
   soft = smoothstep(.4, 2.2, -v.z) * smoothstep(0., .8, p.y) * smoothstep(tall, tall - 1., p.y);
 }`,
-    fragmentShader: 'uniform float much; varying float soft; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(.93, .96, 1., smoothstep(1., .25, r) * soft * much); }',
+    fragmentShader: 'uniform float much; varying float soft; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., .965, .90, smoothstep(1., .25, r) * soft * much); }',
   }));
   one.position.copy(at);
   one.frustumCulled = false;

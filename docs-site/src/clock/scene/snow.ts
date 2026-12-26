@@ -3,7 +3,7 @@ import { AdditiveBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, Mes
 import { PRINT, bootMap } from '../../film/boot.ts';
 import { softly } from '../../film/look.ts';
 
-const SNOW = '#eef3ff';
+const SNOW = '#f6f2ea';
 /** Grains, so that the snow is not as smooth as paper. The ground and the prints have the same ones, so no print has an edge. */
 const GRAIN = `
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -18,12 +18,12 @@ export const weave = (material: MeshLambertMaterial, vertex: readonly (readonly 
     for (const [line, more] of fragment) shader.fragmentShader = shader.fragmentShader.replace(line, `${line}\n${more}`);
   };
 };
-/** The matter of a snowy ground. With `rock`, what looks down is ice. */
+/** The matter of a snowy ground. With `rock`, what looks down is earth. */
 export function snowy(rock = false) {
   const material = new MeshLambertMaterial({ color: SNOW });
   weave(material, [['#include <common>', 'varying vec2 vYard; varying float vUp;'], ['#include <begin_vertex>', 'vYard = (modelMatrix * vec4(position, 1.)).xz; vUp = normal.y;']], [
     ['#include <common>', `varying vec2 vYard; varying float vUp;${GRAIN}`],
-    ['#include <map_fragment>', rock ? 'diffuseColor.rgb = mix(vec3(.10, .17, .42), diffuseColor.rgb, smoothstep(.12, .42, vUp + (gn(vYard * 5.) - .5) * .3));' : ''],
+    ['#include <map_fragment>', rock ? 'diffuseColor.rgb = mix(vec3(.27, .155, .075), diffuseColor.rgb, smoothstep(.12, .42, vUp + (gn(vYard * 5.) - .5) * .3));' : ''],
     ['#include <normal_fragment_maps>', GRAINS],
   ]);
   return material;

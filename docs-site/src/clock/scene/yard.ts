@@ -1,12 +1,12 @@
-/** The yard around the clock: snow, ten prints that lead to the sled, Mia, a lamp, and the chain of the clock. */
-import { CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TorusGeometry, Vector3, CatmullRomCurve3, type Object3D } from 'three';
+/** The yard around the clock: snow, ten prints that lead to the sled, Mia, and a lamp. */
+import { CylinderGeometry, Group, Mesh, PlaneGeometry, PointLight, SphereGeometry, Vector3, type Object3D } from 'three';
 import { brick, halo, lamp, paint, put, rod, solid, weld } from '../../film/look.ts';
 import { clamp, during, ease, noise, win } from '../../film/math.ts';
 import * as large from '../../snow/plan.ts';
 import { miaOf } from '../../snow/scene/mia.ts';
 import { board, pop, size } from '../../snow/scene/stage.ts';
 import { theSled } from '../../snow/scene/things.ts';
-import { CLOCK, dawn, frost, light } from '../plan.ts';
+import { dawn, frost, light } from '../plan.ts';
 import { NOW, T } from '../script.ts';
 import type { Told } from '../steps.ts';
 import type { Act } from './clock.ts';
@@ -41,24 +41,6 @@ function ground(to: Object3D) {
   put(to, new Mesh(shape, snowy())).receiveShadow = true;
 }
 
-/** Links of a chain along a line. */
-export function chain(to: Object3D, points: readonly Vector3[], link: number, thick: number, every: number, fine = 10): InstancedMesh {
-  const line = new CatmullRomCurve3([...points], false, 'centripetal');
-  const many = Math.floor(line.getLength() / every);
-  const one = new InstancedMesh(new TorusGeometry(link, thick, fine > 8 ? 9 : 6, fine * 2).scale(1.35, 1, 1), METAL.brass, many + 1);
-  const [x, turn] = [new Vector3(1, 0, 0), new Quaternion()];
-  for (let i = 0; i <= many; i++) {
-    const u = i / many;
-    turn.setFromUnitVectors(x, line.getTangentAt(u));
-    turn.multiply(new Quaternion().setFromAxisAngle(x, (i % 2) * (Math.PI / 2) + 0.4));
-    one.setMatrixAt(i, new Matrix4().compose(line.getPointAt(u), turn, new Vector3(1, 1, 1)));
-  }
-  one.castShadow = one.receiveShadow = true;
-  one.frustumCulled = false;
-  to.add(one);
-  return one;
-}
-
 export function yard(to: Object3D, { steps }: Told): Act {
   ground(to);
   const set = prints(to, TRACKS);
@@ -83,11 +65,6 @@ export function yard(to: Object3D, { steps }: Told): Act {
   solid(post, new SphereGeometry(0.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), METAL.old, [0.5, 2.23, 0], false);
   put(post, light_, [0.5, 1.95, 0.5]);
   const shine = halo(post, '#ffab4a', 3.4, 0.6, [0.5, 2.1, 0.1]);
-
-  // the chain falls over the shoulder of the clock, and lies in the snow
-  const { y, r } = CLOCK;
-  const lies = (x: number, z: number, over = 0.09) => new Vector3(x, high(x, z) + over, z);
-  chain(to, [new Vector3(0.3, y + r * 1.5, 0.12), new Vector3(1.6, y + r * 1.27, 0.05), new Vector3(3.6, y + r * 0.93, 0), new Vector3(5.45, y + r * 0.46, 0), new Vector3(6.05, y - 0.2, 0.05), new Vector3(6.1, 2.4, 0.15), lies(6.5, 0.35, 0.3), lies(7.7, 1.3), lies(8.9, 2.7), lies(8.6, 4.6), lies(9.7, 6.4), lies(12, 7.2), lies(15, 6.6)], 0.2, 0.055, 0.42);
 
   return (t, clock) => {
     const wind = frost(t);

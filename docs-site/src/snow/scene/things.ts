@@ -7,7 +7,7 @@ import { BACK, T } from '../script.ts';
 import type { Tale } from '../tale.ts';
 import { board, lines, pop, size, type Act } from './stage.ts';
 
-const [WOOD, WHITE, RED] = ['#8a5636', '#f2f6ff', '#d8483b'];
+const [WOOD, WHITE, RED] = ['#8a5636', '#fbf4e6', '#d8483b'];
 /** A card on a pole: what the record says at this track, and the name of the step. It leans back to face the eye. */
 export const card = (to: Object3D, says: string, name: string) => board(to, [...lines(says), { text: name, small: true, color: '#8a4b00' }], [0, 1.5, 0.14], { high: 0.44 });
 export function pole(to: Object3D, x: number, z: number) {
@@ -73,7 +73,7 @@ export function theSled(to: Object3D, { x, z, turn }: Place, sign: string) {
   for (const side of [-1, 1]) solid(box_, ring(0.13, 0.04, 16), paint('#fff1cf'), [-0.28 + side * 0.11, 0.9, 0]).rotation.set(0.4, 0, side * 0.7);
   solid(box_, box(0.6, 0.36, 0.04, 0.06), paint('#fffaf0'), [0.16, 0.36, 0.45], false);
   weld(box_);
-  words(parcel, 'Mia', 0.27, [0.16, 0.36, 0.482], { color: '#16204a', weight: 800 });
+  words(parcel, 'Mia', 0.27, [0.16, 0.36, 0.482], { color: '#3d1b0a', weight: 800 });
   return parcel;
 }
 export function sled(to: Object3D): Act {
@@ -94,8 +94,8 @@ export function screen(to: Object3D, { towns }: Tale): Act {
   one.rotation.y = SCREEN.turn;
   const still = put(one, new Group());
   const [wide, tall] = [6.4, 4.1];
-  solid(still, box(wide + 0.3, tall + 0.3, 0.22, 0.42), paint('#e8edfb'), [0, tall / 2 + 0.7, -0.14]);
-  for (const x of [-1.9, 1.9]) solid(still, rod(0.1, 1.2, { fine: 12 }), paint('#c5cfe8'), [x, 0.4, -0.14]);
+  solid(still, box(wide + 0.3, tall + 0.3, 0.22, 0.42), paint('#c89a5c'), [0, tall / 2 + 0.7, -0.14]);
+  for (const x of [-1.9, 1.9]) solid(still, rod(0.1, 1.2, { fine: 12 }), paint('#8a5636'), [x, 0.4, -0.14]);
   weld(still);
   solid(one, box(wide, tall, 0.06, 0.3), lamp('#2b2a6e', 0.55), [0, tall / 2 + 0.7, 0], false);
   words(one, 'The list', 0.5, [-wide / 2 + 0.5, tall + 0.05, 0.05], { color: '#ffffff', from: 'left' });

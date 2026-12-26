@@ -11,11 +11,11 @@ export function helperOf(to: Object3D): (does: Helping, clock: number) => void {
   const one = put(to, new Group());
   const skull = put(one, new Group());
   solid(skull, ball(0.72, 40), paint(SHELL)).scale.set(1.12, 0.94, 0.9);
-  for (const side of [-1, 1]) solid(skull, box(0.34, 0.34, 0.14, 0.16), paint('#5b8cff'), [side * 0.82, 0, 0]).rotation.y = Math.PI / 2;
+  for (const side of [-1, 1]) solid(skull, box(0.34, 0.34, 0.14, 0.16), paint('#4f9a80'), [side * 0.82, 0, 0]).rotation.y = Math.PI / 2;
   solid(skull, tube([[0, 0.62, 0], [0.02, 0.82, 0], [0.1, 0.98, 0]], 0.035, 8), paint(SHELL));
   weld(skull);
-  solid(one, box(1.14, 0.66, 0.32, 0.31, 8), gloss('#121a3c'), [0, 0.02, 0.58], false);
-  const eyes = [-0.24, 0.24].map((x) => solid(one, box(0.17, 0.3, 0.05, 0.08), lamp('#86c6ff', 1.7), [x, 0.02, 0.75], false));
+  solid(one, box(1.14, 0.66, 0.32, 0.31, 8), gloss('#1c100a'), [0, 0.02, 0.58], false);
+  const eyes = [-0.24, 0.24].map((x) => solid(one, box(0.17, 0.3, 0.05, 0.08), lamp('#a8f0d0', 1.7), [x, 0.02, 0.75], false));
   const tip = solid(one, ball(0.1, 16), lamp('#ffc247', 1.4), [0.12, 1.04, 0], false);
 
   return ({ x, y, z, dx, dy, there, looks, lost, t }, clock) => {
