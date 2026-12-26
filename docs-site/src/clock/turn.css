@@ -54,7 +54,6 @@
   border: 0;
 }
 .turn legend,
-.turn .mark span,
 .turn thead,
 .turn .where b {
   position: absolute;

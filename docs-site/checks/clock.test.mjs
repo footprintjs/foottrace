@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { load } from './load.mjs';
+import { standIn, thing } from './stand-in.mjs';
 
 const { FIRST, NOW, SAYS, STOPS, T, VISITS, WORDS, partOf } = await load('src/clock/script.ts');
 const { ALL, agrees, told } = await load('src/clock/steps.ts');
@@ -175,64 +176,64 @@ test('a watch is left out of the picture only when all of it is behind the eye',
 });
 
 /** As much of a page as the film needs. `scroll` goes to a moment, and `rest` lets the time go on until nothing asks for another picture, or for as many pictures as it is told. */
-async function filmPage(starts) {
+async function filmPage(t, starts) {
   const { play } = await load('src/clock/play.ts');
-  const thing = (more = {}) => {
-    const [says, names] = [new Map(), new Set()];
-    return {
-      on: {}, dataset: {}, style: { setProperty() {} }, says, clientWidth: 390, clientHeight: 788, offsetTop: 20, offsetHeight: 100, offsetLeft: 0, offsetWidth: 300,
-      classList: { toggle: (name, on) => void (on ? names.add(name) : names.delete(name)), has: (name) => names.has(name) },
-      getAttribute: (name) => says.get(name) ?? null, setAttribute: (name, value) => void says.set(name, value), removeAttribute: (name) => void says.delete(name),
-      toggleAttribute: (name, on) => { if (on) says.set(name, ''); else says.delete(name); return on; },
-      addEventListener(name, act) { this.on[name] = act; }, dispatchEvent() {}, ...more,
-    };
-  };
   const long = 14100;
-  let [t, now, next, drawn] = [starts, 0, undefined, undefined];
+  let [at, now, next, drawn] = [starts, 0, undefined, undefined];
   const [canvas, rail, pause, stage] = [thing(), thing({ offsetTop: 700 }), thing(), thing({ offsetHeight: 788 })];
   pause.says.set('aria-label', 'Pause the movement');
   const [cards, stops] = [WORDS.map(() => thing()), WORDS.map(() => thing())];
   const one = { canvas, '.stage': stage, '.parts': rail, '.push': pause };
-  const root = thing({ querySelector: (name) => one[name], querySelectorAll: (name) => (name === '[data-say]' ? cards : stops), getBoundingClientRect: () => ({ top: 56 - (t / T.end) * long, height: long + 788 }) });
-  const sees = class { observe() {} };
-  Object.assign(globalThis, {
-    window: thing(), document: thing({ hidden: false, fonts: thing() }), innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, ResizeObserver: sees, IntersectionObserver: sees,
-    matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ top: '56px', getPropertyValue: () => '0' }), requestAnimationFrame: (act) => { next = act; return 1; },
+  const root = thing({ querySelector: (name) => one[name], querySelectorAll: (name) => (name === '[data-say]' ? cards : stops), getBoundingClientRect: () => ({ top: 56 - (at / T.end) * long, height: long + 788 }) });
+  const [sees, window] = [class { observe() {} }, thing()];
+  standIn(t, {
+    window, document: thing({ hidden: false, fonts: thing() }), innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, ResizeObserver: sees, IntersectionObserver: sees,
+    matchMedia: (asks) => ({ matches: asks.includes('hover') }), getComputedStyle: () => ({ top: '56px', getPropertyValue: () => '0' }), requestAnimationFrame: (act) => { next = act; return 1; },
   });
-  play(root, {}, () => ({ draw: (at, clock) => { drawn = { at, clock }; }, resize() {}, prepare() {} }));
+  play(root, {}, () => ({ draw: (moment, clock, lean) => { drawn = { at: moment, clock, lean: lean[0] }; }, resize() {}, prepare() {} }));
   const rest = (pictures = 3000) => { for (let i = 0; i < pictures && next; i++) { const act = next; next = undefined; now += 16; act(performance.now() + now); } return next === undefined; };
-  const scroll = (to) => { t = to; window.on.scroll(); };
+  const scroll = (to) => { at = to; window.on.scroll(); };
   scroll(starts);
-  return { cards, stops, pause, root, rest, scroll, drawn: () => drawn, here: () => stops.flatMap(({ says }, i) => (says.has('aria-current') ? [i] : [])), told: () => cards.flatMap(({ classList }, i) => (classList.has('on') ? [i] : [])) };
+  const those = (list, is) => list.flatMap((one, i) => (is(one) ? [i] : []));
+  return {
+    pause, root, rest, scroll, drawn: () => drawn, mouse: (clientX) => root.on.pointermove({ clientX, clientY: 422 }),
+    here: () => those(stops, ({ says }) => says.has('aria-current')), past: () => those(stops, ({ classList }) => classList.has('past')), told: () => those(cards, ({ classList }) => classList.has('on')),
+  };
 }
 
-test('one button stops everything that moves by itself, and the story still goes with the page', async () => {
-  const { drawn, here, pause, rest, root, scroll, told } = await filmPage(0);
+test('one button stops everything that moves by itself, and the story still goes with the page', async (t) => {
+  const { drawn, here, mouse, pause, rest, root, scroll, told } = await filmPage(t, 0);
+  mouse(390);
   assert.equal(rest(50), false, 'it moves by itself');
-  const { clock } = drawn();
-  assert.ok(clock > 0.5);
+  const { clock, lean } = drawn();
+  assert.ok(clock > 0.5 && lean > 0.5, 'and leans to the mouse');
   pause.on.click();
   assert.deepEqual([pause.says.get('aria-pressed'), pause.title], ['true', 'Let it move again']);
-  assert.equal(rest(5), true, 'then nothing asks for another picture');
-  assert.deepEqual([drawn().clock, root.says.has('data-moves')], [clock, false]);
+  rest(1);
+  const stands = drawn().lean;
+  mouse(0);
+  assert.equal(rest(5), true, 'then nothing asks for another picture, and the mouse does not either');
+  assert.deepEqual([drawn().clock, drawn().lean, root.says.has('data-moves')], [clock, stands, false]);
   scroll(STOPS[6]);
   assert.equal(rest(), true);
-  assert.deepEqual([drawn(), here(), told()], [{ at: STOPS[6], clock }, [6], [6]]);
+  assert.ok(Math.abs(drawn().at - STOPS[6]) < 1e-9);
+  assert.deepEqual([drawn().clock, here(), told()], [clock, [6], [6]]);
   pause.on.click();
   assert.deepEqual([pause.says.get('aria-pressed'), pause.title], ['false', 'Pause the movement']);
   assert.equal(rest(50), false);
   assert.ok(drawn().clock > clock);
 });
 
-test('also between two parts, and after a jump, one mark says where we are', async () => {
-  const between = (SAYS[1][1] + SAYS[2][0]) / 2;
-  const { here, rest, scroll, stops, told } = await filmPage(between);
+test('also between two parts, and after a jump, one mark says where we are', async (t) => {
+  const { here, past, rest, scroll, told } = await filmPage(t, (SAYS[1][1] + SAYS[2][0]) / 2);
   rest(3);
   assert.deepEqual([here(), told()], [[1], []]);
   scroll(STOPS[9]);
   rest(3);
-  assert.deepEqual([here(), told()], [[9], [9]]);
-  assert.deepEqual(stops.flatMap(({ classList }, i) => (classList.has('past') ? [i] : [])), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual([here(), past(), told()], [[9], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [9]]);
+  scroll(0);
+  rest(3);
+  assert.deepEqual([here(), past(), told()], [[0], [0], [0]]);
 });
 
 test('the hand that somebody pulls stops at the first step and at the last one', async () => {
@@ -245,12 +246,12 @@ test('the hand that somebody pulls stops at the first step and at the last one',
   assert.equal(way(1, 3, 5.5, 8, 9.9, 0.1), 10);
 });
 
-test('whoever goes to another step chooses it, and the page stays where it is', async () => {
+test('whoever goes to another step chooses it, and the page stays where it is', async (t) => {
   const { turn } = await load('src/clock/turn.ts');
   const hears = () => ({ on: {}, addEventListener(name, act) { this.on[name] = act; }, setAttribute() {}, removeAttribute() {} });
   const marks = ALL.map(({ no }) => ({ id: `step-${no}`, checked: no === NOW, focus(how) { this.how = how; } }));
   const [grip, label] = [{ ...hears(), closest: () => ({}) }, { ...hears(), htmlFor: 'step-9' }];
-  globalThis.IntersectionObserver = class { observe() {} };
+  standIn(t, { IntersectionObserver: class { observe() {} } });
   turn({ ...hears(), querySelector: () => grip, querySelectorAll: (names) => (names.startsWith('input') ? marks : [label]) });
   let alone = true; // then the browser would choose it, and scroll to it
   label.on.click({ preventDefault() { alone = false; } });
@@ -271,8 +272,8 @@ test('what cannot be read from a picture is there as words, and only once', () =
   const [film, own] = [read('clock/Film.astro'), read('clock/Turn.astro')];
   assert.match(film, /alt=\{FIRST\}/);
   assert.match(FIRST, /^A pocket watch .+ ten boot prints .+ North\.$/);
-  // each mark of the watch says which step it is. The same words beside it are for the eye
-  assert.match(own, /aria-label=\{`Step \$\{no\}: \$\{name\}`\} \/><span aria-hidden="true">Step \{no\}: \{name\}<\/span>/);
+  // each mark of the watch says which step it is
+  assert.match(own, /aria-label=\{`Step \$\{no\}: \$\{name\}`\} \/><\/label>/);
   // the figures on the boards are no words that somebody looks for
   for (const [page, many] of [[film, 1], [own, 2]]) assert.equal(page.match(/<(?:dl|thead)\b[^>]* data-pagefind-ignore/g)?.length, many);
 });

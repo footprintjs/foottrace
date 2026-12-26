@@ -29,7 +29,7 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
       {(['watch', 'marks'] as const).map((name) => (
         <picture class={name === 'watch' ? 'metal' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
       ))}
-      {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} aria-label={`Step ${no}: ${name}`} /><span aria-hidden="true">Step {no}: {name}</span></label>)}
+      {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} aria-label={`Step ${no}: ${name}`} /></label>)}
       <div class="hand" aria-hidden="true">
         <picture><source srcset={file('hand', 'avif').src} type="image/avif" /><img src={file('hand', 'webp').src} alt="" loading="lazy" decoding="async" /></picture>
         <i data-grip></i>
