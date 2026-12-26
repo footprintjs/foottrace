@@ -11,12 +11,13 @@ import { NOW, T } from '../script.ts';
 import type { Told } from '../steps.ts';
 import type { Act } from './clock.ts';
 import { METAL } from './metal.ts';
+import { city } from './city.ts';
 import { prints, snowy, type Print } from './snow.ts';
 
-/** How high the snow lies: flat where something stands, and in soft hills behind the clock. */
+/** How high the snow lies: flat where something stands, and in soft hills beside it. */
 export function high(x: number, z: number) {
-  const flat = clamp(1.5 - Math.hypot(x * 0.55, z - 2) / 9);
-  return (noise(x / 13 + 3, z / 11 + 8) - 0.5) * 3 * (1 - flat * 0.92) + (noise(x / 4.5 + 40, z / 5 + 11) - 0.5) * 0.3 + Math.max(0, -z - 6) * 0.085 + Math.exp(-((x / 5.2) ** 2) - ((z - 0.2) / 1.5) ** 2) * 0.55;
+  const flat = Math.max(clamp(1.5 - Math.hypot(x * 0.55, z - 2) / 9), clamp((-z - 2) / 5)); // and where the city is
+  return (noise(x / 13 + 3, z / 11 + 8) - 0.5) * 3 * (1 - flat * 0.92) + (noise(x / 4.5 + 40, z / 5 + 11) - 0.5) * 0.3 + Math.exp(-((x / 5.2) ** 2) - ((z - 0.2) / 1.5) ** 2) * 0.55;
 }
 const steep = (x: number, z: number) => new Vector3(high(x - 0.4, z) - high(x + 0.4, z), 0.8, high(x, z - 0.4) - high(x, z + 0.4)).normalize();
 
@@ -43,6 +44,7 @@ function ground(to: Object3D) {
 
 export function yard(to: Object3D, { steps }: Told): Act {
   ground(to);
+  city(to, high);
   const set = prints(to, TRACKS);
 
   // the figures were made for a larger yard, so they are set into a smaller one of their own

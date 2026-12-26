@@ -1,4 +1,4 @@
-/** What a clock is made of: the wooden frame around its dial, its wheels, its hands, and the ten marks. Each mark is a boot print, because each step leaves one. */
+/** What a clock is made of: the round frame of its dial, its wheels, its hands, and the ten marks. Each mark is a boot print, because each step leaves one. */
 import {
   BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Path, PlaneGeometry, Quaternion, Shape, SplineCurve, TorusGeometry, Vector2, Vector3, Color, SphereGeometry,
   type Material, type Object3D,
@@ -24,14 +24,14 @@ function teeth(r: number, many: number, deep: number, wide = 0.5) {
   return shape;
 }
 
-/** A frame of turned wood with the radius 1 and an edge of brass inside of it, seen from the front. With a `ring` it can hang on a chain. */
+/** A round frame with the radius 1 and an edge of brass inside of it, seen from the front. With a `ring` it can hang on a chain. */
 export function frameShapes(fine = 128, ring = false) {
   // both go from the back, around the outside, to the front, and back through the opening
   const turned = (points: readonly (readonly [number, number])[], many: number) => new LatheGeometry(new SplineCurve(points.map(([x, y]) => new Vector2(x, y))).getPoints(many), fine).rotateX(Math.PI / 2);
-  const wood = turned([[OPEN + 0.02, -0.15], [0.93, -0.155], [0.985, -0.12], [0.997, -0.04], [0.992, 0.035], [0.965, 0.07], [0.945, 0.078], [0.94, 0.1], [0.925, 0.132], [0.9, 0.138], [0.878, 0.12], [0.872, 0.09], [OPEN + 0.02, 0.07], [OPEN + 0.02, -0.15]], 64);
+  const outer = turned([[OPEN + 0.02, -0.15], [0.93, -0.155], [0.985, -0.12], [0.997, -0.04], [0.992, 0.035], [0.965, 0.07], [0.945, 0.078], [0.94, 0.1], [0.925, 0.132], [0.9, 0.138], [0.878, 0.12], [0.872, 0.09], [OPEN + 0.02, 0.07], [OPEN + 0.02, -0.15]], 64);
   const brass = turned([[OPEN, -0.15], [OPEN + 0.028, -0.15], [OPEN + 0.03, 0.05], [OPEN + 0.024, 0.088], [OPEN + 0.01, 0.092], [OPEN, 0.06], [OPEN, -0.15]], 36);
-  if (!ring) return { wood, brass };
-  return { wood, brass: joined(brass, new CylinderGeometry(0.05, 0.075, 0.12, 24).translate(0, 1.04, 0), new SphereGeometry(0.062, 24, 14).translate(0, 1.115, 0), new TorusGeometry(0.19, 0.03, 16, 48).scale(1, 0.94, 1).translate(0, 1.32, 0)) };
+  if (!ring) return { outer, brass };
+  return { outer, brass: joined(brass, new CylinderGeometry(0.05, 0.075, 0.12, 24).translate(0, 1.04, 0), new SphereGeometry(0.062, 24, 14).translate(0, 1.115, 0), new TorusGeometry(0.19, 0.03, 16, 48).scale(1, 0.94, 1).translate(0, 1.32, 0)) };
 }
 const OPEN = 0.845;
 /** A large wheel without a middle, so that one can go through it. */
@@ -79,8 +79,8 @@ export const markAt = (step: number) => { const a = (step / NOW) * Math.PI * 2; 
 export function marks(to: Object3D, dials: readonly { readonly at: Vector3; readonly r: number; readonly size: number }[], { metal = METAL.print as Material, fine = true } = {}) {
   const many = dials.length * NOW;
   const glows = new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, toneMapped: false, fog: false });
-  // the colour of each print says how much light is in it. It has to be seen on pale enamel, so it is an ember and not gold
-  glows.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'float lit = vColor.r; diffuseColor = vec4(mix(vec3(.34, .05, .005), vec3(.74, .065, .005), smoothstep(.1, .9, lit)), smoothstep(0., .75, lit));'); };
+  // the colour of each print says how much light is in it. It has to be seen on white glass, so it is an ember and not gold
+  glows.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'float lit = vColor.r; diffuseColor = vec4(mix(vec3(.34, .05, .005), vec3(.74, .065, .005), smoothstep(.1, .9, lit)), smoothstep(.36, .8, lit));'); };
   // left and right are two shapes, and each of them is drawn at once for all dials
   const feet = [false, true].map((left) => {
     const shape = bootShape(left, 0.1, fine);

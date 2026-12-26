@@ -3,11 +3,11 @@ import { clamp, during, ease, lerp, win } from '../film/math.ts';
 import { NOW, T, VISITS } from './script.ts';
 
 /** The clock in the snow: how high the middle of its dial is, and how large the frame around it. */
-export const CLOCK = { y: 11.3, r: 3.9 } as const;
+export const CLOCK = { y: 15.5, r: 3.9 } as const;
 /** The way into it goes below the hands, so its middle is lower than that of the dial. */
-export const AXIS = 9.74;
-/** The pictures of the clock that a reader turns (../../pictures/clock.ts): how far they go from the middle of the dial, in sizes of its frame, and how much shorter this clock is below the dial. */
-export const PICTURE = { side: 1.31, up: 2.12, down: 2.63, marks: 0.627, hand: 0.66, shorter: 2 } as const;
+export const AXIS = 13.94;
+/** The pictures of the clock that a reader turns (../../pictures/clock.ts): how far they go from the middle of the dial, in sizes of its frame, and where the window of the pendulum is. */
+export const PICTURE = { side: 1.56, up: 2.0, down: 2.86, marks: 0.627, hand: 0.66, window: { top: 1.4, low: 2.76, half: 0.58 } } as const;
 /** Behind this line is the time inside of the clock. */
 export const GATE = -1.4;
 /** The size of a frame on the way back, and how large its opening is. */

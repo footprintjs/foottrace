@@ -1,4 +1,4 @@
-/** The sky and the light of a picture: one quiet colour at a time, as wood has them. The night is that of the film: grey snow, and warm light on it. Numbers only. */
+/** The sky and the light of a picture: one quiet colour at a time. The night is that of the film: grey snow, and warm light on it. Numbers only. */
 
 type Rgb = readonly [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Rgb;

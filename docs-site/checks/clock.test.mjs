@@ -152,7 +152,7 @@ test('in every window a frame and the name of its step can be seen whole', () =>
   }
 });
 for (const [wide, tall] of [[1280, 736], [1920, 1016], [844, 326], [820, 1116], [390, 788], [320, 520]]) {
-  test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each frame, and not through its wood`, () => {
+  test(`in a window of ${wide} × ${tall} the eye flies through the clock and through each frame, and not through its iron or its stone`, () => {
     const { all, at } = flight(wide, tall);
     // first through the open middle of the dial, and not through the iron ring around it
     const gates = [[0.12, CLOCK.y, CLOCK.r * GLASS.from - 0.12], [GATE, AXIS, 2.4], ...VISITS.slice(0, -1).map(({ step }) => [DEEP[step], AXIS, FRAME.r * FRAME.open * 0.8])];
@@ -273,7 +273,7 @@ test('the whole story can be read aloud, also the parts that are not there at th
 test('what cannot be read from a picture is there as words, and only once', () => {
   const [film, own] = [read('clock/Film.astro'), read('clock/Turn.astro')];
   assert.match(film, /alt=\{FIRST\}/);
-  assert.match(FIRST, /^An old wooden clock .+ pendulum of brass\. .+ ten boot prints .+ North\.$/);
+  assert.match(FIRST, /^The lit clock of an old stone tower, .+ ten boot prints .+ golden wheels\.$/);
   // each mark of the clock says which step it is
   assert.match(own, /aria-label=\{`Step \$\{no\}: \$\{name\}`\} \/><\/label>/);
   // the figures on the boards are no words that somebody looks for

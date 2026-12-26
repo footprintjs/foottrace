@@ -1,14 +1,14 @@
-/** The large old clock in the snow. Its dial has ten prints in the place of hours. When its hand goes back, the dial opens behind the hand, and its wheels and the way into the past can be seen. */
+/** The clock in its tower. Its dial has ten prints in the place of hours. When its hand goes back, the dial opens behind the hand, and its wheels and the way into the past can be seen. */
 import { AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PointLight, Shape, SphereGeometry, Vector3, type Object3D } from 'three';
-import { box, halo, paint, put, rod, solid, tube, weld, words, type V } from '../../film/look.ts';
+import { halo, paint, put, rod, solid, tube, weld } from '../../film/look.ts';
 import { ease, win } from '../../film/math.ts';
 import { AXIS, CLOCK, GATE, frost, light, swings, turned } from '../plan.ts';
 import { NOW, T } from '../script.ts';
 import type { Told } from '../steps.ts';
-import { caseOf, leans } from './case.ts';
 import { GLASS, dialOf } from './dial.ts';
 import { METAL, brushed } from './metal.ts';
-import { WOOD } from './wood.ts';
+import { STONE } from './stone.ts';
+import { leans, towerOf } from './tower.ts';
 import { frameShapes, handShape, joined, marks, meshOf, wheel } from './works.ts';
 
 /** It is built around a dial with this radius, and then made as large as the plan says. */
@@ -16,7 +16,6 @@ const R = 5.4;
 const SIZE = CLOCK.r / R;
 /** The dial ends under its frame. */
 const DIAL = R * 0.86;
-const INK = '#3d1b0a';
 export type Act = (t: number, clock: number) => void;
 
 /** Where the wheels stand, how large they are, and how fast each one goes. They leave the way below the hands free. */
@@ -37,13 +36,13 @@ export interface Clock {
   /** For a picture of a part of it: the hands, the snow on it, the light in its air, and what sets the light of each mark. */
   readonly parts: { readonly hands: Object3D; readonly small: Object3D; readonly thin: Object3D; readonly snow: Object3D; readonly glass: Object3D; readonly pendulum: Object3D; readonly lights: readonly Object3D[]; readonly mark: (step: number, light: number) => void };
 }
-export function clock(to: Object3D, { steps }: Told, { fine, shorter }: { readonly fine: boolean; readonly shorter?: number }): Clock {
+export function clock(to: Object3D, { steps }: Told, { fine }: { readonly fine: boolean }): Clock {
   const all = put(to, new Group(), [0, CLOCK.y, 0]);
   all.scale.setScalar(SIZE);
-  const { pendulum, corners, warm } = caseOf(all, DIAL + 0.12, shorter);
-  const { wood, brass } = frameShapes(fine ? 160 : 112);
-  meshOf(all, wood.scale(R, R, R), WOOD.ring);
-  meshOf(all, brass.scale(R, R, R), METAL.black);
+  const { pendulum, corners, warm } = towerOf(all, DIAL + 0.12);
+  const { outer, brass } = frameShapes(fine ? 160 : 112);
+  meshOf(all, outer.scale(R, R, R), STONE.iron);
+  meshOf(all, brass.scale(R, R, R), METAL.gold);
 
   const { panes, uniforms, room } = dialOf(all, R);
   const set = marks(all, [{ at: new Vector3(0, 0, 0.13), r: R * GLASS.marks, size: 0.72 }], { metal: METAL.black });
@@ -51,8 +50,8 @@ export function clock(to: Object3D, { steps }: Told, { fine, shorter }: { readon
   // the hands. The large one points at the step, and the thin one only goes round
   const hands = put(all, new Group(), [0, 0, 0.3]);
   const small = put(hands, new Group());
-  // each hand is dark on the pale dial, and has an edge of gold, so that it can be seen before the dark inside too
-  const twice = (hand: Object3D, long: number, wide: number) => { meshOf(hand, handShape(long, wide), METAL.gold); const inner = meshOf(hand, handShape(long * 0.965, wide * 0.72), METAL.iron, false); inner.position.z = wide * 0.24; };
+  // each hand is black on the white dial, and has an edge of gold, so that it can be seen before the dark inside too
+  const twice = (hand: Object3D, long: number, wide: number) => { meshOf(hand, handShape(long, wide), METAL.gold); const inner = meshOf(hand, handShape(long * 0.965, wide * 0.72), METAL.black, false); inner.position.z = wide * 0.24; };
   twice(small, R * 0.35, 0.26);
   const large = put(hands, new Group(), [0, 0, 0.12]);
   twice(large, R * 0.52, 0.24);
@@ -92,18 +91,8 @@ export function clock(to: Object3D, { steps }: Told, { fine, shorter }: { readon
   glass.renderOrder = 5;
   all.add(glass);
 
-  // snow lies on it, and at its foot
-  const cap: readonly (readonly [V, V])[] = [
-    [[4.6, 7.42, -0.5], [1.05, 0.2, 0.6]], [[-4.75, 7.36, -0.5], [0.95, 0.18, 0.6]], [[2.5, 9.26, -0.3], [0.8, 0.2, 0.42]], [[-2.45, 9.28, -0.3], [0.85, 0.2, 0.42]], [[6.05, 7.74, -0.45], [0.5, 0.15, 0.5]], [[-6.05, 7.74, -0.45], [0.5, 0.15, 0.5]], [[0, 8.76, -0.4], [0.56, 0.15, 0.5]],
-    [[-2.3, -14.92, 0.02], [1.9, 0.16, 0.36]], [[3, -14.92, 0], [1.5, 0.14, 0.36]], [[5.05, -14.8, -0.4], [0.5, 0.18, 0.7]], [[-5, -14.8, -0.4], [0.6, 0.2, 0.7]],
-  ];
+  // snow lies on the lower edge of the round frame, thick in the middle and thin at its ends
   const white = put(all, new Group());
-  for (const [at, [w, h, d]] of cap) {
-    const lump = solid(white, new SphereGeometry(1, 22, 14), paint('#f7efe0'), at);
-    lump.scale.set(w, h, d);
-    lump.rotation.z = at[1] > 9 ? -Math.sign(at[0]) * 0.3 : 0; // on the scrolls it lies a little to the side
-  }
-  // and along the lower edge of the round frame, thick in the middle and thin at its ends
   const [far, up, end] = [R * 0.905, R * 0.085, 0.36];
   const drift = new Shape().absarc(0, 0, far, Math.PI + end, -end, false);
   const over = Math.hypot(far * Math.cos(end), far * Math.sin(end) + up);

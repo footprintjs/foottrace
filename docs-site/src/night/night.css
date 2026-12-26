@@ -1,4 +1,4 @@
-/* The main pages: a room of dark wood, by lamplight. They are dark in both themes, and each picture gives its colour to its tile. */
+/* The main pages: the night over the old city. They are dark in both themes, and each picture gives its colour to its tile. */
 [data-night] {
   isolation: isolate;
   background: var(--night);

@@ -1,4 +1,4 @@
-/* The running text of the guides and of the reference, made of the parts of the old clock (parts.css). */
+/* The running text of the guides and of the reference, made of the parts of the clock tower (parts.css). */
 .content-panel h1#_top {
   font: 400 clamp(2.3rem, 1.6rem + 2.4vw, 3.3rem)/1.08 var(--letters);
   text-wrap: balance;

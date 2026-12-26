@@ -1,11 +1,11 @@
-/** The sky over the snow, with a large moon, and the snow that falls. When the time runs back, it falls up. */
+/** The sky over the city, with clouds in the light of the moon, and the snow that falls. When the time runs back, it falls up. */
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Mesh, NormalBlending, Points, ShaderMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
 import { rng } from '../../film/math.ts';
 import type { World } from '../../snow/worlds.ts';
 
-/** Where the moon stands, seen from the clock. */
-export const MOON = new Vector3(0.36, 0.3, -1).normalize();
-const PAINT = `varying vec3 d; uniform vec3 top, low, moon; uniform float stars, time;
+/** Where the moon stands, seen from the clock: high up, to the left and before it, so that its light runs over the stone from the side. */
+export const MOON = new Vector3(-0.62, 0.62, 0.5).normalize();
+const PAINT = `varying vec3 d; uniform vec3 top, low; uniform float stars, time;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -16,22 +16,21 @@ void main() {
   float r = h(id);
   float star = smoothstep(.05 * fract(r * 91.) + .025, .0, length(q - (vec2(h(id + 3.1), h(id + 7.7)) - .5) * .7)) * step(.9, r) * (.7 + .3 * sin(time * .8 + r * 90.));
   c += star * stars * smoothstep(.06, .3, up);
-  // a moon with soft dark seas, and its light around it
-  float far = acos(clamp(dot(v, moon), -1., 1.));
-  vec3 side = normalize(cross(moon, vec3(0, 1, 0)));
-  vec2 m = vec2(dot(v, side), dot(v, cross(side, moon))) / .1;
-  float seas = n(m * 1.7 + 4.) * .6 + n(m * 4.2 + 9.) * .4;
-  float disc = smoothstep(.1008, .0985, far);
-  vec3 lit = mix(vec3(.86, .78, .64), vec3(1., .955, .85), smoothstep(.34, .62, seas)) * (1. - .16 * smoothstep(.6, 1., far / .1));
-  c += (vec3(1., .62, .30) * exp(-far * 5.2) * .34 + vec3(1., .86, .62) * exp(-max(far - .1, 0.) * 26.) * .3) * stars;
-  c = mix(c, lit, disc * stars);
+  // clouds, with the light of the city below and that of the moon above. They are thin near the horizon
+  vec2 at = vec2(az * 2.1 - time * .004, up * 6.2);
+  float bend = n(at * .8 + 3.), cloud = n(at + bend * 1.4) * .55 + n(at * 2.3 + bend * 2. + 7.) * .3 + n(at * 5.1 + 2.) * .15;
+  float thick = smoothstep(.36, .7, cloud) * smoothstep(-.02, .1, up);
+  vec3 lit = mix(low * .92, top * 2.6 + vec3(.075, .09, .125), smoothstep(.0, .5, up)) * (.72 + .55 * smoothstep(.45, .9, cloud));
+  c = mix(c, lit, thick * .8 * stars);
+  // the lamps of the city in the mist
+  c += vec3(.34, .19, .085) * exp(-max(up, 0.) * 8.) * stars * .7;
   gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) / 200., 1.);
 }`;
 /** Returns what sets the sky to a world. */
 export function skyOf(to: Object3D): (world: World, clock: number) => void {
-  const uniforms = { top: { value: new Color() }, low: { value: new Color() }, moon: { value: MOON }, stars: { value: 1 }, time: { value: 0 } };
+  const uniforms = { top: { value: new Color() }, low: { value: new Color() }, stars: { value: 1 }, time: { value: 0 } };
   const dome = new Mesh(new SphereGeometry(230, 40, 28), new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false, uniforms, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: PAINT }));
-  dome.renderOrder = -10;
+  dome.renderOrder = 1; // after all that stands before it, so that only the sky that is seen has to be painted
   to.add(dome);
   return ({ top, low, stars }, clock) => {
     uniforms.top.value.setRGB(...top);

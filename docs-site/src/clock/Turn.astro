@@ -13,9 +13,9 @@ const file = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]
 const PROGRAM = 'the program';
 const doers = Map.groupBy(ALL, ({ by = PROGRAM }) => by);
 /** Where a mark is, in parts of the picture. How far everything is from the middle of the dial: plan.ts. */
-const { side, up, down, marks, hand } = PICTURE;
+const { side, up, down, marks, hand, window } = PICTURE;
 const part = (n: number) => `${+(100 * n).toFixed(3)}%`;
-const picture = `--wide:${2 * side};--high:${up + down};--middle:${part(up / (up + down))};--hand:${part(hand / side)}`;
+const picture = `--wide:${2 * side};--high:${up + down};--middle:${part(up / (up + down))};--hand:${part(hand / side)};--window:${part((up + window.top) / (up + down))} ${part(0.5 - window.half / (2 * side))} ${part((down - window.low) / (up + down))}`;
 const place = (no: number) => { const a = (no / NOW) * 2 * Math.PI; return `left:${part(0.5 + (marks * Math.sin(a)) / (2 * side))};top:${part((up - marks * Math.cos(a)) / (up + down))}`; };
 /** What belongs to the chosen step is there, and the hand points at it. */
 const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.turn:has(#step-${no}:checked) [data-no~='${no}']{opacity:1;visibility:visible}`).join('');
@@ -31,7 +31,7 @@ const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.t
     <fieldset class="old" style={picture}>
       <legend>The step to go to</legend>
       {(['clock', 'pendulum', 'marks'] as const).map((name) => (
-        <picture class={name === 'clock' ? 'whole' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
+        <div class={name === 'clock' ? 'whole' : name}><picture><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture></div>
       ))}
       {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} aria-label={`Step ${no}: ${name}`} /></label>)}
       <div class="hand" aria-hidden="true">

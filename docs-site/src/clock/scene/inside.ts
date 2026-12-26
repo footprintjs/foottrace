@@ -10,7 +10,7 @@ import { SCENES } from './isles.ts';
 import { METAL, brushed } from './metal.ts';
 import { flakes } from './sky.ts';
 import { banks, spiral, streaks } from './tunnel.ts';
-import { WOOD } from './wood.ts';
+import { STONE } from './stone.ts';
 import { chainOf, frameShapes, marks, rim, wheel } from './works.ts';
 
 export interface Flight { readonly eye: Camera; /** How fast it goes, 0..1. */ readonly pace: number; /** How large a pixel is, in radians. */ readonly px: number; readonly density: number }
@@ -32,7 +32,7 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
 
   // the frames: all of them are drawn at once. The nearest is the last one, so that those behind the eye can be left out
   const at = VISITS.map(({ step }) => new Vector3(0, AXIS, DEEP[step]!));
-  const { wood, brass } = frameShapes(fine ? 112 : 84, true);
+  const { outer, brass } = frameShapes(fine ? 112 : 84, true);
   const places = at.map((spot) => new Matrix4().makeScale(FRAME.r, FRAME.r, FRAME.r).setPosition(spot)).reverse();
   const same = (shape: BufferGeometry, material: Material) => {
     const all = new InstancedMesh(shape, material, places.length);
@@ -41,7 +41,7 @@ export function inside(to: Object3D, told: Told, { fine }: { readonly fine: bool
     to.add(all);
     return all;
   };
-  const frames = [same(wood, WOOD.ring), same(brass, METAL.brass)];
+  const frames = [same(outer, STONE.iron), same(brass, METAL.brass)];
   // a ring of pale enamel for the ten prints, as on the large dial
   const enamel = same(new RingGeometry(FRAME.open, 0.862, 128, 1).translate(0, 0, 0.03), new MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.4, side: DoubleSide }));
   VISITS.forEach(({ step }, i) => enamel.setColorAt(VISITS.length - 1 - i, new Color(step > NOW / 2 ? '#ecd9ae' : '#ecc9a2')));

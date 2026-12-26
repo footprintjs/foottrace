@@ -1,4 +1,4 @@
-/** The parts of the old clock: are they drawn as their program says, does the page of notes name them all, and can every word on them be read? From docs-site: npm test */
+/** The parts of the clock tower: are they drawn as their program says, does the page of notes name them all, and can every word on them be read? From docs-site: npm test */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,9 +13,9 @@ test('the drawings are what their program draws', () => {
   for (const name of Object.keys(PARTS)) assert.ok(parts.includes(`url('./${name}')`), `nothing uses ${name}`);
 });
 
-test('wood is plain: no part has a pattern on it', () => {
+test('a button and a box are plain: none of them has a pattern on it', () => {
   for (const name of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((name) => /\.(css|astro)$/.test(name))) assert.doesNotMatch(read(`src/${name}`), /--grain|grain\.webp/, name);
-  for (const [, name, value] of `${parts}\n${read('src/night/night.css')}`.matchAll(/^\s*(--(?:cherry|panel|night)|background): ([^;]+);/gm)) if (/cherry|panel|night/.test(name + value)) assert.doesNotMatch(value, /url\(|repeating/, `${name}: ${value}`);
+  for (const [, name, value] of `${parts}\n${read('src/night/night.css')}`.matchAll(/^\s*(--(?:enamel|panel|night)|background): ([^;]+);/gm)) if (/enamel|panel|night/.test(name + value)) assert.doesNotMatch(value, /url\(|repeating/, `${name}: ${value}`);
 });
 
 test('the notes name every part, and every part is there', () => {
@@ -63,11 +63,11 @@ for (const when of ['night', 'day']) {
     const at = named(when);
     const page = at['--sl-color-bg'];
     const metal = colours(at['--metal']).slice(1, -1); // the letters are never on its two edges
-    assert.equal(page, when === 'night' ? '#1a0f08' : '#fbf4e4');
+    assert.equal(page, when === 'night' ? '#0b1324' : '#f7f5f0');
     assert.ok(metal.length === 3 && board.length === 2);
     reads(at, {
       '--ink': [page], '--soft': [page], '--gold': [page], '--sl-color-text': [page], '--sl-color-gray-2': [page], '--sl-color-gray-3': [page],
-      '--on-panel': colours(at['--panel']), '--on-cherry': colours(at['--cherry']), '--on-brass': metal, '--lit': board, '--lit-soft': board,
+      '--on-panel': colours(at['--panel']), '--on-enamel': colours(at['--enamel']), '--on-brass': metal, '--lit': board, '--lit-soft': board,
     });
   });
 }
@@ -94,9 +94,15 @@ test('every word in black and white can be read', () => {
   const grey = colours(at['--plate']);
   reads(at, {
     '--ink': [page, ...grey], '--soft': [page, ...grey], '--gold': [page], '--found': [page, ...grey], '--sl-color-text': [page, ...grey], '--sl-color-gray-2': [page], '--sl-color-gray-3': [page],
-    '--on-panel': colours(at['--panel']), '--on-cherry': colours(at['--cherry']), '--on-brass': colours(at['--metal']), '--lit-soft': [board],
+    '--on-panel': colours(at['--panel']), '--on-enamel': colours(at['--enamel']), '--on-brass': colours(at['--metal']), '--lit-soft': [board],
   });
   reads(tokens(noir.match(/\.astro-code \{\n([^}]*)\}/)[1]), Object.fromEntries(['foreground', 'token-comment', 'token-keyword', 'token-punctuation'].map((name) => [`--astro-code-${name}`, grey])));
+});
+
+test('the logo stands on every page, so no page has a style for the names of its parts', () => {
+  const names = [...read('public/logo.svg').matchAll(/class="([^"]+)"/g)].flatMap(([, all]) => all.split(' '));
+  assert.ok(names.length);
+  for (const file of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((name) => name.endsWith('.css'))) for (const name of names) assert.doesNotMatch(read(`src/${file}`), new RegExp(`(?:^|[,}])\\s*\\.${name}(?![\\w-])`, 'm'), `${file} says how every .${name} looks, and the logo has one too`);
 });
 
 test('the logo is a foot with a clock and a lens, and the lens hangs from the middle of the clock', () => {

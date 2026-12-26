@@ -1,10 +1,10 @@
-/** The dial of a large old station clock: ten panes of milky glass between ribs of iron, with lamps behind them. Its middle is open, so that the wheels can always be seen. */
+/** The dial of a large old clock tower, in black and white: ten panes of milky glass between ribs of black iron, with lamps behind them. Its middle is open, so that the wheels can always be seen. */
 import { CircleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D } from 'three';
 import { box, put, rod, solid, tube, weld, type V } from '../../film/look.ts';
 import { PICTURE } from '../plan.ts';
 import { NOW } from '../script.ts';
 import { METAL } from './metal.ts';
-import { WOOD } from './wood.ts';
+import { STONE } from './stone.ts';
 import { joined } from './works.ts';
 
 /** From where to where the glass goes, and where the iron ring in it is. Each is a part of the frame's radius. */
@@ -36,16 +36,23 @@ vec3 snowy = mix(vec3(.42, .43, .47), vec3(.93, .93, .92), smoothstep(.1, .66, f
 float side = (.5 - abs(fract(turn * ${NOW}. + .5) - .5)) * rr * ${((2 * Math.PI) / NOW).toFixed(4)};
 float near = min(side, min(rr - ${(GLASS.from / GLASS.to).toFixed(4)}, max(0., 1. - rr)));
 float lamp = smoothstep(-.02, .2, near);
-vec3 pale = mix(vec3(.56, .31, .14), vec3(1., .80, .57), lamp);
+vec3 pale = mix(vec3(.62, .57, .50), vec3(1., .97, .90), lamp) * (.93 + .1 * dn(vD * 7.));
+// a black line for each half step, near the edge
+float ticks = abs(fract(turn * 50. + .5) - .5) / 50. * 6.2831853 * rr, thin = fwidth(rr);
+pale *= 1. - .93 * (1. - smoothstep(.006, .006 + thin, ticks)) * smoothstep(.935, .935 + thin, rr) * (1. - smoothstep(.975, .975 + thin, rr));
 diffuseColor.rgb = mix(pale, snowy, frosty * .96);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, frosty);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += pale * mix(.30, .52, lamp) * vec3(1., .88, .70) * (1. - frosty) * glow;
+totalEmissiveRadiance += pale * mix(.34, .72, lamp) * vec3(1., .95, .86) * (1. - frosty) * glow;
 totalEmissiveRadiance += snowy * frosty * .07;
 totalEmissiveRadiance += vec3(1., .62, .18) * exp(-(1. - open - turn) * 6.2831853 * rr * 16.) * step(.001, open) * 1.6;`);
   };
   return { material, uniforms };
 }
+
+let still: MeshBasicMaterial | undefined;
+/** The same glass, for a dial that nobody turns. */
+export const milky = () => (still ??= new MeshBasicMaterial({ color: '#f3ebdb' }));
 
 /** The same thing at each rib, half way between two marks. */
 function around(to: Object3D, shape: BufferGeometry, r: number) {
@@ -99,7 +106,7 @@ export function dialOf(to: Object3D, r: number) {
   // the wall between the dial and the way in, so that nobody looks out beside them
   const wall = new CylinderGeometry(r * GLASS.to + 0.1, r * GLASS.to + 0.1, 2, 96, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1);
   for (let i = 0, normal = wall.attributes.normal!; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), 0);
-  solid(to, wall, WOOD.dark, [0, 0, -0.98], false);
+  solid(to, wall, STONE.iron, [0, 0, -0.98], false);
 
   // the lamp room behind the wheels, as long as the way in is not open
   const room = put(to, new Mesh(new CircleGeometry(r * GLASS.to, 64), new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })), [0, 0, -1.25]);

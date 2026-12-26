@@ -15,7 +15,7 @@ export interface Feature {
   readonly group: Group;
   /** Its picture. Without one, a few footprints go across its page. */
   readonly look?: Shot;
-  /** It asks "why did this happen?", so its page and its tile are a detective film (../detective/noir.css). All others have the look of the old clock. */
+  /** It asks "why did this happen?", so its page and its tile are a detective film (../detective/noir.css). All others have the look of the clock tower. */
   readonly why?: true;
   readonly api: readonly Api[];
   /** The guides that tell more, by their place on this site. */

@@ -1,16 +1,21 @@
 /** Runs in a browser: draws the street of the detective, with the snow and the prints of the film, and the lens that a reader pulls over it. */
 import {
-  AmbientLight, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Scene, SpotLight, TorusGeometry, Vector2, Vector3, WebGLRenderer, type Object3D,
+  AdditiveBlending, AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Scene, ShaderMaterial, SpotLight, TorusGeometry, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
-import { FIGURE, LANTERN, PRINTS, VIEWS, cameraOf, type View } from '../src/detective/plan.ts';
+import { clock } from '../src/clock/scene/clock.ts';
+import { houses, row } from '../src/clock/scene/city.ts';
+import { mirrored } from '../src/clock/scene/metal.ts';
+import { CLOCK } from '../src/clock/plan.ts';
+import { told } from '../src/clock/steps.ts';
+import { FIGURE, LANTERN, PRINTS, STREET, TOWER, VIEWS, cameraOf, type View } from '../src/detective/plan.ts';
 import { ball, halo, pill, put, rod, softly, solid } from '../src/film/look.ts';
 import { rng } from '../src/film/math.ts';
 import { high } from '../src/snow/plan.ts';
 import { ground, prints } from '../src/snow/scene/snow.ts';
 import { shine } from '../src/snow/scene/shine.ts';
 import { NIGHT, lit } from '../src/snow/story.ts';
-import { GREEN, NOIR, developed } from './looks.ts';
+import { GREEN, MIST, developed } from './looks.ts';
 import { picture, run } from './send.ts';
 
 const grey = (color: string, glow = 0.06) => new MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
@@ -59,6 +64,9 @@ function lantern(to: Scene, { x, z, on }: typeof LANTERN) {
   solid(all, new CylinderGeometry(0.42, 0.26, 0.62, 6), new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), [0, 7.3, 0], false);
   solid(all, new ConeGeometry(0.6, 0.42, 6), iron, [0, 7.8, 0]);
   halo(all, '#cfd8ea', 5.4, 0.75, [0, 7.3, 0.2]);
+  // the light in the air below it
+  const cone = new Mesh(new CylinderGeometry(0.3, 4.4, 7.6, 48, 1, true).translate(0, -3.8, 0), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, vertexShader: 'varying float down; varying vec3 n, v; void main() { down = 1. - uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float down; varying vec3 n, v; void main() { float edge = pow(abs(dot(normalize(n), normalize(v))), 1.6); gl_FragColor = vec4(vec3(.8, .86, 1.) * edge * pow(1. - down, 1.5) * .3, 1.); }' }));
+  put(all, cone, [0, 7.25, 0]).rotation.set(-0.14, 0, 0.42);
   const light = new SpotLight('#ffffff', 235, 34, 0.56, 0.75, 1.75);
   light.position.set(x, low + 7.2, z);
   light.target.position.set(on[0], 0, on[1]);
@@ -76,6 +84,32 @@ function flakes(to: Scene) {
   to.add(new Points(shape, new PointsMaterial({ map: softly(), size: 0.21, color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, fog: false })));
 }
 
+/** The street between the houses, and the tower of the clock at its end, in the mist. */
+function town(to: Scene, renderer: WebGLRenderer) {
+  for (const side of [-1, 1] as const) {
+    const all = put(to, new Group(), [side * STREET, 0, 0]);
+    all.rotation.y = (-side * Math.PI) / 2;
+    houses(all, row(side > 0 ? 7 : 4, -34, 40, 0, [7.5, 11], [4, 5.4]).map((one) => ({ ...one, x: side * -one.x })), () => 0, { lit: 0.32 });
+  }
+  houses(to, row(23, -60, 60, -58, [8, 13], [3.4, 5]), () => 0, { lit: 0.3 });
+  const { x, z, size } = TOWER;
+  const tower = put(to, new Group(), [x, high(x, z) - 0.6, z]);
+  tower.scale.setScalar(size);
+  clock(tower, told(), { fine: true }).act(0, 0);
+  const room = mirrored(renderer);
+  tower.traverse((one) => {
+    if (!(one instanceof Mesh)) return;
+    if (one.material instanceof MeshStandardMaterial) one.material.envMap = room;
+    if (one.geometry instanceof CircleGeometry) one.material.fog = false; // the lit dial shines through the mist
+  });
+  const dial = tower.position.y + CLOCK.y * size;
+  halo(to, '#ffffff', 50, 0.26, [x, dial, z + 4]);
+  halo(to, '#ffffff', 19, 0.24, [x, dial, z + 4]);
+  const sky = put(to, new Mesh(new PlaneGeometry(400, 150), new ShaderMaterial({ depthWrite: false, fog: false, vertexShader: 'varying float up; void main() { up = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float up; void main() { gl_FragColor = vec4(mix(vec3(.22, .24, .28), vec3(.012, .012, .016), smoothstep(.0, .62, up)), 1.); }' })), [0, 72, -90]);
+  sky.renderOrder = -10;
+  for (const [at, y, deep, wide, much] of [[-3, 1.2, -26, 44, 0.16], [4, 2, -38, 70, 0.3]] as const) halo(to, '#c3cad8', wide, much, [at, y, deep]).scale.y = wide * 0.2;
+}
+
 /** The street, twice for each window: as it is, and with the light in the prints that led to the answer. */
 async function street(renderer: WebGLRenderer) {
   const scene = new Scene();
@@ -85,7 +119,8 @@ async function street(renderer: WebGLRenderer) {
   detective(scene, FIGURE);
   lantern(scene, LANTERN);
   flakes(scene);
-  shine(scene)(0, NOIR);
+  town(scene, renderer);
+  shine(scene)(0, MIST);
   for (const [name, view] of Object.entries<View>(VIEWS)) {
     const camera = cameraOf(view);
     renderer.setSize(...view.size, false);
@@ -135,5 +170,5 @@ run(async () => {
   Object.assign(renderer.shadowMap, { enabled: true, type: PCFShadowMap });
   renderer.setPixelRatio(1);
   await street(renderer);
-  await lens(renderer);
+  if (!location.search.includes('street')) await lens(renderer);
 });

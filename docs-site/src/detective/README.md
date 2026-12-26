@@ -1,6 +1,6 @@
 # detective
 
-foottrace does two things, and each of them has its own look. **What was it like then?** is the old wooden clock ([`../parts`](../parts/README.md)). **Why did this happen?** is this folder: a detective film in black and white.
+foottrace does two things, and each of them has its own look. **What was it like then?** is the lit clock of the tower ([`../parts`](../parts/README.md)). **Why did this happen?** is this folder: a detective film in black and white, in the street below the same tower.
 
 ## One rule for the colour
 
@@ -9,7 +9,7 @@ Everything is grey, and only what the question found is **green**. So green alwa
 ## Where it is
 
 - On the home page: the street with the lens (`Detective.astro`), and below it both looks side by side (`Sides.astro`).
-- On a tile, a panel or an answer that asks why: the class `noir`. It has the edge of a film, and the wooden frame around it stays.
+- On a tile, a panel or an answer that asks why: the class `noir`. It has the edge of a film, and the frame around it stays.
 - On the page of a feature with `why: true` ([`../by-feature/list.ts`](../by-feature/list.ts)): all of it. The head of the page says so with `noir` from [`../about.ts`](../about.ts), and its mark in the menu is green.
 
 A page uses the same parts as everywhere: `.crown`, `.case`, `.lit`, `.plate`. Here they get other colours and hard edges, and that is all in `noir.css`. No page draws its own.

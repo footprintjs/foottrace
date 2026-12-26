@@ -1,4 +1,4 @@
-/* What is around every page, made of the parts of the old clock (parts.css): the header, the menu, "On this page", the search, and what a hand touches. */
+/* What is around every page, made of the parts of the clock tower (parts.css): the header, the menu, "On this page", the search, and what a hand touches. */
 ::selection {
   background: #ffc35a;
   color: #1d1000;
@@ -29,7 +29,7 @@ site-search kbd kbd {
     border: 2px solid var(--brass);
     border-radius: 6px;
     background: var(--sl-color-bg);
-    box-shadow: 0 0 0 1.5px #2a1604, 0 2rem 4rem rgb(12 6 2 / 0.6);
+    box-shadow: 0 0 0 1.5px #050a16, 0 2rem 4rem rgb(4 8 18 / 0.6);
   }
 }
 #starlight__search {
@@ -53,7 +53,7 @@ site-search kbd kbd {
   top: calc((var(--sl-nav-height) - 2.5rem) / 2);
   border-radius: 50%;
   background: radial-gradient(circle at 50% 38%, #ffe7ad, #f0b954 38%, #cf8f35 60%, transparent 61.5%), repeating-conic-gradient(#6d4108 0 4deg, #f3c878 4deg 9deg);
-  box-shadow: 0 0 0 1px #2a1604, 0 2px 6px rgb(0 0 0 / 0.5);
+  box-shadow: 0 0 0 1px #050a16, 0 2px 6px rgb(0 0 0 / 0.5);
   color: var(--on-brass);
 }
 .sl-menu-button svg {

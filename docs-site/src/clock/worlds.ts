@@ -4,10 +4,10 @@ import { world, type World } from '../snow/worlds.ts';
 import { dawn, evening, frost, mist } from './plan.ts';
 import { T } from './script.ts';
 
-const NIGHT = world('#0b0b12', '#4d4038', '#fff0d6', '#8e94ad', 1, 0.0085);
-const ICE = world('#3a3029', '#9a8a78', '#efe4d4', '#b3a493', 0.12, 0.018);
-const DEEP = world('#07070c', '#2f2520', '#f2d7b0', '#6f7388', 1, 0.0085);
-const DAWN = world('#45404f', '#efcda2', '#fff0d2', '#c3bfca', 0.06, 0.0075);
+const NIGHT = world('#0a1226', '#44506e', '#e9eeff', '#8a97bd', 1, 0.0085);
+const ICE = world('#2a3446', '#8b97a8', '#e4ebf4', '#a3b0c2', 0.12, 0.018);
+const DEEP = world('#070c1a', '#2a3350', '#dfe6ff', '#6c7694', 1, 0.0085);
+const DAWN = world('#5a7296', '#f2d3ab', '#fff0d2', '#c3cbda', 0.06, 0.0075);
 
 type Rgb = World['top'];
 const between = (a: number, b: number, u: number) => a + (b - a) * u;

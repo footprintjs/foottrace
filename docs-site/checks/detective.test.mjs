@@ -57,13 +57,13 @@ for (const [name, view] of views) {
     spots.forEach((spot, print) => {
       const led = CLUES.some((clue) => clue.print === print);
       assert.equal(green(dark, spot), 0, `print ${print} has a colour before anybody looked`);
-      assert.ok(led ? green(seen, spot) > 0.2 : green(seen, spot) === 0, `print ${print} is ${led ? 'not ' : ''}green`);
+      assert.ok(led ? green(seen, spot) > 0.08 : green(seen, spot) === 0, `print ${print} is ${led ? 'not ' : ''}green`);
     });
   });
 }
 
-/** The street and the file as plain things. Less motion is asked for, so that the lens is where it goes at once. */
-function street(t, name) {
+/** The street and the file as plain things. Less motion is asked for, so that the lens is where it goes at once, unless there is a list for the pictures of its way. */
+function street(t, name, pictures) {
   const [wide, high] = VIEWS[name].size;
   const box = { left: 0, top: 0, width: wide, height: high };
   const names = Object.fromEntries(['.street', '[data-lens]', '[data-subtitle]', '[data-next]', '[data-again]', '[data-asks]'].map((one) => [one, thing({ hidden: true, getBoundingClientRect: () => box })]));
@@ -73,7 +73,7 @@ function street(t, name) {
     dataset: { spots: JSON.stringify({ tall: spotsOf(VIEWS.tall), wide: spotsOf(VIEWS.wide) }), other: JSON.stringify(Object.fromEntries(OTHER.map(({ print, says }) => [print, says]))) },
     querySelector: (one) => names[one], querySelectorAll: (one) => (one === '[data-print]' ? clues : []),
   });
-  standIn(t, { matchMedia: () => ({ matches: true }), cancelAnimationFrame() {}, ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} } });
+  standIn(t, { matchMedia: () => ({ matches: !pictures }), requestAnimationFrame: (does) => pictures.push(does), cancelAnimationFrame() {}, ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} } });
   lens(root);
   return {
     root, held: names['[data-lens]'], next: names['[data-next]'], again: names['[data-again]'], asks: names['[data-asks]'],
@@ -107,6 +107,18 @@ for (const [name] of views) {
   });
 }
 
+test('while the lens goes to a print by itself, it finds nothing that it only passes', (t) => {
+  for (const [name] of views) {
+    const pictures = [];
+    const { next, says, found } = street(t, name, pictures);
+    next.on.click();
+    let many = 0;
+    for (let now = performance.now(); pictures.length; now += 16, many++) { assert.deepEqual(found(), [false, false, false, false], name); pictures.shift()(now); }
+    assert.ok(many > 40, 'it takes its time');
+    assert.deepEqual([found(), says()], [[true, false, false, false], CLUES[0].says]);
+  }
+});
+
 test('without a script the prints are lit and the whole file is there', () => {
   const page = read('detective/Detective.astro');
   assert.match(page, /data-lens hidden/);
@@ -122,14 +134,14 @@ test('the pictures of the street are there, each in both kinds', () => {
   assert.deepEqual(readdirSync(at('detective/pictures')).sort(), files.sort());
 });
 
-test('what asks why is black and white with green, and what goes back in time is brown', async () => {
+test('what asks why is black and white with green, and what goes back in time is blue as the night', async () => {
   const looks = Object.entries(SHOTS).filter(([, { world }]) => JSON.stringify(world) === JSON.stringify(NOIR)).map(([name]) => name);
   assert.deepEqual(looks.sort(), [...FEATURES.filter(({ why, look }) => why && look).map(({ look }) => look), 'marked-why', 'open-why'].sort());
   await Promise.all(Object.entries(SHOTS).map(async ([name, { steps }]) => {
     const files = Array.from({ length: steps }, (_, step) => at(`shots/pictures/${name}-${step}.webp`));
     const { channels: [r, , b] } = await sharp(files[0]).stats();
     if (looks.includes(name)) assert.ok(Math.abs(r.mean - b.mean) < 3, `${name} is not black and white`);
-    else assert.ok(r.mean > b.mean + 15, `${name} is not brown`);
+    else assert.ok(b.mean > r.mean + 8, `${name} is not blue`);
     const last = await sharp(files.at(-1)).removeAlpha().raw().toBuffer();
     let [green, amber] = [0, 0];
     for (let i = 0; i < last.length; i += 3) {

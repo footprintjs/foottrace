@@ -10,29 +10,29 @@
 }
 [data-night] > .turn {
   --at: 10;
-  --lamp: 28% 58%; /* the middle of the lamplight on the wall */
+  --lamp: 28% 58%; /* the middle of the light in the mist */
   position: relative;
   isolation: isolate;
   width: auto;
   padding-inline: max(24px, 50% - 660px);
   padding-bottom: clamp(3.5rem, 10vh, 6.5rem);
   border-top: 14px solid;
-  border-image: linear-gradient(#1d0d04 0 1px, #c98a52 1px 3px, #8f5528 3px 7px, #4a250f 7px 8px, #a4693a 8px 11px, #2a1407 11px 12px, #d8a04a 12px 13px, #1d0d04 13px) 14 0 0 / 14px 0 0;
+  border-image: linear-gradient(#050a16 0 1px, #d9d3c6 1px 3px, #aaa396 3px 7px, #6f6a62 7px 8px, #bdb6a8 8px 11px, #3b3a3c 11px 12px, #d8a04a 12px 13px, #050a16 13px) 14 0 0 / 14px 0 0;
   transition: --at 0.75s cubic-bezier(0.35, 1.25, 0.5, 1);
 }
-/* A wall of wood, with lamplight on it: warm in the program, and red in the evening of the app. Above it is the snow of the film, so it begins with a ledge. Below it the page goes on. */
+/* The night around the tower, with the light of its dial in the mist: blue in the program, and red in the evening of the app. Above it is the snow of the film, so it begins with a ledge of stone. Below it the page goes on. */
 .turn::before,
 .turn::after {
   position: absolute;
   z-index: -2;
   inset: 0;
-  background: radial-gradient(48rem 44rem at var(--lamp), #9c6533, #64391b 44%, transparent 78%), linear-gradient(#3d2211, var(--night));
+  background: radial-gradient(44rem 42rem at var(--lamp), #465a92, #243565 46%, transparent 80%), linear-gradient(#16233f, var(--night));
   mask: linear-gradient(#000 calc(100% - 18rem), transparent);
   content: '';
 }
 .turn::after {
   z-index: -1;
-  background: radial-gradient(48rem 44rem at var(--lamp), #9a4a35, #5f261a 44%, transparent 78%), linear-gradient(#3d1a11, var(--night));
+  background: radial-gradient(44rem 42rem at var(--lamp), #a0605f, #5f3557 46%, transparent 80%), linear-gradient(#2f2144, var(--night));
   opacity: 0;
   transition: opacity 0.7s;
 }
@@ -71,6 +71,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.turn .old > div:not(.hand),
 .turn .old picture {
   position: absolute;
   inset: 0;
@@ -81,13 +82,13 @@
   width: 100%;
   height: 100%;
 }
-.turn .whole {
-  filter: drop-shadow(0 1.8rem 1.4rem rgb(15 5 0 / 0.55));
-}
-/* It hangs in the middle of the dial. Between two steps it swings out, and at a step it hangs still. */
+/* It hangs in the middle of the dial, and is seen through its window. Between two steps it swings out, and at a step it hangs still. */
 .turn .pendulum {
+  clip-path: inset(var(--window) round 50% 50% 0 0 / 38% 38% 0 0);
+}
+.turn .pendulum picture {
   transform-origin: 50% var(--middle);
-  rotate: calc(sin(var(--at) * 180deg) * 6deg);
+  rotate: calc(sin(var(--at) * 180deg) * 5deg);
 }
 /* The picture with light in all marks is cut to the one that the hand points at. */
 .turn .marks {
@@ -155,8 +156,8 @@
 }
 @keyframes swings-here {
   0%, 100% { rotate: 0deg; }
-  25% { rotate: 6deg; }
-  75% { rotate: -6deg; }
+  25% { rotate: 5deg; }
+  75% { rotate: -5deg; }
 }
 @keyframes invites {
   0%, 26%, 100% { rotate: 0deg; }

@@ -60,14 +60,14 @@
   top: calc(var(--y) * 100%);
   left: calc(var(--x) * 100%);
 }
-.lens {
+.detective .lens {
   width: var(--lens);
   aspect-ratio: 1;
   translate: -38.33% -38.33%;
   cursor: grab;
   touch-action: none;
 }
-.lens:active {
+.detective .lens:active {
   cursor: grabbing;
 }
 .detective[data-live] .glass {

@@ -5,7 +5,7 @@ import { world, type World } from '../../snow/worlds.ts';
 import { AXIS } from '../plan.ts';
 import { MOON } from './sky.ts';
 
-/** The moon behind the clock, and warm light from the front, so that its face can be seen. Returns what sets it to a world. */
+/** The moon, high up at the side, and a little light from the front, so that nothing is black. Returns what sets it to a world. */
 export function outside(scene: Scene, { fine }: { readonly fine: boolean }): (world: World, day: number) => void {
   const haze = new FogExp2('#000000', 0.01);
   scene.fog = haze;
@@ -14,18 +14,17 @@ export function outside(scene: Scene, { fine }: { readonly fine: boolean }): (wo
   moon.shadow.mapSize.setScalar(fine ? 3072 : 2048);
   moon.shadow.radius = 2.2;
   moon.shadow.normalBias = 0.05;
-  Object.assign(moon.shadow.camera, { left: -17, right: 17, top: 19, bottom: -13, near: 1, far: 80 });
+  Object.assign(moon.shadow.camera, { left: -19, right: 19, top: 22, bottom: -15, near: 1, far: 90 });
   moon.position.copy(MOON).multiplyScalar(40);
-  moon.position.y = 21;
   moon.target.position.set(1.5, 2, 3);
-  const front = new DirectionalLight('#ffd2a0', 0.7);
+  const front = new DirectionalLight('#cfdcff', 0.35);
   front.position.set(-8, 5.5, 22); // low, so that it lights the clock and leaves the snow to the moon
   front.target.position.set(0, 4, 0);
   const air = new HemisphereLight('#ffffff', '#4a4350', 0.85);
   scene.add(moon, moon.target, front, front.target, air);
   return ({ low, sun, air: around, haze: thick }, day) => {
     moon.color.setRGB(...sun, 'srgb');
-    [moon.intensity, front.intensity, air.intensity] = [lerp(2.7, 3.4, day), lerp(0.7, 2.2, day), lerp(0.85, 2.1, day)];
+    [moon.intensity, front.intensity, air.intensity] = [lerp(2.7, 3.4, day), lerp(0.35, 1.5, day), lerp(0.85, 2.1, day)];
     air.color.setRGB(...around, 'srgb');
     haze.color.setRGB(...low, 'srgb');
     haze.density = thick;

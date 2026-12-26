@@ -28,12 +28,13 @@ export function lens(root: HTMLElement): void {
   /** What is told while there is only snow below the glass. */
   const count = () => { const n = many(); return n === 0 ? 'Pull the lens over the prints.' : n < clues.length ? `${n} of ${clues.length} found.` : 'All of them are found.'; };
 
-  function look(to: Spot) {
+  /** `passes` while the lens goes somewhere by itself: what it only passes is not found. */
+  function look(to: Spot, passes = false) {
     place = to;
     street.style.setProperty('--x', to[0].toFixed(4));
     street.style.setProperty('--y', to[1].toFixed(4));
     const { width, height, spots: all } = here();
-    if (!width) return;
+    if (!width || passes) return;
     const print = under(to, all, height / width, (held.clientWidth / width) * 0.19);
     const clue = clues.find(({ dataset }) => dataset['print'] === String(print));
     clue?.classList.add('found');
@@ -48,7 +49,7 @@ export function lens(root: HTMLElement): void {
     const step = (now: number) => {
       const t = clamp((now - begins) / GLIDES);
       const e = t * t * (3 - 2 * t);
-      look([from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]);
+      look([from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e], t < 1);
       if (t < 1) moves = requestAnimationFrame(step);
     };
     moves = requestAnimationFrame(step);

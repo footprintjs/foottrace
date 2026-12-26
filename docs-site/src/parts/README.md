@@ -1,10 +1,10 @@
 # parts
 
-What every page of this site is made of. foottrace goes back in time, so the site is an old wooden clock with a pendulum: each button, box, list, line and value is a part of one. What asks "why did this happen?" has the same parts in another world, a detective film in black and white ([`../detective`](../detective/README.md)).
+What every page of this site is made of. foottrace goes back in time, so the site is the clock tower of an old city, by night: each button, box, list, line and value is a part of it. What asks "why did this happen?" has the same parts in another world, a detective film in black and white ([`../detective`](../detective/README.md)).
 
 ## One rule for what a thing looks like
 
-- **Wood that brass holds** is what a hand can press or turn.
+- **Blue enamel that brass holds** is what a hand can press or turn.
 - **Paper** is what you read.
 - **Lit figures on a black board** are what was true: values, answers, and what is typed into a terminal.
 - **A mark** is one thing in a list, or a step. The hand points at the one where you are.
@@ -16,8 +16,8 @@ What every page of this site is made of. foottrace goes back in time, so the sit
 | `.crown` | A button, or a link that looks like one. `.quiet` when it is not the first thing to press, `.small` inside of a text. |
 | `.push` | A small round button that stops what moves. It stays in while all stands still. |
 | `.key` | One of several to choose from. The chosen one is brass and stays in. |
-| `.case` | A box: a wooden frame. `.fine` when it holds words and no picture. |
-| `.paper` | What lies in a frame and is read. Its ink is brown, by night too. |
+| `.case` | A box: a frame of stone with a line of gold. `.fine` when it holds words and no picture. |
+| `.paper` | What lies in a frame and is read. Its ink is blue, by night too. |
 | `.lit` | A value or an answer from a record. |
 | `.plate` | Code. |
 | `.scale` | A list, when each thing in it leads somewhere or has a name. |
@@ -32,17 +32,18 @@ Much of a page is written by the framework: code in a guide, the menu, "On this 
 
 | File | One job |
 |---|---|
-| `parts.css` | The parts, and the wood, metal and paper they are made of. |
+| `parts.css` | The parts, and the enamel, metal, stone and paper they are made of. |
 | `frame.css` | What is around every page: the search, the menu, "On this page", the ring around what the keyboard is at. |
 | `reading.css` | The running text of the guides and of the reference. |
 | `BigDial.astro`, `Pendulum.astro`, `HeaderLogo.astro` | The two ornaments, and the logo in the header. |
 | `*.svg` | Drawn by [`pictures/rim.mjs`](../../pictures/rim.mjs). Change that, and run `node pictures/rim.mjs`. |
 
-The colours are in [`../styles/custom.css`](../styles/custom.css): walnut by night, and cream paper by day.
+The colours are in [`../styles/custom.css`](../styles/custom.css): the blue of the night, and pale stone by day.
 
 ## The rules
 
-- **Wood is plain.** It is matte and warm, and it has no rings, no fibres and no boards. They would take the eye away from the words. What shines is brass, and there is little of it.
+- **A button and a box are plain.** They have no pattern, because it would take the eye away from the words. Only the tower in the pictures has blocks of stone, and they are quiet too. What shines is brass, and there is little of it.
+- **The dial is black and white, and the stone is cold and grey.** So the clock is the first thing that one sees. Gold is for its wheels and for what a hand can press.
 - **A page asks for a part, and never draws its own.** If something is missing, it becomes a part here.
 - **A colour has a name.** A page that needs one takes `--gold`, `--soft`, `--hair` or another name, so that it is right by night and by day.
 - **A page that is always dark says so in its head**, with `color-scheme: dark` ([`../about.ts`](../about.ts)). Its header and footer then are dark too, and nothing flashes. The build stops when one forgets it.

@@ -1,9 +1,9 @@
 /* The film at the top of the home page. First what there is without scripts, without 3D, or when less motion is asked for: the words of the story, one part beside the other. */
 .clock {
-  --sky: #0b0b12;
-  --soft: #ecdcc2;
+  --sky: #0a1226;
+  --soft: #dde2ee;
   position: relative;
-  background: linear-gradient(#0b0b12, #2b1c12 60%, #1a0f08);
+  background: linear-gradient(#0a1226, #1c2947 60%, #0b1324);
   color: var(--ink);
 }
 .clock :is(h1, p, dl, dt, dd) {
@@ -332,7 +332,7 @@
   position: absolute;
   z-index: 3;
   bottom: calc(100lvh - 100svh + 3.9rem);
-  left: max(28%, 6.9rem); /* beside the girl */
+  left: 50%; /* below the dial */
   display: flex;
   align-items: center;
   gap: 0.4rem;

@@ -1,42 +1,42 @@
-/* The parts of the old clock. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
+/* The parts of the clock tower. The buttons, boxes, lists, lines and values of every page are made of them: README.md says which is for what. */
 :root {
   --brass: #d8993f;
   --brass-top: #ffe2a0;
   --brass-low: #8d5a1c;
   --brass-line: #b27a2c;
-  --on-brass: #2a1700;
+  --on-brass: #1c1503;
   --lit: #ffb52e; /* figures with a light behind them */
-  --lit-soft: #cfae7c;
+  --lit-soft: #a9b6d3;
   --glow: 0 0 0.7em rgb(255 150 20 / 0.6);
   --letters: 'Abril Fatface', 'Letters while loading', 'Other letters while loading', Georgia, serif;
 
   --metal: linear-gradient(#ffe7ad, #f8c866 24%, #e7a842 62%, #c5842c 88%, #94601d);
-  --cherry: linear-gradient(#8d5029, #7a4320);
-  --on-cherry: #fff6e2;
+  --enamel: linear-gradient(#2f5cae, #234a94);
+  --on-enamel: #ffffff;
   --rim: url('./rim.svg') 90 / 30px stretch;
   --rim-fine: url('./rim-fine.svg') 90 / 30px stretch;
   --screws: url('./screw.svg') 8px 8px / 10px no-repeat, url('./screw-other.svg') right 8px top 8px / 10px no-repeat, url('./screw-other.svg') 8px calc(100% - 8px) / 10px no-repeat, url('./screw.svg') right 8px bottom 8px / 10px no-repeat;
 
-  --panel: linear-gradient(#4a2b17, #3f2413);
-  --on-panel: #fff4e0;
-  --under: #1f1006; /* the side of a button, below it */
-  --plate: linear-gradient(#22140a, #170c05);
-  --tick: rgb(205 150 84 / 0.55);
+  --panel: linear-gradient(#22345f, #1a2a4f);
+  --on-panel: #f3f5fb;
+  --under: #060b17; /* the side of a button, below it */
+  --plate: linear-gradient(#101a32, #0b1427);
+  --tick: rgb(150 170 212 / 0.55);
   --mark: var(--brass);
   --hand: linear-gradient(#ffe9b8 50%, #c5842c 50%);
 }
-/* By day the wood of the quiet parts is maple, and what is read is on paper. */
+/* By day the quiet parts are of pale stone. */
 :root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) {
-  --panel: linear-gradient(#f6e6c6, #efdbb2);
-  --on-panel: #3a1d0c;
-  --under: #a87a45;
-  --plate: linear-gradient(#fffaf0, #f7ecd6);
-  --tick: rgb(84 46 18 / 0.36);
-  --mark: #8a5a30;
+  --panel: linear-gradient(#fdfcf9, #e9e6de);
+  --on-panel: #14213f;
+  --under: #a7a294;
+  --plate: linear-gradient(#fdfcfa, #f1efe9);
+  --tick: rgb(52 74 122 / 0.36);
+  --mark: #2f4f8f;
   --hand: linear-gradient(#b8501c 50%, #7a2f08 50%);
 }
 
-/* ---- The case: a box. Its wooden frame lies over what is in it, so it takes no room. */
+/* ---- The case: a box. Its frame of stone lies over what is in it, so it takes no room. */
 .case,
 .feature .card,
 .ref-doors li {
@@ -60,17 +60,17 @@
   border-image: var(--rim-fine);
 }
 
-/* ---- The paper: words to read, in brown ink, by night too. */
+/* ---- The paper: words to read, in blue ink, by night too. */
 .paper {
-  --ink: #3a1d0c;
-  --soft: #6b4c32;
+  --ink: #14213f;
+  --soft: #4a5672;
   --gold: #a8330c;
-  --hair: rgb(122 72 28 / 0.42);
-  background: radial-gradient(120% 90% at 50% 35%, #fbf2dd, #eedbb3);
+  --hair: rgb(52 74 122 / 0.34);
+  background: radial-gradient(120% 90% at 50% 35%, #fdfaf2, #e9e4d8);
   color: var(--ink);
 }
 
-/* ---- The crown: a button. A piece of cherry wood that brass holds at both ends. It goes in when it is pressed. */
+/* ---- The crown: a button. Blue enamel that brass holds at both ends. It goes in when it is pressed. */
 .crown,
 .pagination-links a {
   --side: 0.6rem;
@@ -85,26 +85,26 @@
   border: 1px solid transparent;
   border-radius: 0.45rem;
   background:
-    linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(42 20 7 / 0.85) 0 calc(var(--side) + 0.5px), transparent 0 calc(100% - var(--side) - 0.5px), rgb(42 20 7 / 0.85) 0 calc(100% - var(--side) + 1px), transparent 0),
+    linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(8 16 38 / 0.85) 0 calc(var(--side) + 0.5px), transparent 0 calc(100% - var(--side) - 0.5px), rgb(8 16 38 / 0.85) 0 calc(100% - var(--side) + 1px), transparent 0),
     var(--metal) left / var(--side) 100% no-repeat,
     var(--metal) right / var(--side) 100% no-repeat,
-    var(--cherry);
+    var(--enamel);
   background-origin: border-box;
-  box-shadow: inset 0 1px rgb(255 224 176 / 0.7), inset 0 -1px rgb(30 12 3 / 0.7), 0 var(--high) #3f1f0b, 0 calc(var(--high) + 1px) #1a0b03, 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.36);
-  color: var(--on-cherry);
+  box-shadow: inset 0 1px rgb(255 240 205 / 0.6), inset 0 -1px rgb(6 12 30 / 0.7), 0 var(--high) #12264f, 0 calc(var(--high) + 1px) #050a16, 0 calc(var(--high) * 3 + 1px) 1rem rgb(4 8 18 / 0.36);
+  color: var(--on-enamel);
   font: 650 1rem/1.2 var(--sl-font);
   text-align: center;
   text-decoration: none;
-  text-shadow: 0 1px 1px rgb(42 20 7 / 0.85);
+  text-shadow: 0 1px 1px rgb(8 16 38 / 0.7);
   cursor: pointer;
   transition: translate 0.08s, box-shadow 0.08s;
 }
-/* One that is not the first thing to press: quieter wood, and only a thin line of brass around it. */
+/* One that is not the first thing to press: quieter, and only a thin line of brass around it. */
 .crown.quiet,
 .pagination-links a[rel='prev'] {
   background: var(--panel);
   background-origin: border-box;
-  box-shadow: inset 0 0 0 1.5px var(--brass-line), inset 0 0 0 2.5px rgb(30 12 3 / 0.25), 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8), 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.24);
+  box-shadow: inset 0 0 0 1.5px var(--brass-line), inset 0 0 0 2.5px rgb(6 12 30 / 0.22), 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(5 10 22 / 0.8), 0 calc(var(--high) * 3 + 1px) 1rem rgb(4 8 18 / 0.24);
   color: var(--on-panel);
   text-shadow: none;
 }
@@ -126,7 +126,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--metal);
-  box-shadow: inset 0 1px #fff6da, inset 0 -1px #6d4108, 0 var(--high) #6b420e, 0 calc(var(--high) + 1px) #2a1604;
+  box-shadow: inset 0 1px #fff6da, inset 0 -1px #6d4108, 0 var(--high) #6b420e, 0 calc(var(--high) + 1px) #050a16;
   color: var(--on-brass);
   cursor: pointer;
   transition: translate 0.08s, box-shadow 0.08s;
@@ -163,7 +163,7 @@
   border: 1.5px solid var(--brass-line);
   border-radius: 0.45rem;
   background: var(--panel);
-  box-shadow: 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8);
+  box-shadow: 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(5 10 22 / 0.8);
   color: var(--on-panel);
   font: 500 0.95rem/1.25 var(--sl-font);
   text-align: center;
@@ -196,8 +196,8 @@
   border: 1.5px solid var(--brass-line);
   border-radius: 0.3rem;
   outline: 0;
-  background: linear-gradient(#171005, #0a0703);
-  box-shadow: 0 0 0 3px rgb(20 12 3 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
+  background: linear-gradient(#0c1220, #060a13);
+  box-shadow: 0 0 0 3px rgb(8 14 30 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
   color: var(--lit);
   font-family: var(--sl-font-mono);
 }

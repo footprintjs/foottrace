@@ -39,7 +39,7 @@ export function open(canvas: HTMLCanvasElement, told: Told, narrow: boolean): Pi
   const [out, deep] = [new Scene(), new Scene()];
   const [light, glow] = [outside(out, fine), within(deep)];
   const sky = skyOf(out);
-  const snow = flakes(out, narrow ? 1000 : 1700, [44, 21, 34], new Vector3(1, 0, 6));
+  const snow = flakes(out, narrow ? 1000 : 1700, [44, 34, 34], new Vector3(1, 0, 6));
   const play = parts(out, deep, told, fine);
   // only what is smooth mirrors the room around it. If the whole scene had it, the snow would be as bright as by day
   const room = mirrored(renderer);

@@ -21,8 +21,8 @@
   --glow: none;
   --metal: linear-gradient(#f2f2f0, #f2f2f0);
   --on-brass: #050506;
-  --cherry: linear-gradient(#f2f2f0, #f2f2f0);
-  --on-cherry: #050506;
+  --enamel: linear-gradient(#f2f2f0, #f2f2f0);
+  --on-enamel: #050506;
   --panel: linear-gradient(#101012, #101012);
   --on-panel: #f2f2f0;
   --under: #6e6e6b;
@@ -78,7 +78,7 @@
   text-shadow: none;
 }
 :is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.crown:not(.quiet), .pagination-links a[rel='next']) {
-  background: var(--cherry);
+  background: var(--enamel);
 }
 :is(.noir, :root:has(meta[name='look'][content='noir'])) :is(.crown, .key, .pagination-links a):active,
 :is(.noir, :root:has(meta[name='look'][content='noir'])) .key:is([aria-current], :has(:checked)) {

@@ -164,16 +164,16 @@
 
 .feature .astro-code {
   --astro-code-background: transparent;
-  --astro-code-foreground: #f7ead2;
-  --astro-code-token-constant: #fff4e0;
+  --astro-code-foreground: #e6eaf4;
+  --astro-code-token-constant: #f3f5fb;
   --astro-code-token-string: #ffd27a;
   --astro-code-token-string-expression: #ffd27a;
   --astro-code-token-comment: color-mix(in srgb, var(--ink) 62%, transparent);
-  --astro-code-token-keyword: #f0b98a;
-  --astro-code-token-parameter: #fff4e0;
-  --astro-code-token-function: #fff4e0;
-  --astro-code-token-punctuation: #fff4e0;
-  --astro-code-token-link: #f0b98a;
+  --astro-code-token-keyword: #9dbcf5;
+  --astro-code-token-parameter: #f3f5fb;
+  --astro-code-token-function: #f3f5fb;
+  --astro-code-token-punctuation: #f3f5fb;
+  --astro-code-token-link: #9dbcf5;
   padding: 1.5rem 1.25rem;
   background: var(--screws), var(--plate) !important; /* its own style is on the element */
   font: 400 0.8rem/1.65 var(--sl-font-mono);
