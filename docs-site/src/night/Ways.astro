@@ -1,26 +1,26 @@
 ---
-/** The two kinds of runs that leave the same tracks: an app that people and agents act in, and a program that is a flow. */
+/** The two libraries that write a record: for an app that people and agents act in, and for a program that is a flow. In both you can go back. */
 import Shot from '../shots/Shot.astro';
 import list from '../shots/shots.json';
 import Pause from './Pause.astro';
 const ways = [
-  { shot: 'open', to: 5, name: 'An open field', what: 'An app on a screen. People and AI agents act in it, and nobody has to follow a plan.', href: 'https://footprintjs.github.io/hcifootprint/', by: 'HACI Footprint', does: 'leaves a track for each action that takes effect.' },
-  { shot: 'marked', to: 5, name: 'A marked way', what: 'A program built as a flow. Its poles show which step can come next.', href: 'https://footprintjs.github.io/footPrint/', by: 'footprintjs', does: 'leaves a track for each step that runs. One pole has none: that way was not taken.' },
+  { shot: 'open', to: 5, name: 'Back in an app', what: 'People and AI agents act in it, and nobody has to follow a plan. It is an open field.', href: 'https://footprintjs.github.io/hcifootprint/', by: 'HACI Footprint', does: 'keeps each action that takes effect, so you can go back to any of them.' },
+  { shot: 'marked', to: 5, name: 'Back in a program', what: 'It is built as a flow, so its poles show which step can come next.', href: 'https://footprintjs.github.io/footPrint/', by: 'footprintjs', does: 'keeps each step that runs, so you can go back to any of them. One pole has no track: that way was not taken.' },
 ] as const;
 ---
 
 <section aria-labelledby="two">
   <header>
-    <h2 id="two">Two ways to walk. <span>The same tracks.</span></h2>
+    <h2 id="two">Two time machines. <span>One kind of record.</span></h2>
     <div>
-      <p>foottrace does not need to know who walked. It reads the tracks of an app and the tracks of a program in the same way. In the runs shown here, a script plays the people and the AI agent.</p>
+      <p>Two libraries write such records, and foottrace reads both in the same way. Going back is reading: nothing runs again, and nothing is undone. In the runs shown here, a script plays the people and the AI agent.</p>
       <Pause />
     </div>
   </header>
   <div class="bento">
     {ways.map(({ shot, to, name, what, href, by, does }) => (
-      <article class="tile half" style={`--ground:${list.shots[shot].ground}`} data-tile>
-        <Shot name={shot} {to} />
+      <article class="tile half case" style={`--ground:${list.shots[shot].ground}`} data-tile>
+        <Shot name={shot} {to} back />
         <div class="words"><h3>{name}</h3><p>{what} <a {href}>{by}</a> {does}</p></div>
       </article>
     ))}

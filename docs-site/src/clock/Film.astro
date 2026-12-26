@@ -1,0 +1,72 @@
+---
+/** The top of the home page: a clock that counts steps. While a reader scrolls, it goes back through two real records, and home again. */
+import './clock.css';
+import Live from '../film/Live.astro';
+import { AUTHOR } from '../site.ts';
+import { FIRST, NOW, VISITS, WORDS } from './script.ts';
+import { ALL, agrees, told } from './steps.ts';
+agrees();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** The first parts tell what happened. After them there is one for each step on the way back. */
+const BEFORE = 5;
+const all = told();
+const cards = WORDS.map((words, i) => ({ ...words, id: `then-${i + 1}`, step: VISITS[i - BEFORE]?.step }));
+const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eager: true });
+const still = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]!.default;
+---
+
+<section class="clock" aria-label="Go back in time: a story of a parcel that went the wrong way" data-film>
+  <Live />
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="cards">
+      {cards.map(({ title, text, id, step }, i) => {
+        const Title = i ? 'p' : 'h1';
+        const ends = !i || i === cards.length - 1;
+        const seen = step && { ...all.steps[step - 1]!, name: ALL[step - 1]!.name };
+        return (
+          <div data-say id={id} class:list={{ hero: !i, last: i === cards.length - 1 }}>
+            <Title class="title">{title}</Title>
+            {text && <p class="text">{text}</p>}
+            {seen && (
+              <dl class="read lit" data-pagefind-ignore>
+                <div><dt>Step</dt><dd><span class="roll"><i aria-hidden="true">{Math.min(NOW, step! + 1)}</i><b>{step}</b></span> of {NOW}</dd></div>
+                {seen.by && <div><dt>By</dt><dd>{seen.by}</dd></div>}
+                <div><dt>{seen.key}</dt><dd>{seen.value}{seen.value === '""' && <small>empty</small>}</dd></div>
+              </dl>
+            )}
+            {ends && (
+              <>
+                <div class="links"><a class="crown" href={`${base}/how-it-works/`}>See how it works</a>{' '}<a class="crown quiet" href={`${base}/getting-started/quick-start/`}>Quick start</a></div>
+                <p class="made">Created by <a href={AUTHOR.site} rel="author">{AUTHOR.name}</a></p>
+              </>
+            )}
+            {!i && (
+              <picture class="still">
+                {['avif', 'webp'].map((kind) => <source media="(orientation: portrait)" srcset={still('tall', kind).src} width="900" height="1100" type={`image/${kind}`} />)}
+                <source srcset={still('wide', 'avif').src} type="image/avif" />
+                <img src={still('wide', 'webp').src} width="1800" height="1000" alt={FIRST} loading="lazy" decoding="async" />
+              </picture>
+            )}
+          </div>
+        );
+      })}
+    </div>
+    <p class="scroll-on lit" aria-hidden="true">Scroll to go back<svg viewBox="0 0 24 24"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" /></svg></p>
+    <div class="parts">
+      <button type="button" class="push" aria-pressed="false" aria-label="Pause the movement" title="Pause the movement"></button>
+      <nav aria-label="The parts of the story">
+        {cards.map(({ title, id }) => <a data-stop href={`#${id}`} aria-label={title}><i></i></a>)}
+        <a class="over" href="#your-turn">Skip</a>
+      </nav>
+    </div>
+  </div>
+  <script type="application/json" data-told set:html={JSON.stringify(all).replaceAll('<', '\\u003c')} />
+</section>
+
+<script>
+  import { play } from './play.ts';
+  import { open } from './scene/scene.ts';
+  const root = document.querySelector<HTMLElement>('[data-film]');
+  if (root?.classList.contains('is-live')) play(root, JSON.parse(root.querySelector('[data-told]')!.textContent!), open);
+</script>

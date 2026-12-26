@@ -1,0 +1,73 @@
+---
+/**
+ * The watch for a reader's own hand: choose a step, and see what was true right after it. The ten marks are a choice of one,
+ * so it works with the keyboard and without a script. With the script (turn.ts) the hand can be pulled too.
+ */
+import './turn.css';
+import { NOW } from './script.ts';
+import { ALL } from './steps.ts';
+
+const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eager: true });
+const file = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]!.default;
+const PROGRAM = 'the program';
+const doers = Map.groupBy(ALL, ({ by = PROGRAM }) => by);
+/** Where a mark is, in parts of the picture: the middle of the dial is 60 % down (../../pictures/clock.ts). */
+const place = (no: number) => { const a = (no / NOW) * 2 * Math.PI; return `left:${(50 + 30.14 * Math.sin(a)).toFixed(2)}%;top:${(60 - 24.12 * Math.cos(a)).toFixed(2)}%`; };
+/** What belongs to the chosen step is there, and the hand points at it. */
+const chosen = ALL.map(({ no }) => `.turn:has(#step-${no}:checked){--at:${no}}.turn:has(#step-${no}:checked) [data-no~='${no}']{opacity:1;visibility:visible}`).join('');
+---
+
+<section class="turn" id="your-turn" aria-labelledby="turn" data-turn>
+  <style is:inline set:html={chosen} />
+  <header>
+    <h2 id="turn">Your turn. <span>Turn it back.</span></h2>
+    <p>Pull the hand, or choose a mark. You see what was true right after that step, and which step each value came from.</p>
+  </header>
+  <div class="both">
+    <fieldset class="watch">
+      <legend>The step to go to</legend>
+      {(['watch', 'marks'] as const).map((name) => (
+        <picture class={name === 'watch' ? 'metal' : name}><source srcset={file(name, 'avif').src} type="image/avif" /><img src={file(name, 'webp').src} width={file(name, 'webp').width} height={file(name, 'webp').height} alt="" loading="lazy" decoding="async" /></picture>
+      ))}
+      {ALL.map(({ no, name }) => <label class="mark" style={place(no)}><input type="radio" name="step" id={`step-${no}`} value={no} checked={no === NOW} aria-label={`Step ${no}: ${name}`} /><span>Step {no}: {name}</span></label>)}
+      <div class="hand" aria-hidden="true">
+        <picture><source srcset={file('hand', 'avif').src} type="image/avif" /><img src={file('hand', 'webp').src} alt="" loading="lazy" decoding="async" /></picture>
+        <i data-grip></i>
+      </div>
+    </fieldset>
+    <div class="board">
+      <dl class="where lit" data-pagefind-ignore>
+        <div><dt>Step</dt><dd><span class="count" aria-hidden="true"><span>{ALL.map(({ no }) => <i>{no}</i>)}</span></span>{ALL.map(({ no }) => <b data-no={no}>{no}</b>)} of {NOW}</dd></div>
+        <div><dt>By</dt><dd class="stack">{[...doers].map(([by, steps]) => <span data-no={steps.map(({ no }) => no).join(' ')}>{by}</span>)}</dd></div>
+      </dl>
+      <div class="stack" aria-live="polite">
+        {ALL.map(({ no, name, line, values, why, call }) => (
+          <article data-no={no}>
+            <h3>{name}</h3>
+            <p>{line}</p>
+            <table>
+              <caption>True right after it{' '}</caption>
+              <thead data-pagefind-ignore><tr><th scope="col">Name</th><th scope="col">Value</th><th scope="col">Written</th></tr></thead>
+              <tbody>
+                {values.map(({ key, value, fresh, from }) => (
+                  <tr class:list={{ fresh, none: value === undefined }}>
+                    <th scope="row">{key}</th>
+                    <td>{value ?? '–'}{value === '""' && <small>empty</small>}</td>
+                    <td>{fresh ? 'here' : from ? <label for={`step-${from}`}>in step {from}</label> : value === undefined ? 'not yet' : 'before step 1'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="why"><b>Why this step?</b> {why.says} {why.step && <label class="crown small" for={`step-${why.step}`}>Go to step {why.step}</label>}</p>
+            <code>{call}</code>
+          </article>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { turn } from './turn.ts';
+  turn(document.querySelector('[data-turn]')!);
+</script>

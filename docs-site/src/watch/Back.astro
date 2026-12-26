@@ -1,0 +1,55 @@
+---
+/** The back of a watch, where the name of its maker is engraved. The words around the edge are an ornament: the page has them as text too. */
+interface Props { around: string }
+const { around } = Astro.props;
+const NOTCHES = 6; // here a watchmaker holds it to open it
+const R = 133;
+---
+
+<div class="back">
+  <svg viewBox="0 0 320 320" aria-hidden="true">
+    <defs><path id="back-edge" d={`M160 ${160 + R}a${R} ${R} 0 0 1 0 ${-2 * R}a${R} ${R} 0 0 1 0 ${2 * R}`} /></defs>
+    {Array.from({ length: NOTCHES }, (_, i) => <path class="notch" transform={`rotate(${(i * 360) / NOTCHES} 160 160)`} d="M148 2.5h24l-3 9h-18Z" />)}
+    <text><textPath href="#back-edge" textLength={Math.round(2 * Math.PI * R - 8)}>{around}</textPath></text>
+  </svg>
+  <div><slot /></div>
+</div>
+
+<style>
+  .back {
+    display: grid;
+    position: relative;
+    place-items: center;
+    width: min(100%, 20.5rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle closest-side, transparent 73%, rgb(42 22 4 / 0.75) 73.4% 74.2%, rgb(255 246 218 / 0.85) 74.6% 75.2%, transparent 75.6% 92.6%, rgb(255 246 218 / 0.8) 93% 93.6%, rgb(42 22 4 / 0.7) 94% 94.6%, transparent 95%),
+      repeating-linear-gradient(112deg, rgb(255 249 229 / 0.42), rgb(141 90 28 / 0.1) 26px),
+      conic-gradient(from 20deg, #f2c878, #dba14a 14%, #c78a36 27%, #e6b159 40%, #f7d48c 52%, #dba14a 66%, #c78a36 78%, #e6b159 90%, #f2c878);
+    box-shadow: 0 0 0 2px #2a1604, 0 0 0 4px #c98d3b, 0 0 0 5px #2a1604, 0 1.4rem 2rem rgb(2 4 20 / 0.35);
+    color: var(--on-brass);
+    text-align: center;
+    text-shadow: 0 1px rgb(255 246 218 / 0.65);
+  }
+  .back > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .back text {
+    fill: #4a2c08;
+    font: 600 12.5px var(--sl-font);
+    text-transform: uppercase;
+  }
+  .notch {
+    fill: #5e390d;
+    stroke: rgb(255 246 218 / 0.6);
+    stroke-width: 0.8;
+  }
+  .back > div {
+    position: relative;
+    width: 68%;
+  }
+</style>

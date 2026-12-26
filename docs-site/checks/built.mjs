@@ -1,4 +1,4 @@
-/** Does every link on the finished site lead somewhere, and can every table be read on a phone? After a build: node checks/built.mjs */
+/** Does every link on the finished site lead somewhere, does every dark page say that it is one, and can every table be read on a phone? After a build: node checks/built.mjs */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,15 @@ for (const [page, text] of html) {
     else if (anchor && !ids.get(file)?.has(anchor)) wrong.push(`${page}: ${raw} has no such place on its page`);
   }
 }
+// A page that is always dark says so in its head, for its header, its footer and the first moment (src/watch/README.md).
+let nights = 0;
+for (const [page, text] of html) {
+  const isNight = /<[^>]+\sdata-night[\s=>]/.test(text) || /<div class="(?:[^"]* )?feature[" ]/.test(text);
+  const says = /<meta name="color-scheme" content="dark"[^>]*>/.test(text.slice(0, text.indexOf('</head>')));
+  nights += isNight;
+  if (isNight !== says) wrong.push(`${page}: it is ${isNight ? '' : 'not '}always dark, and its head ${says ? 'says so' : 'does not say so'}`);
+}
+if (nights < 19) wrong.push(`only ${nights} pages are always dark`);
 const tables = { pairs: 0, stacks: 0 };
 for (const [page, text] of html) {
   for (const [table, kind] of text.matchAll(/<table class="(pairs|stacks)".*?<\/table>/gs)) {

@@ -1,4 +1,4 @@
-/** Do the pages, the film and the pictures say what the saved runs hold? What is compared, and what is not: records/README.md. From docs-site: npm test */
+/** Do the pages and the pictures say what the saved runs hold? What is compared, and what is not: records/README.md. From docs-site: npm test */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -62,10 +62,10 @@ test('the answer of the quick start has what the program began with, and its tex
   assert.doesNotMatch(read('records/own.txt').split('\nSLICE ')[1], /price|parcels/);
 });
 
-// ---- The film and the pictures. They are drawn before the site is built, so their words are kept, and compared here.
-test('the film and the pictures light the tracks that foottrace names', async () => {
-  (await load('src/home-film/tale.ts')).agrees();
-  const { agrees } = await load('src/home-film/tale.ts', { 'night.json': (run) => { delete run.controlDeps['no-town#3']; } });
+// ---- The pictures. They are drawn before the site is built, so their words are kept, and compared here.
+test('the pictures light the tracks that foottrace names', async () => {
+  (await load('src/snow/tale.ts')).agrees();
+  const { agrees } = await load('src/snow/tale.ts', { 'night.json': (run) => { delete run.controlDeps['no-town#3']; } });
   assert.throws(agrees, /way back of the records/);
 });
 
@@ -91,55 +91,17 @@ test('every step of every picture is there, and lies inside of its picture', asy
   assert.deepEqual(Object.keys(seen).sort(), Object.keys(shots).sort());
 });
 
-test('the film has words for every moment, and time to read them', async () => {
-  const { BEATS, T, sentences } = await load('src/home-film/script.ts');
-  assert.equal(BEATS[0].from, 0);
-  assert.equal(new Set(BEATS.map(({ id }) => id)).size, BEATS.length);
-  BEATS.forEach(({ from, to, still, h, s, name }, i) => {
-    const next = BEATS[i + 1]?.from ?? T.end;
-    assert.ok(from < Math.min(to, T.end) && to <= (BEATS[i + 1]?.from ?? Infinity), `${name}: when it is shown`);
-    assert.ok(still >= from && still <= Math.min(to, T.end), `${name}: its still is one of its own`);
-    // four words in a second, and one second to find them
-    assert.ok(Math.min(to, next) - from >= 1 + `${h} ${s}`.trim().split(/\s+/).length / 4 || i === BEATS.length - 1, `${name}: too short`);
-    assert.equal(sentences(h).flat().map(({ word }) => word).join(' '), h);
-  });
-});
-
-test('the tracks of the film come one after the other, and its light goes back over them', async () => {
-  const { EVENING, NIGHT, REACHED, depth, light } = await load('src/home-film/plan.ts');
-  const { BACK, T } = await load('src/home-film/script.ts');
+test('the tracks of the pictures come one after the other, and the light goes back over them', async () => {
+  const { EVENING, NIGHT, REACHED, depth, light } = await load('src/snow/plan.ts');
+  const { BACK } = await load('src/snow/script.ts');
+  const AFTER = 1000; // long after all of it
   for (const all of [NIGHT, EVENING]) all.slice(1).forEach(({ at: when }, i) => assert.ok(when > all[i].at));
   for (const [kind, all] of [['night', NIGHT], ['evening', EVENING]]) {
     const night = kind === 'night';
     all.forEach((one, i) => {
-      assert.equal(depth(one, i, night, one.at - 0.01), 0);
-      assert.ok(depth(one, i, night, T.end) > 0.99);
-      assert.equal(light(i, night, T.end) === 1, BACK[kind].includes(i));
+      assert.deepEqual([depth(one, one.at - 0.01), depth(one, AFTER)], [0, 1]);
+      assert.deepEqual([light(i, night, REACHED[kind][0] - 0.01), light(i, night, AFTER)], [0, BACK[kind].includes(i) ? 1 : 0]);
     });
     REACHED[kind].slice(1).forEach((when, i) => assert.ok(when > REACHED[kind][i]));
-  }
-  // while somebody guesses, the snow is empty
-  NIGHT.forEach((one, i) => assert.ok(depth(one, i, true, T.title - 0.5) < 0.01));
-});
-
-test('on a phone the signs of the first picture stand under its words', async () => {
-  const { eye } = await load('src/home-film/scene/eye.ts');
-  const { POLES, high } = await load('src/home-film/plan.ts');
-  const { BEATS } = await load('src/home-film/script.ts');
-  // the upper edge of a sign: its pole leans back a little, see scene/things.ts
-  const [lean, up, front] = [-0.16, 1.5 + 0.42 * 2.04, 0.14];
-  const [rises, back] = [up * Math.cos(lean) - front * Math.sin(lean), up * Math.sin(lean) + front * Math.cos(lean)];
-  // how wide and high the picture is, and where the words end, as measured in Safari's engine
-  for (const [wide, tall, words] of [[320, 544, 314], [360, 544, 276], [375, 544, 279], [390, 563, 283], [393, 558, 283], [412, 659, 287], [430, 638, 291], [600, 799, 321], [768, 853, 262]]) {
-    const { camera, look, resize } = eye();
-    resize(wide, tall, words);
-    for (let t = 0; t < BEATS[0].to; t += 0.2) {
-      const at = look(t, t);
-      camera.updateMatrixWorld();
-      for (const [x, z] of POLES) {
-        const { y } = at.set(x, high(x, z) + rises, z + back).project(camera);
-        assert.ok(((1 - y) / 2) * tall > words + 5, `${wide} x ${tall} at ${t.toFixed(1)} s`);
-      }
-    }
   }
 });

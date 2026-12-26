@@ -2,4 +2,22 @@
 /** Stops the pictures of the page. */
 ---
 
-<button type="button" class="pause" data-play-pictures hidden><i aria-hidden="true"></i><span>Pause the pictures</span></button>
+<button type="button" class="pause crown quiet" data-play-pictures hidden><i aria-hidden="true"></i><span>Pause the pictures</span></button>
+
+<style>
+  .pause {
+    margin-top: 1rem;
+  }
+  .pause[hidden] {
+    display: none;
+  }
+  i {
+    width: 12px;
+    height: 12px;
+    background: linear-gradient(90deg, var(--gold) 34%, transparent 34% 66%, var(--gold) 66%);
+  }
+  [data-state='paused'] i {
+    background: var(--gold);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+</style>

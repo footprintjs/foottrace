@@ -5,7 +5,7 @@ The docs, one page for each feature: its picture, its code, what the code prints
 | File | One job |
 |---|---|
 | `list.ts` | The features in the order of the menu. For each one: its picture or its colour, its API, the options to show first, and its guides. |
-| `menu.ts` | The features as items of the menu, each with its dot. |
+| `menu.ts` | The features as items of the menu, each with a mark in the colour of its page. |
 | `guides.ts` | On the page of a guide, marks its feature in the menu. |
 | `samples/` | A small whole program for each feature. It runs while the site is built, and the page shows its code and what it printed. |
 | `printed.ts` | For the samples: the saved night, and a `console` that keeps what it is given. |

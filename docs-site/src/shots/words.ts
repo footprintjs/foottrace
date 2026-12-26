@@ -1,8 +1,8 @@
 /** The words that stand in the pictures of the pages. All of them come from the records. `pictures/shoot.mjs` keeps what it has drawn, and a test compares it with this. */
 import cut from '../../records/cut.json';
 import { inProgram, inRecord } from '../../records/secret.ts';
-import { tale } from '../home-film/tale.ts';
 import { after, night } from '../snow/answers.ts';
+import { tale } from '../snow/tale.ts';
 
 const { runtimeStageId, stage, overwrite } = night.record.commitLog[4]!;
 export const words = () => ({

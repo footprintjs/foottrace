@@ -6,7 +6,8 @@ import { clamp } from './math.ts';
 
 const EDGE = [[-1.0, .02], [-.965, .17], [-.83, .265], [-.56, .29], [-.27, .25], [.03, .265], [.33, .345], [.62, .365], [.85, .275], [.975, .11], [.995, -.04], [.94, -.19], [.76, -.31], [.5, -.335], [.24, -.27], [-.02, -.2], [-.27, -.2], [-.56, -.26], [-.83, -.245], [-.965, -.14]] as const;
 const FINE = 4;
-const SOLE = EDGE.flatMap((b, i) => {
+/** The edge of the sole, all around. */
+export const SOLE = EDGE.flatMap((b, i) => {
   const [a, c, d] = [EDGE.at(i - 1)!, EDGE[(i + 1) % EDGE.length]!, EDGE[(i + 2) % EDGE.length]!];
   // Catmull and Rom's curve: it goes through every point
   return Array.from({ length: FINE }, (_, k) => k / FINE).map((t) => [0, 1].map((q) => 0.5 * (2 * b[q]! + (c[q]! - a[q]!) * t + (2 * a[q]! - 5 * b[q]! + 4 * c[q]! - d[q]!) * t * t + (3 * b[q]! - a[q]! - 3 * c[q]! + d[q]!) * t ** 3)) as [number, number]);

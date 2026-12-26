@@ -1,0 +1,143 @@
+/* What is around every page, made of the parts of the watch (parts.css): the header, the menu, "On this page", the search, and what a hand touches. */
+::selection {
+  background: #ffc247;
+  color: #1d1000;
+}
+:root {
+  scrollbar-color: var(--brass-line) transparent;
+}
+:where(a, button, summary, select, input, label, [tabindex='0']):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* ---- The search, and what opens it. */
+site-search kbd kbd {
+  color: var(--gold);
+}
+@media (min-width: 50rem) {
+  site-search button[data-open-modal] {
+    border: 1.5px solid var(--brass-line);
+    border-radius: 0.62rem;
+    background: var(--plate);
+  }
+  site-search button[data-open-modal]:hover {
+    border-color: var(--brass);
+  }
+  site-search dialog {
+    border: 2px solid var(--brass);
+    border-radius: 22px;
+    background: var(--sl-color-bg);
+    box-shadow: 0 0 0 1.5px #2a1604, 0 2rem 4rem rgb(2 4 20 / 0.6);
+  }
+}
+#starlight__search {
+  --pagefind-ui-border: var(--brass-line);
+  --pagefind-ui-border-width: 1.5px;
+  --pagefind-ui-border-radius: 0.62rem;
+  --pagefind-ui-tag: var(--sl-color-gray-6);
+}
+#starlight__search .pagefind-ui__result-title:not(:where(.pagefind-ui__result-nested *)),
+#starlight__search .pagefind-ui__result-nested {
+  background: var(--plate);
+}
+#starlight__search mark {
+  color: var(--gold);
+}
+
+/* ---- On a phone, the button of the menu: a knob with a milled edge. */
+.sl-menu-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  top: calc((var(--sl-nav-height) - 2.5rem) / 2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #ffe7ad, #f0b954 38%, #cf8f35 60%, transparent 61.5%), repeating-conic-gradient(#6d4108 0 4deg, #f3c878 4deg 9deg);
+  box-shadow: 0 0 0 1px #2a1604, 0 2px 6px rgb(0 0 0 / 0.5);
+  color: var(--on-brass);
+}
+.sl-menu-button svg {
+  margin: auto;
+}
+
+/* ---- The menu: scales, and the hand points at the page that is open. The mark of a feature has the colour of its page. */
+.sidebar-content .group-label .large {
+  font: 400 1.1rem/1.3 var(--letters);
+  letter-spacing: 0.01em;
+}
+.sidebar-content .caret {
+  color: var(--gold);
+}
+.sidebar-content ul ul > li {
+  margin-inline-start: 0.6rem;
+  padding: 0;
+  border: 0;
+}
+.sidebar-content ul ul a {
+  --first: 1rem;
+  padding: 0.375rem 0.5rem 0.375rem 1.75rem;
+  line-height: 1.25rem;
+}
+.sidebar-content a[style*='--of'] {
+  --mark: color-mix(in oklab, var(--of) 62%, #fff);
+}
+:root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) .sidebar-content a[style*='--of'] {
+  --mark: var(--of);
+}
+.sidebar-content a[aria-current],
+.sidebar-content a[aria-current]:is(:hover, :focus) {
+  box-shadow: none;
+  color: var(--gold);
+  font-weight: 600;
+}
+@media (min-width: 50rem) {
+  .sidebar-content ul ul a {
+    --first: 0.875rem;
+    padding-block: 0.25rem;
+  }
+}
+
+/* ---- On this page. */
+.right-sidebar-panel h2 {
+  font: 400 1.1rem/1.3 var(--letters);
+}
+.right-sidebar-panel a {
+  --first: 0.75rem;
+  padding: 0.25rem 0 0.25rem calc(1rem * var(--depth) + 1.6rem);
+  line-height: 1rem;
+}
+.right-sidebar-panel a[aria-current] {
+  color: var(--gold);
+  font-weight: 600;
+}
+mobile-starlight-toc .toggle {
+  border: 1.5px solid var(--brass-line);
+  background: var(--enamel);
+  color: var(--on-enamel);
+}
+
+/* ---- One step back, one step on. */
+.pagination-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.1rem;
+}
+.pagination-links a {
+  flex: 0 1 auto;
+  gap: 0.8rem;
+  width: auto;
+  max-width: 100%;
+  min-height: 4.2rem;
+  padding-block: 0.6rem 0.7rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-align: start;
+}
+.pagination-links a[rel='next'] {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.pagination-links .link-title {
+  color: inherit;
+  font: 400 1.35rem/1.2 var(--letters);
+}

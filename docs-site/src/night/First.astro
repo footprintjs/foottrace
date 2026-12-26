@@ -12,10 +12,10 @@ const begin = [
 <section class="first" aria-labelledby="first">
   <header>
     <h2 id="first">Leave your first track.</h2>
-    <div class="install"><code>{INSTALL}</code><button type="button" data-copy={INSTALL} hidden><span aria-live="polite">Copy</span></button></div>
+    <div class="install"><code class="lit">{INSTALL}</code><button type="button" class="crown" data-copy={INSTALL} hidden><span aria-live="polite">Copy</span></button></div>
   </header>
   <ul>
-    {begin.map(([when, name, href, what]) => <li><h3>{when}</h3><p><a {href}>{name}</a> {what}</p></li>)}
+    {begin.map(([when, name, href, what]) => <li class="case fine"><h3>{when}</h3><p><a {href}>{name}</a> {what}</p></li>)}
   </ul>
 </section>
 

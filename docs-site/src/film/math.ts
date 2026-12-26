@@ -11,14 +11,6 @@ export const ease = {
   /** A little too far, and back. */
   back: (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2,
 };
-/** From a list of moments `[when, ...values]`, one value now, softly from each to the next. */
-export function through(keys: readonly (readonly number[])[], at: number, which = 1): number {
-  const n = keys.findIndex(([when]) => when! > at);
-  if (n === 0) return keys[0]![which]!;
-  if (n < 0) return keys.at(-1)![which]!;
-  const [a, b] = [keys[n - 1]!, keys[n]!];
-  return lerp(a[which]!, b[which]!, ease.inOut(win(a[0]!, b[0]!, at)));
-}
 /** A seeded random source, so every visit draws the same film. */
 export function rng(seed: number) {
   let s = seed >>> 0;

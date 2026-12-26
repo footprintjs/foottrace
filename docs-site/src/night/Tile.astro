@@ -8,13 +8,13 @@ const { can: { id, shot, name, what, call, says }, wide, leads } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<article class:list={['tile', { wide, leads }]} id={leads ? undefined : id} style={`--ground:${list.shots[shot].ground}`} data-tile>
+<article class:list={['tile', 'case', { wide, leads }]} id={leads ? undefined : id} style={`--ground:${list.shots[shot].ground}`} data-tile>
   <Shot name={shot} />
   <div class="words">
     {leads ? <h3><a href={`${base}/features/#${id}`}>{name}</a></h3> : <h2>{name}</h2>}
     <slot><p>{what}</p></slot>
     <code class="call">{call}</code>
-    {says && <div class="said">{says.map((one, i) => <p data-said class:list={{ on: i === says.length - 1 }}>{one}</p>)}</div>}
+    {says && <div class="said lit">{says.map((one, i) => <p data-said class:list={{ on: i === says.length - 1 }}>{one}</p>)}</div>}
     <slot name="after" />
   </div>
 </article>

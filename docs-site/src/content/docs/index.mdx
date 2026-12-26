@@ -1,25 +1,33 @@
 ---
 title: foottrace
-description: Every step leaves a track. foottrace keeps a record of each step in a flow, or in an app that people and AI agents use, so that you can go back and ask why.
+description: Go back in time. foottrace keeps a record of each step in a program, or in an app that people and AI agents use, so that you can see what was true at any step and ask why.
 head:
   - tag: title
-    content: 'foottrace: a record of every step, so that you can ask why'
+    content: 'foottrace: time travel for your programs and apps'
+  - tag: meta
+    attrs: { name: color-scheme, content: dark }
 template: splash
 ---
 
 import '../../styles/wide-page.css';
 import '../../night/night.css';
-import Film from '../../home-film/Film.astro';
+import Film from '../../clock/Film.astro';
+import Turn from '../../clock/Turn.astro';
 import Asks from '../../night/Asks.astro';
 import First from '../../night/First.astro';
 import Ways from '../../night/Ways.astro';
+import BigDial from '../../watch/BigDial.astro';
 import { agrees } from '../../snow/story.ts';
 
 {agrees()}
 
 <div class="not-content"><Film /></div>
 <div class="not-content" data-night data-wide-page>
+  <Turn />
+  <BigDial at={9} />
   <Ways />
+  <BigDial at={6} />
   <Asks />
+  <BigDial at={3} />
   <First />
 </div>

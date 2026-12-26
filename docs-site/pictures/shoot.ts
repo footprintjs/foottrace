@@ -1,17 +1,17 @@
 /** Runs in a browser: draws every step of every picture, and gives them to `shoot.mjs`. */
-import { PerspectiveCamera, Scene } from 'three';
-import { MathUtils } from 'three';
-import { shine } from '../src/home-film/scene/shine.ts';
-import { snowy } from '../src/home-film/scene/scene.ts';
+import { MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { words } from '../src/shots/words.ts';
+import { shine } from '../src/snow/scene/shine.ts';
+import { picture, run } from './send.ts';
 import { SHOTS } from './shots.ts';
 
 const ONLY = new URL(location.href).searchParams.get('only')?.split(',');
-const send = (path: string, body: BodyInit) => fetch(path, { method: 'POST', body });
-async function all() {
-  await Promise.all(['600 40px Inter', '700 40px Inter', '800 40px Inter', '600 40px "JetBrains Mono"'].map((font) => document.fonts.load(font)));
+run(async () => {
   const canvas = document.createElement('canvas');
-  const renderer = snowy(canvas);
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
   for (const [name, { size: [wide, high], world, eye: [x, up, z, far, rises, around], steps, build }] of Object.entries(SHOTS)) {
     if (ONLY && !ONLY.includes(name)) continue;
     const scene = new Scene();
@@ -27,8 +27,8 @@ async function all() {
       show(step);
       renderer.render(scene, camera);
       renderer.render(scene, camera); // the first time, a new shape may still miss its shadow
-      await send(`/${name}/${step}.png`, await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
+      await picture(canvas, name, step);
     }
   }
-}
-void all().then(() => send('/done', JSON.stringify(words())), (error: Error) => send('/failed', error.stack ?? String(error)));
+  return words();
+});

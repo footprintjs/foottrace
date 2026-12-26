@@ -3,9 +3,10 @@
 import Default from '@astrojs/starlight/components/Banner.astro';
 import { PAGES } from '../site.ts';
 const { hasSidebar } = Astro.locals.starlightRoute;
+const here = Astro.url.pathname.replace(/\/?$/, '/');
 ---
 
-{!hasSidebar && <nav class="small-nav" aria-label="Pages" data-pagefind-ignore>{PAGES.map(([name, href]) => <a {href}>{name}</a>)}</nav>}
+{!hasSidebar && <nav class="small-nav" aria-label="Pages" data-pagefind-ignore>{PAGES.map(([name, href]) => <a {href} aria-current={here === href ? 'page' : undefined}>{name}</a>)}</nav>}
 <Default {...Astro.props} />
 
 <style>
@@ -30,9 +31,11 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     font-size: 0.875rem;
     font-weight: 500;
     text-decoration: none;
+    background: repeating-linear-gradient(90deg, var(--mark) 0 1px, transparent 0 5px) 0 calc(100% - 0.35rem) / 0 5px no-repeat;
   }
-  .small-nav a:hover {
-    text-decoration: underline;
+  .small-nav a:is(:hover, [aria-current]) {
+    color: var(--sl-color-white);
+    background-size: 100% 5px;
   }
   @media print, (min-width: 60rem) {
     :root {

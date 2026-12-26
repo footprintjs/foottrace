@@ -1,11 +1,12 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { night } from '../../about.ts';
 import Page from '../../by-feature/Feature.astro';
 import { FEATURES } from '../../by-feature/list.ts';
 export const getStaticPaths = () => FEATURES.map((feature) => ({ params: { feature: feature.slug }, props: { feature } }));
 const { feature } = Astro.props;
 ---
 
-<StarlightPage frontmatter={{ title: feature.name, description: feature.what, tableOfContents: false }}>
+<StarlightPage frontmatter={{ title: feature.name, description: feature.what, tableOfContents: false, head: night }}>
   <Page {feature} />
 </StarlightPage>

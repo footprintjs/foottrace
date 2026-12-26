@@ -2,22 +2,44 @@
 /** The name of the library with its author, and beside it the links that every page has. */
 import Default from '@astrojs/starlight/components/SiteTitle.astro';
 import { AUTHOR, PAGES } from '../site.ts';
+import HeaderWatch from '../watch/HeaderWatch.astro';
+const here = Astro.url.pathname;
 ---
 
 <div class="brand">
+  <HeaderWatch />
   <Default {...Astro.props} />
   <a class="by" href={AUTHOR.site} rel="author">by {AUTHOR.name}</a>
 </div>
 <nav class="header-links" aria-label="Pages">
-  {PAGES.map(([name, href]) => <a {href}>{name}</a>)}
+  {PAGES.map(([name, href]) => <a {href} aria-current={here.replace(/\/?$/, '/') === href ? 'page' : undefined}>{name}</a>)}
 </nav>
 
 <style>
   .brand {
     display: grid;
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr);
     min-width: 0;
+    column-gap: 0.65rem;
     align-content: center;
     line-height: 1.2;
+  }
+  .brand > :global(svg) {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  /* The watch belongs to the link to the first page. */
+  .brand > :global(.site-title)::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2.2rem;
+    content: '';
+  }
+  .brand > :global(.site-title) {
+    color: var(--sl-color-white);
+    font: 400 1.35rem/1.1 var(--letters);
+    letter-spacing: 0.01em;
   }
   /* The theme cuts off what sticks out of this box: here is the room for the space around the link below, and for its focus ring. */
   :global(.title-wrapper:has(.by)) {
@@ -29,7 +51,7 @@ import { AUTHOR, PAGES } from '../site.ts';
     margin-bottom: -0.6rem;
     padding-block: 0.1rem 0.6rem;
     color: var(--sl-color-gray-2);
-    font-size: min(0.75rem, 4.4vw);
+    font-size: min(0.75rem, 3.4vw);
     text-decoration: none;
     text-wrap: balance;
   }
@@ -51,19 +73,14 @@ import { AUTHOR, PAGES } from '../site.ts';
     text-decoration: none;
     font-size: 0.875rem;
     font-weight: 500;
-    padding: 0.3rem 0.4rem;
+    padding: 0.35rem 0.45rem 0.6rem;
     white-space: nowrap;
-    border-radius: 6px;
-    transition: color 0.15s, background 0.15s;
+    background: repeating-linear-gradient(90deg, var(--mark) 0 1px, transparent 0 5px) 0.45rem calc(100% - 0.2rem) / 0 5px no-repeat;
+    transition: color 0.15s, background-size 0.2s;
   }
-  .header-links a:hover {
+  /* Marks below it, as on the track of the minutes. */
+  .header-links a:is(:hover, [aria-current]) {
     color: var(--sl-color-white);
-    background: var(--sl-color-gray-6);
-  }
-  :root[data-theme='light'] :is(.by, .header-links a) {
-    color: var(--sl-color-gray-3);
-  }
-  :root[data-theme='light'] .header-links a:hover {
-    color: var(--sl-color-text);
+    background-size: calc(100% - 0.9rem) 5px;
   }
 </style>
