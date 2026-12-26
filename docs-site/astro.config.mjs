@@ -15,6 +15,8 @@ export default defineConfig({
   base: '/foottrace',
   vite: {
     environments: { client: { build: { minify: 'terser', rolldownOptions: { output: { minify: true } } } } },
+    // Not lightningcss: it writes `animation-timeline` into `animation`. No browser reads that, and what moves with the page stands still (checks/built.mjs).
+    build: { cssMinify: 'esbuild' },
     // The site shows this repository's foottrace, not a published copy.
     resolve: {
       alias: [
