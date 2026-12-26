@@ -2,12 +2,12 @@
 /** The name of the library with its author, and beside it the links that every page has. */
 import Default from '@astrojs/starlight/components/SiteTitle.astro';
 import { AUTHOR, PAGES } from '../site.ts';
-import HeaderClock from '../parts/HeaderClock.astro';
+import HeaderLogo from '../parts/HeaderLogo.astro';
 const here = Astro.url.pathname;
 ---
 
 <div class="brand">
-  <HeaderClock />
+  <HeaderLogo />
   <Default {...Astro.props} />
   <a class="by" href={AUTHOR.site} rel="author">by {AUTHOR.name}</a>
 </div>
@@ -21,19 +21,19 @@ const here = Astro.url.pathname;
     position: relative;
     grid-template-columns: auto minmax(0, 1fr);
     min-width: 0;
-    column-gap: 0.65rem;
+    column-gap: 0.5rem;
     align-content: center;
     line-height: 1.2;
   }
-  .brand > :global(svg) {
+  .brand > :global(.logo) {
     grid-row: 1 / 3;
     align-self: center;
   }
-  /* The clock belongs to the link to the first page. */
+  /* The logo belongs to the link to the first page. */
   .brand > :global(.site-title)::before {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 2.2rem;
+    width: 2.4rem;
     content: '';
   }
   .brand > :global(.site-title) {

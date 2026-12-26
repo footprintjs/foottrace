@@ -112,7 +112,7 @@
 
 /* ---- What is on every page has no colour in this film. */
 :is(.noir, :root:has(meta[name='look'][content='noir'])) .opens::before,
-:root:has(meta[name='look'][content='noir']) :is(.header-clock, .sl-menu-button, .pendulum) {
+:root:has(meta[name='look'][content='noir']) :is(.logo, .sl-menu-button, .pendulum) {
   filter: grayscale(1) contrast(1.15);
 }
 

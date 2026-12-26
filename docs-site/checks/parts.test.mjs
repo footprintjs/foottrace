@@ -98,3 +98,16 @@ test('every word in black and white can be read', () => {
   });
   reads(tokens(noir.match(/\.astro-code \{\n([^}]*)\}/)[1]), Object.fromEntries(['foreground', 'token-comment', 'token-keyword', 'token-punctuation'].map((name) => [`--astro-code-${name}`, grey])));
 });
+
+test('the logo is a foot with a clock and a lens, and the lens hangs from the middle of the clock', () => {
+  for (const file of ['logo.svg', 'favicon.svg']) {
+    const svg = read(`public/${file}`);
+    assert.match(svg, /<title>foottrace<\/title>/);
+    const [toes, lens] = [/<g fill="#ffc700">(.*?)<\/g>/s, /<g class="lens">(.*?)<\/g>/s].map((part) => part.exec(svg)[1]);
+    assert.equal(toes.match(/<circle/g).length, 5);
+    const [, x, y] = /<circle cx="([\d.]+)" cy="([\d.]+)" r="[\d.]+" fill="#fff4da"/.exec(svg);
+    assert.ok(lens.includes(`<circle cx="${x}" cy="${y}"`), `${file}: it hangs from another place`);
+    // the header lets it swing around the same place
+    if (file === 'logo.svg') assert.ok(read('src/parts/HeaderLogo.astro').includes(`transform-origin: ${x}px ${y}px;`));
+  }
+});

@@ -35,7 +35,7 @@ Much of a page is written by the framework: code in a guide, the menu, "On this 
 | `parts.css` | The parts, and the wood, metal and paper they are made of. |
 | `frame.css` | What is around every page: the search, the menu, "On this page", the ring around what the keyboard is at. |
 | `reading.css` | The running text of the guides and of the reference. |
-| `BigDial.astro`, `Pendulum.astro`, `HeaderClock.astro` | The three ornaments. |
+| `BigDial.astro`, `Pendulum.astro`, `HeaderLogo.astro` | The two ornaments, and the logo in the header. |
 | `*.svg` | Drawn by [`pictures/rim.mjs`](../../pictures/rim.mjs). Change that, and run `node pictures/rim.mjs`. |
 
 The colours are in [`../styles/custom.css`](../styles/custom.css): walnut by night, and cream paper by day.

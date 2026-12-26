@@ -13,7 +13,7 @@ const FONTS = 'https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Int
 
 /** Runs a module of this folder in a browser (send.ts). Returns the pictures that it sends, by their names, and what it says at the end. */
 export async function draw(module, query = '') {
-  const { outputFiles } = await build({ entryPoints: [here(module)], tsconfig: here('../tsconfig.check.json'), bundle: true, write: false, format: 'esm' });
+  const { outputFiles } = await build({ entryPoints: [here(module)], tsconfig: here('../tsconfig.check.json'), bundle: true, write: false, format: 'esm', loader: { '.svg': 'text' } });
   const page = `<!doctype html><link rel="stylesheet" href="${FONTS}"><script type="module">${outputFiles[0].text.replaceAll('</script', '<\\/script')}</script>`;
   const drawn = new Map();
   const profile = await mkdtemp(join(tmpdir(), 'shoot-'));
