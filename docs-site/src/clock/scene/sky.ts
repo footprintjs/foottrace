@@ -1,7 +1,7 @@
 /** The sky over the snow, with a large moon, and the snow that falls. When the time runs back, it falls up. */
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Mesh, NormalBlending, Points, ShaderMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
 import { rng } from '../../film/math.ts';
-import type { World } from '../../home-film/worlds.ts';
+import type { World } from '../../snow/worlds.ts';
 
 /** Where the moon stands, seen from the clock. */
 export const MOON = new Vector3(0.36, 0.3, -1).normalize();

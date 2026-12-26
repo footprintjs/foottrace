@@ -1,15 +1,15 @@
 /**
- * The pictures of the pages: small scenes in the snow of the film. Each one has steps. Step 0 is how it begins, and the
+ * The pictures of the pages: small scenes in the snow. Each one has steps. Step 0 is how it begins, and the
  * page lets one step after the other appear. The numbers are places: x goes to the right, z towards us.
  */
 import type { Object3D } from 'three';
-import { T } from '../src/home-film/script.ts';
-import { high, type Print } from '../src/home-film/plan.ts';
-import { ground, prints, snow } from '../src/home-film/scene/snow.ts';
-import { board, size } from '../src/home-film/scene/stage.ts';
-import { card, pole, poles, screen, sled, theSled } from '../src/home-film/scene/things.ts';
-import { world, worldAt, type World } from '../src/home-film/worlds.ts';
 import type { Words } from '../src/shots/words.ts';
+import { high, type Print } from '../src/snow/plan.ts';
+import { ground, prints, snow } from '../src/snow/scene/snow.ts';
+import { board, size, type Act } from '../src/snow/scene/stage.ts';
+import { card, pole, poles, screen, sled, theSled } from '../src/snow/scene/things.ts';
+import { T } from '../src/snow/script.ts';
+import { DUSK, NIGHT, world, type World } from '../src/snow/worlds.ts';
 
 export interface Shot {
   readonly size: readonly [wide: number, high: number];
@@ -20,7 +20,6 @@ export interface Shot {
   /** Puts the things there. Returns what shows a step. */
   readonly build: (to: Object3D, words: Words) => (step: number) => void;
 }
-const NIGHT = worldAt(0);
 const VIOLET = world('#1b1050', '#3a2f8f', '#b3a8ff', '#5a4cc8', 0);
 const TEAL = world('#04253a', '#0f5a6b', '#8fe0ea', '#1f8a9a', 0);
 const MAUVE = world('#231a45', '#5d4d8c', '#b7a6dc', '#7565ab', 0, 0.02);
@@ -42,8 +41,8 @@ const signed = (to: Object3D, { x, z }: Print, name: string, says?: string) => {
 };
 const first = (says: string) => says.split('. ')[0]!.replace(/\.?$/, '.');
 
-/** The film at certain moments. */
-const film = (parts: (to: Object3D, words: Words) => ((t: number, clock: number) => void)[], moments: readonly number[]): Pick<Shot, 'steps' | 'build'> => ({
+/** A long picture: each step of it is one moment of its clock (T). */
+const long = (parts: (to: Object3D, words: Words) => readonly Act[], moments: readonly number[]): Pick<Shot, 'steps' | 'build'> => ({
   steps: moments.length,
   build: (to, words) => {
     const all = parts(to, words);
@@ -53,8 +52,8 @@ const film = (parts: (to: Object3D, words: Words) => ((t: number, clock: number)
 
 export const SHOTS: Readonly<Record<string, Shot>> = {
   // ---- The two ways. The steps after the tracks light those on the way back.
-  marked: { size: [1320, 880], world: NIGHT, eye: [9.6, 0, -2.6, 32, 38, 0], ...film((to, words) => [snow(to), poles(to, words), sled(to)], [0.6, 2, 3.1, 4.3, 5.4, 7.6, T.back + 2.8, T.back + 5, T.back + 7.4, T.back + 9.6]) },
-  open: { size: [1320, 880], world: worldAt(T.agent), eye: [-17.2, 0.4, -4.6, 28.4, 35, 0], ...film((to, words) => [snow(to), poles(to, words), screen(to, words)], [T.plays - 0.05, T.plays + 0.7, T.plays + 1.45, T.plays + 2.2, T.plays + 2.95, T.plays + 4.6, T.agent + 2.2, T.person + 2]) },
+  marked: { size: [1320, 880], world: NIGHT, eye: [9.6, 0, -2.6, 32, 38, 0], ...long((to, words) => [snow(to), poles(to, words), sled(to)], [0.6, 2, 3.1, 4.3, 5.4, 7.6, T.back + 2.8, T.back + 5, T.back + 7.4, T.back + 9.6]) },
+  open: { size: [1320, 880], world: DUSK, eye: [-17.2, 0.4, -4.6, 28.4, 35, 0], ...long((to, words) => [snow(to), poles(to, words), screen(to, words)], [T.plays - 0.05, T.plays + 0.7, T.plays + 1.45, T.plays + 2.2, T.plays + 2.95, T.plays + 4.6, T.agent + 2.2, T.person + 2]) },
   // ---- One print from near.
   one: {
     size: [1320, 1010], world: NIGHT, eye: [0.1, 0, -0.35, 8.6, 46, 14], steps: 2,

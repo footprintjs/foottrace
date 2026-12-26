@@ -1,7 +1,7 @@
 # The pictures of the snow and of the clock
 
-The film of the home page and the pictures of the pages are one world: the snow, the prints, the poles, the sled
-(`src/home-film/scene/`) and the clock (`src/clock/scene/`) are computed, and nothing is drawn by hand. The film runs in the
+The film of the home page and the pictures of the pages are one world: the snow, the prints, the poles, Mia, the robot and the
+sled (`src/snow/scene/`) and the clock (`src/clock/scene/`) are computed, and nothing is drawn by hand. The film runs in the
 browser of the reader. The pictures are made before, so that a page with ten of them stays light.
 
 ```bash
@@ -18,7 +18,7 @@ node pictures/clock.mjs             # the pictures of the clock, and the one for
 - The words in the pictures come from the records (`src/shots/words.ts`). They are kept in `shots.json` too, and a test
   compares them with the records. When it fails, make the pictures again.
 - Amber means one thing: this track is on the way back to an answer, or it is the one that is looked at now. Which tracks are
-  on the way back comes from foottrace, and the build stops if the film lights others.
+  on the way back comes from foottrace. A test fails if a picture lights others, and the build stops if the film does.
 - Only one picture of a page moves at a time (`src/shots/play.ts`), and a button stops all of them. When a reader asks for
   less motion, each picture shows its last step.
 

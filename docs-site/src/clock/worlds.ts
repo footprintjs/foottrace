@@ -1,6 +1,6 @@
 /** The sky and the light at each moment, outside in the snow. One quiet colour at a time. */
 import { ease, win } from '../film/math.ts';
-import { world, type World } from '../home-film/worlds.ts';
+import { world, type World } from '../snow/worlds.ts';
 import { dawn, evening, frost, mist } from './plan.ts';
 import { T } from './script.ts';
 

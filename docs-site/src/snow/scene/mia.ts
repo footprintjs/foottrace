@@ -1,14 +1,11 @@
 /** Mia, who asks why. */
 import { CylinderGeometry, Group, SphereGeometry, TorusGeometry, type Object3D } from 'three';
 import { ball, box, paint, pill, put, ring, rod, solid, weld } from '../../film/look.ts';
-import { during, ease, lerp, win } from '../../film/math.ts';
+import { lerp } from '../../film/math.ts';
 import { MIA, high } from '../plan.ts';
-import { T } from '../script.ts';
-import { pop, size, type Act } from './stage.ts';
+import { size } from './stage.ts';
 
 const [COAT, SKIN, HAIR, WOOL, SCARF] = ['#ffb524', '#c98a5e', '#3a1d14', '#fdf6ea', '#7a5bd0'];
-/** When she speaks: she asks, and at the end she is glad. */
-export const SAYS = { asks: [T.asks + 1.1, T.wind - 0.2], thanks: [T.dawn + 3.4, Infinity] } as const;
 /** What she does at a moment, each 0..1. */
 export interface Asking { readonly there: number; readonly glad: number; readonly shrugs: number; readonly jumps: number; readonly speaks: boolean }
 export function miaOf(to: Object3D): (does: Asking, clock: number) => void {
@@ -71,14 +68,4 @@ export function miaOf(to: Object3D): (does: Asking, clock: number) => void {
       brow.position.y = 0.16 + Math.max(0, mood) * 0.05;
     });
   };
-}
-export function mia(to: Object3D): Act {
-  const set = miaOf(to);
-  return (t, clock) => set({
-    there: pop(t, T.asks - 0.3),
-    glad: ease.inOut(win(T.dawn + 3, T.dawn + 3.6, t)),
-    shrugs: during(t, SAYS.asks[0] + 0.1, SAYS.asks[0] + 2.6, 0.5),
-    jumps: win(T.dawn + 3.2, T.dawn + 3.7, t),
-    speaks: Object.values(SAYS).some(([from]) => t > from && t < from + 1.3),
-  }, clock);
 }

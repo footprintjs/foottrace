@@ -86,5 +86,5 @@ export function snow(to: Object3D): Act {
   ground(to);
   const all = [...NIGHT.map((one, i) => ({ one, i, night: true })), ...EVENING.map((one, i) => ({ one, i, night: false }))];
   const set = prints(to, all.map(({ one }) => one));
-  return (t, clock) => all.forEach(({ one, i, night }, n) => set(n, depth(one, i, night, t), light(i, night, t) * (0.93 + 0.07 * Math.sin(clock * 1.3 + n * 1.7))));
+  return (t, clock) => all.forEach(({ one, i, night }, n) => set(n, depth(one, t), light(i, night, t) * (0.93 + 0.07 * Math.sin(clock * 1.3 + n * 1.7))));
 }

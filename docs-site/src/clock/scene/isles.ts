@@ -3,10 +3,10 @@ import { CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, S
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ball, box, brick, halo, lamp, paint, put, ring, rod, solid, words, type V } from '../../film/look.ts';
 import { noise } from '../../film/math.ts';
-import * as old from '../../home-film/plan.ts';
-import { helperOf } from '../../home-film/scene/helper.ts';
-import { board } from '../../home-film/scene/stage.ts';
-import { theSled } from '../../home-film/scene/things.ts';
+import { high } from '../../snow/plan.ts';
+import { helperOf } from '../../snow/scene/helper.ts';
+import { board } from '../../snow/scene/stage.ts';
+import { theSled } from '../../snow/scene/things.ts';
 import type { Told } from '../steps.ts';
 import { LOCK, SEND, appOf, letter, pointer, rowAt } from './app.ts';
 import { METAL } from './metal.ts';
@@ -39,7 +39,7 @@ function isle(to: Object3D, seed: number, r = 1.5): void {
 
 /** Prints of the things from the yard are larger than an island, so they get a small yard of their own. */
 function yard(to: Object3D, small: number, from: { readonly x: number; readonly z: number }, x: number, z: number, y = 0): Group {
-  const one = put(to, new Group(), [x - from.x * small, FLOOR + y - old.high(from.x, from.z) * small, z - from.z * small]);
+  const one = put(to, new Group(), [x - from.x * small, FLOOR + y - high(from.x, from.z) * small, z - from.z * small]);
   one.scale.setScalar(small);
   return one;
 }

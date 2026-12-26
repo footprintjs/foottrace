@@ -1,4 +1,4 @@
-/** What the parts of the film share. */
+/** What the figures and things in the snow share. The pictures of the pages and the clock are made of them. */
 import { Group, type Object3D } from 'three';
 import { box, lamp, put, solid, words, type V } from '../../film/look.ts';
 import { ease, win } from '../../film/math.ts';

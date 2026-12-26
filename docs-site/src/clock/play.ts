@@ -1,6 +1,6 @@
 /** Plays the film while somebody scrolls. The page works without it: then a still picture and the words of the story stand there. */
 import { clamp } from '../film/math.ts';
-import { css } from '../home-film/worlds.ts';
+import { css } from '../snow/worlds.ts';
 import type { Room } from './scene/eye.ts';
 import type { Picture } from './scene/scene.ts';
 import { SAYS, STOPS, T } from './script.ts';

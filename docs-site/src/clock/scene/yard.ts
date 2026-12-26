@@ -2,11 +2,10 @@
 import { CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TorusGeometry, Vector3, CatmullRomCurve3, type Object3D } from 'three';
 import { brick, halo, lamp, paint, put, rod, solid, weld } from '../../film/look.ts';
 import { clamp, during, ease, noise, win } from '../../film/math.ts';
-import { MIA } from '../../home-film/plan.ts';
-import * as old from '../../home-film/plan.ts';
-import { miaOf } from '../../home-film/scene/mia.ts';
-import { board, pop, size } from '../../home-film/scene/stage.ts';
-import { theSled } from '../../home-film/scene/things.ts';
+import * as large from '../../snow/plan.ts';
+import { miaOf } from '../../snow/scene/mia.ts';
+import { board, pop, size } from '../../snow/scene/stage.ts';
+import { theSled } from '../../snow/scene/things.ts';
 import { CLOCK, dawn, frost, light } from '../plan.ts';
 import { NOW, T } from '../script.ts';
 import type { Told } from '../steps.ts';
@@ -65,11 +64,11 @@ export function yard(to: Object3D, { steps }: Told): Act {
   const set = prints(to, TRACKS);
 
   // the figures were made for a larger yard, so they are set into a smaller one of their own
-  const place = (x: number, z: number, from: { x: number; z: number }) => put(to, new Group(), [x - from.x * SMALL, high(x, z) - old.high(from.x, from.z) * SMALL, z - from.z * SMALL]);
-  const girl = place(GIRL.x, GIRL.z, MIA);
+  const place = (x: number, z: number, from: { x: number; z: number }) => put(to, new Group(), [x - from.x * SMALL, high(x, z) - large.high(from.x, from.z) * SMALL, z - from.z * SMALL]);
+  const girl = place(GIRL.x, GIRL.z, large.MIA);
   girl.scale.setScalar(SMALL);
   const mia = miaOf(girl);
-  const says = [['I live in the South.', 'Why North?'], ['Now I know why.']].map((lines) => board(girl, lines, [MIA.x - 0.2, old.high(MIA.x, MIA.z) + 3.5, MIA.z], { tail: 0.2, high: 0.46 }));
+  const says = [['I live in the South.', 'Why North?'], ['Now I know why.']].map((lines) => board(girl, lines, [large.MIA.x - 0.2, large.high(large.MIA.x, large.MIA.z) + 3.5, large.MIA.z], { tail: 0.2, high: 0.46 }));
   const cart = place(SLED.x, SLED.z, { x: 0, z: 0 });
   cart.scale.setScalar(SMALL);
   theSled(cart, { x: 0, z: 0, turn: -0.35 }, 'NORTH');

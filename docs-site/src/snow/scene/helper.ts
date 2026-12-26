@@ -1,10 +1,8 @@
 /** The one who finds out: a small robot that floats, and looks at one track after the other. */
 import { Group, type Object3D } from 'three';
 import { ball, box, gloss, lamp, paint, put, solid, tube, weld } from '../../film/look.ts';
-import { clamp, during, lerp, win } from '../../film/math.ts';
-import { helperAt, looksAt } from '../plan.ts';
-import { T } from '../script.ts';
-import { size, type Act } from './stage.ts';
+import { clamp, lerp, win } from '../../film/math.ts';
+import { size } from './stage.ts';
 
 const SHELL = '#fbf5e6';
 /** What it does at a moment: where it is, how fast it goes, whether it looks at a track, and whether it is at a loss. */
@@ -32,13 +30,5 @@ export function helperOf(to: Object3D): (does: Helping, clock: number) => void {
       eye.scale.y = blink * (lost > 0.5 && i ? 0.6 : 1);
     });
     tip.scale.setScalar(1 + Math.sin(clock * 3) * 0.1 + win(0.2, 1, looks) * 0.5);
-  };
-}
-export function helper(to: Object3D): Act {
-  const set = helperOf(to);
-  return (t, clock) => {
-    const { x, y, z, there } = helperAt(t);
-    const soon = helperAt(t + 0.15);
-    set({ x, y, z, there, dx: (soon.x - x) / 0.15, dy: (soon.y - y) / 0.15, looks: looksAt(t), lost: during(t, T.guess, T.title, 0.5), t }, clock);
   };
 }

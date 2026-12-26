@@ -1,7 +1,7 @@
 /** The light in the snow and the light inside of the clock. */
 import { DirectionalLight, FogExp2, HemisphereLight, PointLight, type Scene } from 'three';
 import { lerp } from '../../film/math.ts';
-import { world, type World } from '../../home-film/worlds.ts';
+import { world, type World } from '../../snow/worlds.ts';
 import { AXIS } from '../plan.ts';
 import { MOON } from './sky.ts';
 

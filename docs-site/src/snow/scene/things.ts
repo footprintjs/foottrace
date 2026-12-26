@@ -1,7 +1,7 @@
 /** The few things that stand in the snow: the poles of the marked way with their signs, the sled with the parcel, and the screen of the app. */
 import { Group, type Object3D } from 'three';
 import { ball, box, brick, fade, lamp, paint, put, ring, rod, solid, tube, weld, words } from '../../film/look.ts';
-import { during, ease, win } from '../../film/math.ts';
+import { ease, win } from '../../film/math.ts';
 import { EVENING, POLES, REACHED, SCREEN, SLED, high, type Place } from '../plan.ts';
 import { BACK, T } from '../script.ts';
 import type { Tale } from '../tale.ts';
@@ -41,9 +41,9 @@ export function poles(to: Object3D, { night, evening, notTaken }: Tale): Act {
     return { word, at };
   });
   return (t) => {
-    for (const { word, at } of by) fade(word, during(t, at + 0.2, T.dawn, 0.5) * 0.92);
+    for (const { word, at } of by) fade(word, win(at + 0.2, at + 0.7, t) * 0.92);
     for (const { sign, says, from } of signs) {
-      size(sign, (1 - ease.inOut(win(from, from + 0.35, t))) * (1 - win(T.wind + 0.4, T.wind + 1.2, t) + ease.inOut(win(T.title + 0.2, T.title + 1, t))));
+      size(sign, 1 - ease.inOut(win(from, from + 0.35, t)));
       if (says) size(says, pop(t, from + 0.3));
     }
     for (const { one, from } of later) size(one, pop(t, from + 0.1));
@@ -88,8 +88,8 @@ export function sled(to: Object3D): Act {
   };
 }
 
-/** The app of the evening: a screen with a list. Its towns are the ones that the record holds after each step. Returns what sets how much of it is there, and the step. */
-export function screenOf(to: Object3D, { towns }: Pick<Tale, 'towns'>): (there: number, step: number) => void {
+/** The app of the evening: a screen with a list. Its towns are the ones that the record holds after each step. */
+export function screen(to: Object3D, { towns }: Tale): Act {
   const one = put(to, new Group(), [SCREEN.x, high(SCREEN.x, SCREEN.z), SCREEN.z]);
   one.rotation.y = SCREEN.turn;
   const still = put(one, new Group());
@@ -105,12 +105,8 @@ export function screenOf(to: Object3D, { towns }: Pick<Tale, 'towns'>): (there: 
     words(one, name, 0.44, [-wide / 2 + 0.75, y, 0.08], { color: '#ffffff', from: 'left' });
     return [...new Set(towns.map((after) => after[i]![1]))].map((town) => ({ town, i, word: words(one, town || 'empty', 0.44, [wide / 2 - 1.55, y, 0.08], { color: town ? '#cfd6ff' : '#ffb35c' }) }));
   }).flat();
-  return (there, step) => {
-    size(one, there);
+  return (t) => {
+    const step = Math.max(0, EVENING.findLastIndex(({ at }) => t >= at + 0.2));
     for (const { town, i, word } of rows) word.visible = towns[step]![i]![1] === town;
   };
-}
-export function screen(to: Object3D, tale: Tale): Act {
-  const set = screenOf(to, tale);
-  return (t) => set(pop(t, T.app + 0.9), Math.max(0, EVENING.findLastIndex(({ at }) => t >= at + 0.2)));
 }

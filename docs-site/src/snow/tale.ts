@@ -1,7 +1,7 @@
-/** What the film shows of the two records. It is worked out while the site is built, and goes to the browser as plain values. */
-import { after, evening } from '../snow/answers.ts';
-import { EVENING, MARK, NIGHT, NOT_TAKEN, lit, who } from '../snow/story.ts';
+/** What the pictures show of the two records. */
+import { after, evening } from './answers.ts';
 import { BACK } from './script.ts';
+import { EVENING, MARK, NIGHT, NOT_TAKEN, lit, who } from './story.ts';
 
 /** What stands at each track in the picture. */
 export interface Track { readonly name: string; readonly says?: string; readonly by?: string }
@@ -22,8 +22,8 @@ export const tale = (): Tale => ({
   towns: EVENING.map((_, n) => ['Leo', 'Mia', 'Zoe'].map((name) => [name, String(after(evening, n)[`town.${name}`])] as const)),
 });
 
-/** If the records say that other tracks are on the way back, the build stops. */
+/** Do the pictures light the tracks that the records name on the way back? A test asks this. */
 export function agrees(): void {
   const on = (all: readonly { id: string }[]) => all.flatMap((track, i) => (lit(track as (typeof NIGHT)[number]) ? [i] : [])).reverse().join();
-  if (on(NIGHT) !== BACK.night.join() || on(EVENING) !== BACK.evening.join()) throw new Error('The film no longer follows the way back of the records.');
+  if (on(NIGHT) !== BACK.night.join() || on(EVENING) !== BACK.evening.join()) throw new Error('The pictures no longer light the way back of the records.');
 }
