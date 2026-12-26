@@ -222,14 +222,6 @@
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
-  .street {
-    --lens: 56cqw;
-    --high: calc(100cqw * 1.25);
-    aspect-ratio: 4 / 5;
-  }
-  .detective[data-live] .glass picture {
-    aspect-ratio: 4 / 5;
-  }
   .detective :is(.scene, .case) {
     width: min(100%, 38rem);
   }
@@ -240,13 +232,32 @@
     width: 100%;
   }
 }
-@media (max-width: 700px) {
-  .detective > :is(header, .both) {
-    padding-inline: 16px;
+@media (max-width: 999px) and (orientation: portrait), (max-width: 999px) and (min-height: 600.02px) {
+  .street {
+    --lens: 56cqw;
+    --high: calc(100cqw * 1.25);
+    aspect-ratio: 4 / 5;
   }
+  .detective[data-live] .glass picture {
+    aspect-ratio: 4 / 5;
+  }
+}
+/* A turned phone: all of the street fits below the header. */
+@media (max-width: 999px) and (orientation: landscape) and (max-height: 600px) {
+  .detective .street {
+    width: min(100%, (100svh - 4.5rem) * 1.5);
+    margin-inline: auto;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
   .detective .street {
     width: 100vw;
     margin-inline: -16px;
+  }
+}
+@media (max-width: 700px) {
+  .detective > :is(header, .both) {
+    padding-inline: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-/** Draws the small parts of the old clock: the wooden frame of a box, the screws of a plate, the dial of what opens, and the grain of the wood: node pictures/rim.mjs. Where they are used: src/parts/parts.css. */
+/** Draws the small parts of the old clock: the wooden frame of a box, the screws of a plate and the dial of what opens: node pictures/rim.mjs. Where they are used: src/parts/parts.css. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -53,29 +53,8 @@ export const PARTS = {
   'screw.svg': screw(35), 'screw-other.svg': screw(-20), 'small-dial.svg': smallDial(),
 };
 
-/** The grain of wood, for `background`: dark and light lines with nothing behind them, so it lies on wood of any colour. The picture repeats without a seam. */
-export const GRAIN = { wide: 320, high: 96 };
-export function grain() {
-  const { wide, high } = GRAIN;
-  const pixels = new Uint8Array(wide * high * 4);
-  const wave = (x, y, across, up, begins) => Math.sin(2 * Math.PI * ((across * x) / wide + (up * y) / high) + begins); // whole numbers, so both edges meet
-  for (let y = 0; y < high; y += 1) for (let x = 0; x < wide; x += 1) {
-    const bent = 3.1 * wave(x, y, 1, 0, 0.4) + 2.2 * wave(x, y, 2, 1, 2.1) + 1.1 * wave(x, y, 3, -2, 4.4) + 0.5 * wave(x, y, 7, 1, 1.3);
-    const rings = Math.sin((2 * Math.PI * 9 * (y + bent)) / high + 1.6 * wave(x, y, 1, 1, 5));
-    const fine = Math.sin((2 * Math.PI * 31 * (y + 0.6 * bent)) / high + 2.4 * wave(x, y, 2, -1, 0.7));
-    const pores = Math.max(0, wave(x, y, 11, 24, 0.2) * wave(x, y, -7, 17, 3.3) - 0.62) * 1.6;
-    const is = 0.55 * rings + 0.32 * fine - pores;
-    const dark = is < 0.12;
-    pixels.set(dark ? [30, 12, 4] : [255, 205, 145], (y * wide + x) * 4);
-    pixels[(y * wide + x) * 4 + 3] = Math.round(255 * Math.min(1, dark ? 0.34 * (0.12 - is) : 0.13 * (is - 0.12)));
-  }
-  return pixels;
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { default: sharp } = await import('sharp');
   const to = (name) => fileURLToPath(new URL(`../src/parts/${name}`, import.meta.url));
   for (const [name, svg] of Object.entries(PARTS)) writeFileSync(to(name), svg);
-  await sharp(grain(), { raw: { width: GRAIN.wide, height: GRAIN.high, channels: 4 } }).webp({ quality: 70, alphaQuality: 60, effort: 6 }).toFile(to('grain.webp'));
-  console.log('bytes:', Object.fromEntries([...Object.keys(PARTS), 'grain.webp'].map((name) => [name, readFileSync(to(name)).length])));
+  console.log('bytes:', Object.fromEntries(Object.keys(PARTS).map((name) => [name, readFileSync(to(name)).length])));
 }

@@ -36,12 +36,13 @@ Much of a page is written by the framework: code in a guide, the menu, "On this 
 | `frame.css` | What is around every page: the search, the menu, "On this page", the ring around what the keyboard is at. |
 | `reading.css` | The running text of the guides and of the reference. |
 | `BigDial.astro`, `Pendulum.astro`, `HeaderClock.astro` | The three ornaments. |
-| `*.svg`, `grain.webp` | Drawn by [`pictures/rim.mjs`](../../pictures/rim.mjs). Change that, and run `node pictures/rim.mjs`. |
+| `*.svg` | Drawn by [`pictures/rim.mjs`](../../pictures/rim.mjs). Change that, and run `node pictures/rim.mjs`. |
 
 The colours are in [`../styles/custom.css`](../styles/custom.css): walnut by night, and cream paper by day.
 
 ## The rules
 
+- **Wood is plain.** It is matte and warm, and it has no rings, no fibres and no boards. They would take the eye away from the words. What shines is brass, and there is little of it.
 - **A page asks for a part, and never draws its own.** If something is missing, it becomes a part here.
 - **A colour has a name.** A page that needs one takes `--gold`, `--soft`, `--hair` or another name, so that it is right by night and by day.
 - **A page that is always dark says so in its head**, with `color-scheme: dark` ([`../about.ts`](../about.ts)). Its header and footer then are dark too, and nothing flashes. The build stops when one forgets it.

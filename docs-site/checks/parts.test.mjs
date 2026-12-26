@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GRAIN, PARTS, grain } from '../pictures/rim.mjs';
+import { PARTS } from '../pictures/rim.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const parts = read('src/parts/parts.css');
@@ -10,17 +10,12 @@ const parts = read('src/parts/parts.css');
 test('the drawings are what their program draws', () => {
   assert.deepEqual(readdirSync(new URL('../src/parts/', import.meta.url)).filter((name) => name.endsWith('.svg')).sort(), Object.keys(PARTS).sort());
   for (const [name, svg] of Object.entries(PARTS)) assert.ok(read(`src/parts/${name}`) === svg, `${name} is another drawing: node pictures/rim.mjs`);
-  for (const name of [...Object.keys(PARTS), 'grain.webp']) assert.ok(parts.includes(`url('./${name}')`), `nothing uses ${name}`);
+  for (const name of Object.keys(PARTS)) assert.ok(parts.includes(`url('./${name}')`), `nothing uses ${name}`);
 });
 
-test('the grain repeats without a seam', () => {
-  const { wide, high } = GRAIN;
-  const all = grain();
-  const at = (x, y) => { const i = (y * wide + x) * 4; return (all[i] > 128 ? 1 : -1) * all[i + 3]; }; // how light or dark it is
-  const step = (one, other) => one.reduce((sum, value, i) => sum + Math.abs(value - other[i]), 0) / one.length;
-  const [column, row] = [(x) => Array.from({ length: high }, (_, y) => at(x, y)), (y) => Array.from({ length: wide }, (_, x) => at(x, y))];
-  const [across, down] = [Array.from({ length: wide - 1 }, (_, x) => step(column(x), column(x + 1))), Array.from({ length: high - 1 }, (_, y) => step(row(y), row(y + 1)))];
-  assert.ok(step(column(wide - 1), column(0)) <= Math.max(...across) * 1.05 && step(row(high - 1), row(0)) <= Math.max(...down) * 1.05);
+test('wood is plain: no part has a pattern on it', () => {
+  for (const name of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((name) => /\.(css|astro)$/.test(name))) assert.doesNotMatch(read(`src/${name}`), /--grain|grain\.webp/, name);
+  for (const [, name, value] of `${parts}\n${read('src/night/night.css')}`.matchAll(/^\s*(--(?:cherry|panel|night)|background): ([^;]+);/gm)) if (/cherry|panel|night/.test(name + value)) assert.doesNotMatch(value, /url\(|repeating/, `${name}: ${value}`);
 });
 
 test('the notes name every part, and every part is there', () => {

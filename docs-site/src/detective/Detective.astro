@@ -10,7 +10,8 @@ import { VIEWS, spotsOf } from './plan.ts';
 
 const files = import.meta.glob<{ default: ImageMetadata }>('./pictures/*', { eager: true });
 const file = (name: string, kind: string) => files[`./pictures/${name}.${kind}`]!.default;
-const WIDE = '(min-width: 1000px)';
+/** As in detective.css: a phone that is held upright gets the tall picture, and one that is turned the wide one. */
+const WIDE = '(min-width: 1000px), (orientation: landscape) and (max-height: 600px)';
 const spots = JSON.stringify({ tall: spotsOf(VIEWS.tall), wide: spotsOf(VIEWS.wide) });
 const other = JSON.stringify(Object.fromEntries(OTHER.map(({ print, says }) => [print, says])));
 ---

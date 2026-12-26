@@ -13,7 +13,7 @@
 .side {
   --edge: max(24px, 50vw - 660px);
   padding: 2rem 3rem 2.2rem;
-  background: radial-gradient(70% 90% at 35% 40%, #9c6533, #6b3f1f 60%, transparent), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.3) 0 2px, transparent 2px 96px), #4a270f;
+  background: radial-gradient(70% 90% at 35% 40%, #9c6533, #6b3f1f 60%, transparent), #4a270f;
 }
 .side.noir {
   padding-left: var(--edge);

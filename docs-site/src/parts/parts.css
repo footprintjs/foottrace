@@ -11,14 +11,13 @@
   --letters: 'Abril Fatface', 'Letters while loading', 'Other letters while loading', Georgia, serif;
 
   --metal: linear-gradient(#ffe7ad, #f8c866 24%, #e7a842 62%, #c5842c 88%, #94601d);
-  --grain: url('./grain.webp') 0 0 / 320px 96px; /* lies on wood of any colour */
-  --cherry: linear-gradient(#9b5b2a, #8f5325 30%, #653615);
+  --cherry: linear-gradient(#8d5029, #7a4320);
   --on-cherry: #fff6e2;
   --rim: url('./rim.svg') 90 / 30px stretch;
   --rim-fine: url('./rim-fine.svg') 90 / 30px stretch;
   --screws: url('./screw.svg') 8px 8px / 10px no-repeat, url('./screw-other.svg') right 8px top 8px / 10px no-repeat, url('./screw-other.svg') 8px calc(100% - 8px) / 10px no-repeat, url('./screw.svg') right 8px bottom 8px / 10px no-repeat;
 
-  --panel: linear-gradient(#55321a, #38200f);
+  --panel: linear-gradient(#4a2b17, #3f2413);
   --on-panel: #fff4e0;
   --under: #1f1006; /* the side of a button, below it */
   --plate: linear-gradient(#22140a, #170c05);
@@ -28,8 +27,7 @@
 }
 /* By day the wood of the quiet parts is maple, and what is read is on paper. */
 :root[data-theme='light']:not(:has(meta[name='color-scheme'][content='dark'])) {
-  --grain: linear-gradient(rgb(246 227 188 / 0.62) 0 0), url('./grain.webp') 0 0 / 320px 96px; /* pale wood has a faint grain */
-  --panel: linear-gradient(#f8e7c3, #ecd3a0);
+  --panel: linear-gradient(#f6e6c6, #efdbb2);
   --on-panel: #3a1d0c;
   --under: #a87a45;
   --plate: linear-gradient(#fffaf0, #f7ecd6);
@@ -90,7 +88,6 @@
     linear-gradient(90deg, transparent calc(var(--side) - 1px), rgb(42 20 7 / 0.85) 0 calc(var(--side) + 0.5px), transparent 0 calc(100% - var(--side) - 0.5px), rgb(42 20 7 / 0.85) 0 calc(100% - var(--side) + 1px), transparent 0),
     var(--metal) left / var(--side) 100% no-repeat,
     var(--metal) right / var(--side) 100% no-repeat,
-    var(--grain),
     var(--cherry);
   background-origin: border-box;
   box-shadow: inset 0 1px rgb(255 224 176 / 0.7), inset 0 -1px rgb(30 12 3 / 0.7), 0 var(--high) #3f1f0b, 0 calc(var(--high) + 1px) #1a0b03, 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.36);
@@ -105,7 +102,7 @@
 /* One that is not the first thing to press: quieter wood, and only a thin line of brass around it. */
 .crown.quiet,
 .pagination-links a[rel='prev'] {
-  background: var(--grain), var(--panel);
+  background: var(--panel);
   background-origin: border-box;
   box-shadow: inset 0 0 0 1.5px var(--brass-line), inset 0 0 0 2.5px rgb(30 12 3 / 0.25), 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8), 0 calc(var(--high) * 3 + 1px) 1rem rgb(20 8 0 / 0.24);
   color: var(--on-panel);
@@ -165,7 +162,7 @@
   padding: 0.3rem 0.95rem;
   border: 1.5px solid var(--brass-line);
   border-radius: 0.45rem;
-  background: var(--grain), var(--panel);
+  background: var(--panel);
   box-shadow: 0 var(--high) var(--under), 0 calc(var(--high) + 1px) rgb(26 11 3 / 0.8);
   color: var(--on-panel);
   font: 500 0.95rem/1.25 var(--sl-font);
@@ -199,7 +196,7 @@
   border: 1.5px solid var(--brass-line);
   border-radius: 0.3rem;
   outline: 0;
-  background: radial-gradient(circle at 50% 50%, rgb(255 181 46 / 0.13) 0.6px, transparent 1.1px) 1px 1px / 4px 4px, linear-gradient(#171005, #0a0703);
+  background: linear-gradient(#171005, #0a0703);
   box-shadow: 0 0 0 3px rgb(20 12 3 / 0.8), 0 0 0 4.5px rgb(178 122 44 / 0.4);
   color: var(--lit);
   font-family: var(--sl-font-mono);

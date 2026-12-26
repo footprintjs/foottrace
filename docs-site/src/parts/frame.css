@@ -19,7 +19,7 @@ site-search kbd kbd {
   site-search button[data-open-modal] {
     border: 1.5px solid var(--brass-line);
     border-radius: 0.45rem;
-    background: var(--grain), var(--panel);
+    background: var(--panel);
     color: var(--on-panel);
   }
   site-search button[data-open-modal]:hover {
@@ -112,7 +112,7 @@ site-search kbd kbd {
 }
 mobile-starlight-toc .toggle {
   border: 1.5px solid var(--brass-line);
-  background: var(--grain), var(--panel);
+  background: var(--panel);
   color: var(--on-panel);
 }
 

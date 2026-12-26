@@ -18,7 +18,7 @@ const DIAL = R * 0.86;
 const INK = '#3d1b0a';
 export type Act = (t: number, clock: number) => void;
 
-/** Old enamel: pale, a little darker to its edge, with fine cracks, and light that moves over it. The half of the app is a little more red than that of the program. */
+/** Old enamel: pale and plain, a little darker to its edge, with light that moves over it. */
 function enamel() {
   const uniforms = { open: { value: 0 }, ice: { value: 0 }, sheen: { value: 0 }, glow: { value: 0 } };
   const material = new MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.36, envMapIntensity: 0.45 });
@@ -33,12 +33,8 @@ float dn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
       .replace('#include <map_fragment>', `#include <map_fragment>
 float rr = length(vD), aa = atan(vD.x, vD.y), turn = fract(aa / 6.2831853 + 1.);
 if (open > 0. && turn > 1. - open) discard;
-float eve = smoothstep(-.02, .02, vD.x);
 float edge = smoothstep(.35, 1.02, rr), stain = dn(vD * 2.6 + 7.) * .5 + dn(vD * 6.) * .3;
-vec3 pale = mix(vec3(.80, .655, .42), vec3(.80, .585, .37), eve);
-pale = mix(pale, vec3(.40, .225, .085), edge * .62 + stain * .16);
-float crack = smoothstep(.055, 0., abs(dn(vD * 5.5 + dn(vD * 13.) * .5) - .5)) * smoothstep(.45, .7, dn(vD * 1.7 + 3.));
-pale *= 1. - .34 * crack;
+vec3 pale = mix(vec3(.80, .63, .40), vec3(.40, .225, .085), edge * .62 + stain * .1);
 float rays = pow(abs(cos(aa - sheen)), 22.) + .5 * pow(abs(cos(aa - sheen - 1.25)), 34.);
 // ice grows from the edge to the middle, in long thin needles
 float grow = ice * 1.7 - (1. - rr) * .85;

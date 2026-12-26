@@ -10,7 +10,7 @@ node pictures/shoot.mjs             # the pictures of the pages, with Google Chr
 node pictures/shoot.mjs why,secret  # only these
 node pictures/clock.mjs             # the pictures of the clock, and the one for links in messages
 node pictures/detective.mjs         # the street of the detective, and the lens
-node pictures/rim.mjs               # the frames, the screws and the grain of the wood
+node pictures/rim.mjs               # the frames, the screws and the small dial
 ```
 
 ## The two looks

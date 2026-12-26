@@ -1,7 +1,7 @@
 /* The main pages: a room of dark wood, by lamplight. They are dark in both themes, and each picture gives its colour to its tile. */
 [data-night] {
   isolation: isolate;
-  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.34) 0 2px, rgb(255 190 120 / 0.05) 2px 3px, transparent 3px 96px) 50% 0, var(--night); /* boards on the wall */
+  background: var(--night);
   color: var(--ink);
   font-size: 1.0625rem;
   line-height: 1.6;

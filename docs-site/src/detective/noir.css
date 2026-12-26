@@ -21,7 +21,6 @@
   --glow: none;
   --metal: linear-gradient(#f2f2f0, #f2f2f0);
   --on-brass: #050506;
-  --grain: linear-gradient(transparent, transparent);
   --cherry: linear-gradient(#f2f2f0, #f2f2f0);
   --on-cherry: #050506;
   --panel: linear-gradient(#101012, #101012);
@@ -112,6 +111,7 @@
 }
 
 /* ---- What is on every page has no colour in this film. */
+:is(.noir, :root:has(meta[name='look'][content='noir'])) .opens::before,
 :root:has(meta[name='look'][content='noir']) :is(.header-clock, .sl-menu-button, .pendulum) {
   filter: grayscale(1) contrast(1.15);
 }
