@@ -193,6 +193,7 @@
 }
 .turn .count i {
   display: block;
+  height: 1.3em; /* Safari rounds a line of text down to whole pixels, so ten of them alone would not be high enough */
   font-style: normal;
   text-align: right;
 }

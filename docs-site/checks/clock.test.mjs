@@ -127,6 +127,13 @@ test('the still picture never lies over the film', () => {
   assert.match(still[0][1], /display: none/);
 });
 
+test('the counter turns by the height of one of its rows', () => {
+  const rules = readFileSync(new URL('../src/clock/turn.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const says = (name) => rules.split(`\n${name} {`)[1].split('}')[0];
+  const high = [/height: ([\d.]+em);/.exec(says('.turn .count'))?.[1], /translate: 0 calc\(\(1 - var\(--at\)\) \* ([\d.]+em)\);/.exec(says('.turn .count span'))?.[1], /height: ([\d.]+em);/.exec(says('.turn .count i'))?.[1]];
+  assert.deepEqual(high, ['1.3em', '1.3em', '1.3em']);
+});
+
 test('the pictures of the clock are there', () => {
   const files = ['hand', 'marks', 'tall', 'watch', 'wide'].flatMap((name) => ['avif', 'webp'].map((kind) => `${name}.${kind}`));
   assert.deepEqual(readdirSync(new URL('../src/clock/pictures', import.meta.url)).sort(), files);
