@@ -16,6 +16,7 @@
  * not the recording.
  */
 
+import { maskRefusal } from '../memory/replayMasks.js';
 import type { CommitBundle, ExecutionChain, ExecutionTree } from '../memory/types.js';
 import { isVerb, VERBS } from '../memory/verbs.js';
 import type { LogGap } from './types.js';
@@ -98,7 +99,7 @@ export function firstStageOf(tree: ExecutionTree | ExecutionChain | undefined): 
  *   Empty strings and historical path spellings remain valid strings.
  * - `updates` / `overwrite`, when present, must be plain objects. They are
  *   read only AT THE PATHS THE TRACE NAMES, so an absent one is harmless and
- *   is tolerated, exactly as the fold tolerates an absent `redactedPaths`.
+ *   is tolerated. An optional `redactedPaths` must be a list of strings.
  *
  * Being stricter than that — demanding `stage`, `stageId`, `idx` — would
  * reject hand-built logs that have folded correctly since 9.17.0, which is a
@@ -120,6 +121,8 @@ export function bundleRefusal(row: unknown): string | undefined {
   }
   if (row.updates !== undefined && !isPlainish(row.updates)) return 'updates is not a plain object';
   if (row.overwrite !== undefined && !isPlainish(row.overwrite)) return 'overwrite is not a plain object';
+  const problem = maskRefusal(row.redactedPaths);
+  if (problem) return problem;
   // The four verbs are the contract (9.27.0). The replay's switch used to
   // treat anything else as `merge` — a silent coercion of a row a foreign
   // producer got wrong; the readers now refuse it (`UnknownVerbError`), and

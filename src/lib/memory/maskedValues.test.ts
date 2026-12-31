@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  stateAt,
+  commitValueAt,
+  commitValueAtWithBasis,
+  findLastWriter,
+  findLastWriterWithBasis,
+} from '../../index.js';
+import type { CommitBundle } from './types.js';
+const key = 'items\u001f1';
+const first = 'items\u001f0';
+function step(idx: number, redactedPaths: string[] = [], items: unknown = [8, 2]): CommitBundle {
+  return {
+    idx,
+    runtimeStageId: 's#' + idx,
+    stageId: 's',
+    stage: 's',
+    trace: [{ path: 'items', verb: 'set' }],
+    overwrite: { items },
+    updates: {},
+    redactedPaths,
+  };
+}
+function immutable(log: CommitBundle[]) {
+  for (const c of log) {
+    c.trace.forEach(Object.freeze);
+    for (const value of [c.trace, c.overwrite, c.updates, c.redactedPaths, c]) Object.freeze(value);
+  }
+  Object.freeze(log);
+  return log;
+}
+describe.each([false, true])('masked value readers on a frozen log = %s', (frozen) => {
+  const logged = (...rows: CommitBundle[]) => (frozen ? immutable(rows) : rows);
+  it('hides both the declared array element and its sibling from every value lookup', () => {
+    const log = logged(step(0, [first]));
+    expect(commitValueAt(log, 0, 'items')).toBe('REDACTED');
+    expect(stateAt({ commitLog: log }, 0).state.items).toBe('REDACTED');
+    for (const path of [first, key]) {
+      expect(commitValueAt(log, 0, path)).toBeUndefined();
+      expect(commitValueAtWithBasis(log, 0, path)).toEqual({ value: undefined, basis: ['redacted'] });
+      expect(findLastWriterWithBasis(log, path)).toEqual({ basis: ['redacted'] });
+    }
+  });
+  it('returns independent copies, keeps object siblings, and distinguishes a later replacement', () => {
+    const log = logged(step(0, [first], { 0: 8, 1: 2 }), step(1, [first]), step(2));
+    const object = commitValueAt(log, 0, 'items') as Record<string, unknown>;
+    expect(object).toEqual({ 0: 'REDACTED', 1: 2 });
+    object['1'] = 7;
+    expect(commitValueAtWithBasis(log, 0, key)).toEqual({ value: 2, basis: [] });
+    expect(commitValueAt(log, 1, key)).toBeUndefined();
+    expect(commitValueAtWithBasis(log, 2, key)).toEqual({ value: 2, basis: [] });
+    expect((log[0].overwrite.items as number[])[0]).toBe(8);
+  });
+  it('uses supplied base values only for the current value query', () => {
+    const log = logged({ ...step(0, [first]), trace: [], overwrite: {} });
+    expect(commitValueAtWithBasis(log, 0, key, { initialState: { items: [8, 2] } }).basis).toContain('redacted');
+    expect(commitValueAtWithBasis(log, 0, key, { initialState: { items: { 0: 8, 1: 2 } } }).value).toBe(2);
+    expect(commitValueAt(log, 0, 'items')).toBeUndefined();
+  });
+  it.each([{}, null, 'items', [3]].map((bad) => ({ bad })))(
+    'skips an invalid list $bad without exposing its write',
+    ({ bad }) => {
+      const damaged = { ...step(1), redactedPaths: bad } as unknown as CommitBundle;
+      const log = logged(step(0, [], [4, 5]), damaged, step(2, [], [9, 7]));
+      expect(findLastWriter(log, key, 2)).toBeUndefined();
+      expect(findLastWriter(log, 'items', 2)).toBeUndefined();
+      expect(commitValueAt(log, 1, 'items')).toEqual([4, 5]);
+      expect(commitValueAtWithBasis(log, 1, key).value).toBe(5);
+      expect(findLastWriter(log, key, 3)).toBe(log[2]);
+      expect(commitValueAt(log, 2, key)).toBe(7);
+    },
+  );
+});

@@ -10,6 +10,7 @@
  */
 
 import { deepFreeze, freezeReplayState } from '../capture/freeze.js';
+import { applyReplayMasks } from '../memory/replayMasks.js';
 import type { CommitBundle, MemoryPatch } from '../memory/types.js';
 import { applySmartMergeInto } from '../memory/utils.js';
 import { readLog } from './bundles.js';
@@ -95,6 +96,7 @@ function applyLeg(
     if (!bundle) continue;
     for (const path of bundle.redactedPaths ?? []) redactedPaths.add(path);
     applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, bundle.trace);
+    applyReplayMasks(out, bundle.redactedPaths);
   }
   return skipped;
 }
@@ -176,9 +178,9 @@ function describeFold(work: FoldMemo, state: Record<string, unknown>): FoldedSta
  *   says whether the real fold base was available, `redacted` /
  *   `redactedPaths` say where the log was scrubbed at write time, and
  *   `skipped` says which rows could not be read. The engine redacts values as
- *   it records them, so a replay of a redacted run yields `'REDACTED'` in
- *   those places — correct, and said out loud rather than presented as the
- *   real value.
+ *   it records them. Replay enforces the declared paths after each commit
+ *   as well. Crossing an array or scalar masks that whole value. The list
+ *   records the original declarations.
  *
  * @example
  * ```typescript

@@ -18,6 +18,25 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
   let history: LogModel | undefined;
   const root = rootOf(key);
 
+  // A parent edit or a mask needs the visible value across the whole commit.
+  // Preserve the positions of gaps and exclude all attribution through the last one.
+  function prepare(end: number): LogModel {
+    const admitted = readLog(Array.from({ length: end }, (_, at) => log[at]));
+    gap = admitted.gaps.at(-1)?.index ?? -1;
+    const value = isDeniedSegment(root) ? undefined : initialData(initialRoot, key);
+    return new LogModel(admitted.log, undefined, { root, value });
+  }
+
+  // A later writer cannot erase an earlier warning. An ordinary unmasked
+  // question still needs no value fold or reads of unrelated payloads.
+  for (let i = 0; i < window.end; i++) {
+    const masks = log[i]?.redactedPaths;
+    if (Array.isArray(masks) && masks.some((p) => typeof p === 'string' && rootOf(p) === root)) {
+      history = prepare(window.end);
+      break;
+    }
+  }
+
   function preceding(path: string, end: number): number {
     if (!history) {
       for (let i = end - 1; i >= 0; i--) {
@@ -30,16 +49,7 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
         if (verdict === 'writer') return i;
         if (verdict === 'skip') continue;
 
-        // A parent edit requires the actual child value before and after
-        // the entire commit. Replay keeps earlier values across holes, but
-        // those earlier writes cannot be credited as sources past a hole.
-        // Later siblings can replace a string above the requested key.
-        // Keep the whole remaining prefix, including holes as explicit gaps.
-        const prefix = Array.from({ length: end }, (_, at) => log[at]);
-        const admitted = readLog(prefix);
-        gap = admitted.gaps.at(-1)?.index ?? -1;
-        const value = isDeniedSegment(root) ? undefined : initialData(initialRoot, key);
-        history = new LogModel(admitted.log, undefined, { root, value });
+        history = prepare(end);
         break;
       }
     }
@@ -48,7 +58,7 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
   }
 
   const sources = readSourcesOf(key, window, preceding);
-  return { sources, interrupted: gap >= 0 };
+  return { sources, interrupted: gap >= 0, masked: (history?.visibleHistory(key, window.end)?.lastMask ?? -1) >= 0 };
 }
 
 // A merge or a deep comparison can read more than the selected slot. Give

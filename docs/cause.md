@@ -385,6 +385,50 @@ API. An optional note never suppresses an observed writer or creates a link.
 A legacy note with contradictory read or write tracking and channel status is
 malformed, so the entire note is refused.
 
+## Ask about a saved file
+
+When the caller gets its evidence from a saved record, select saved mode
+in the call. A file cannot establish that its recording was complete by
+including a field labelled `live`.
+
+```ts
+const writes = findUnchangedWrites(saved, 'units', saved.commitLog.length, { source: 'saved' });
+const sources = findReadSources(saved.commitLog, position, key, saved);
+const masked = sources.redacted === true || sources.absenceReason === 'redacted';
+```
+
+The fourth argument belongs to the caller. Never take it from the file.
+Use the existing three-argument call for an in-process recording with
+independent live evidence. A retained name still counts as a recorded
+attempt. An empty list without independent evidence gives
+`tracking-unverified`. A missing write bag gives `write-bag-missing`.
+
+A saved restriction must match the run and root log address. Its interval
+includes the start and excludes the end and must fit inside the log. The
+scope may be omitted or equal to `log`. A disabled write channel excludes
+observations at those positions. A matching redaction anywhere in the
+queried interval withholds all examples, including the stage and read
+names. An unrelated or out-of-bounds note cannot establish completeness.
+A reader reports the first affected position for each gap.
+
+### Migration for masked records
+
+Replay now applies the declared masks after each commit, even if the
+producer left a plain value there. A path through an array or scalar hides
+that whole value. For example, marking item zero means a replay can return
+`'REDACTED'` for the array. Check for that placeholder before indexing the
+result. Object siblings stay separate. Missing fields stay absent.
+`stateAt().redactedPaths` preserves the producer's path list. Invalid lists
+make the commit a gap. Use `stateAt().skipped` to check data quality.
+
+A mask on its own contributes no writer. A parent write counts only if
+the visible child changed across the entire commit. When there is a
+possible writer or a gap, the optional `redacted` warning can accompany
+the positions. With no visible writer and an intact log, check
+`absenceReason`. A mask beyond the last possible look does not affect
+the read. These rules protect replay results. They do not scrub the input
+file, earlier snapshots, or raw log entries.
+
 The root package's `findReadSources` uses the same whole-commit checks as
 replay. A skipped commit breaks the chain of evidence. Only writes after
 that gap and before the last possible look can supply this read. If no
@@ -393,7 +437,7 @@ such writer is visible, the answer has no absence reason. Inspect
 cannot affect an earlier pinned read.
 
 For an intact visible prefix with no writer, `absenceReason` says whether
-a redaction at or above the key could hide a writer (`redacted`) or the
+a redaction overlaps the key (`redacted`) or the
 supplied log contains no recorded write (`never-written`). The separate
 `initialStatePresence` reports whether the supplied plain initial state
 holds the key. Pass the initial state when asking about a nested field.
