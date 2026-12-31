@@ -385,12 +385,165 @@ API. An optional note never suppresses an observed writer or creates a link.
 A legacy note with contradictory read or write tracking and channel status is
 malformed, so the entire note is refused.
 
-The root package's `findReadSources` also reports an `absenceReason` when
-there is no visible writer for a valid read. `redacted` means a redaction at or
-above the queried key could hide a writer within the read's bound.
-`never-written` describes writes in the supplied log through that bound.
-The result always carries a separate `initialStatePresence` of `present`,
-`absent`, or `unknown` based on the optional plain `initialState` record.
+## Ask about a saved file
+
+When the caller gets its evidence from a saved record, select saved mode
+in the call. A file cannot establish that its recording was complete by
+including a field labelled `live`.
+
+```ts
+const writes = findUnchangedWrites(saved, 'units', saved.commitLog.length, { source: 'saved' });
+const sources = findReadSources(saved.commitLog, position, key, saved);
+const masked = sources.redacted === true || sources.absenceReason === 'redacted';
+```
+
+The fourth argument belongs to the caller. Never take it from the file.
+Use the existing three-argument call for an in-process recording with
+independent live evidence. A retained name still counts as a recorded
+attempt. An empty list without independent evidence gives
+`tracking-unverified`. A missing write bag gives `write-bag-missing`.
+
+A saved restriction must match the run and root log address. Its interval
+includes the start and excludes the end and must fit inside the log. The
+scope may be omitted or equal to `log`. A disabled write channel excludes
+observations at those positions. A matching redaction anywhere in the
+queried interval withholds all examples, including the stage and read
+names. An unrelated or out-of-bounds note cannot establish completeness.
+A reader reports the first affected position for each gap.
+
+### Missing write values
+
+A saved `set` needs its own value at the matching path in `overwrite`.
+For the path `["cfg", "x"]`, store `{"cfg":{"x":7}}`. A literal field
+called `cfg.x` stays a single field. When a required value is missing,
+replay skips the entire commit and retains the last readable state.
+Inspect `stateAt().skipped` for the affected positions. Check the
+`log-gap` warning on `commitValueAtWithBasis` and
+`findLastWriterWithBasis` before relying on the answer. A later complete
+write can restore certainty. A later append can identify a writer while
+the earlier contents remain uncertain.
+
+When inspecting a saved JSON record, tell the lookup where it came from.
+Pass the recorded starting state if available.
+
+```ts
+const options = { source: 'saved', initialState: record.initialState } as const;
+const log = record.commitLog;
+const last = findLastWriter(log, 'ok', undefined, options);
+const reason = findLastWriterWithBasis(log, 'ok', undefined, options);
+const sources = findReadSources(log, position, 'ok', options);
+```
+
+Replace `undefined` with a position to search only earlier steps.
+For a saved list, only actual items have paths. A string has no children.
+The names `length` and `map` can still be fields of an object.
+Omitting `source` preserves live JavaScript lookups, including individual
+string characters. A malformed trace path rejects the whole step for writer
+attribution. A later complete write can establish a new writer.
+
+For a starting state of `{"a":[]}`, a step that writes both `a.note` and
+`ok` is invalid because a list accepts only item indices. Neither write
+gets credit. With `{"a":{}}`, the same step can write both fields.
+Starting values also show whether replacing a parent changed a child.
+They never count as a step that wrote it.
+
+The same list rule applies to the stored values in `overwrite` and
+`updates`. For the path `["a","length"]`, `{"a":[]}` has no such value.
+An object like `{"a":{"length":0}}` supplies a real value.
+
+If a step changes a list into an object and writes a field under it, the
+writer now stores the field on the object in the recorded data too. JSON
+drops extra named properties attached to a list. Earlier files missing
+such a value cannot recover it from the trace alone.
+
+JSON preserves an explicit `null` and an explicit `delete` operation.
+A live JavaScript field holding `undefined` can disappear in JSON.
+Use an explicit `delete` when saving a removal.
+
+A saved `append` needs its tail in `overwrite`. A `merge` needs its
+delta in `updates`. A later set or deletion of a parent in the same
+commit can cover an earlier child set or append. The reader keeps the
+recorded paths for attribution and applies the surviving writes.
+For lists, write the next index or replace an existing item. Skipping
+an index or deleting an existing slot in place leaves a hole. Replay
+refuses that commit, including writes to other fields in the same step.
+Use a whole-list replacement when removing an item.
+
+Handle `missing: 'log-gap'` when a skipped commit makes the answer
+uncertain. A list with readable earlier items still reports their
+origins with a `log-gap` warning. A hole has no origin, whereas an
+explicit null is a recorded item.
+
+A timeline reports the same gap if it cannot place a read, a fold or a
+pinned view. Limit the timeline to the readable prefix with `before` to
+inspect earlier steps. A read pinned before the gap keeps its source.
+In live logs, masking one field leaves character lookups on a visible
+sibling intact. A hidden string never supplies characters.
+
+### Portable list writes and parent merges
+
+For a list, use decimal indices such as `0` or `12`. A field like `01`,
+`length` or `note` belongs on an object. A live JavaScript array can
+carry named fields that JSON cannot preserve. A saved list edit through
+such a field causes a gap, even for a deletion or an intermediate segment.
+
+An append must carry a list in `overwrite`, including for an empty tail.
+To replace the value with a scalar, use a set. A declared mask covering
+the append path can carry a redacted placeholder. An unrelated mask
+does not excuse a missing or malformed tail.
+
+Multiple merges in one step share a final `updates` tree. If an earlier
+child delta is missing, a later merge at a strict ancestor can explain
+its absence. For example, merging into `c.y` and then merging `[1]` into
+`c` leaves no named `y` slot. Keep the recorded child write as evidence
+and apply the surviving merge. A scalar, null or empty list can also
+replace the child. An omitted object field or an index inside a nonempty
+list union might survive, so the missing value leaves a gap. Check
+`stateAt().skipped` before depending on the other writes in that step.
+
+### Migration for masked records
+
+Replay now applies the declared masks after each commit, even if the
+producer left a plain value there. A path through an array or scalar hides
+that whole value. For example, marking item zero means a replay can return
+`'REDACTED'` for the array. Check for that placeholder before indexing the
+result. Object siblings stay separate. Missing fields stay absent.
+`stateAt().redactedPaths` preserves the producer's path list. Invalid lists
+make the commit a gap. Use `stateAt().skipped` to check data quality.
+
+For a hidden list, `arrayProvenance` reports `missing: 'not-an-array'`
+with a `redacted` warning and omits the length and element origins.
+`elementProvenance` returns `undefined`. A visible replacement starts
+a new list history even when it happens to repeat earlier elements.
+A mask on a sibling field leaves the list's history intact.
+
+For compatibility, a direct `commitValueAt` or `commitValueAtWithBasis` lookup
+can still return an existing `'[REDACTED]'` scope marker. Replay and parent
+comparisons use the canonical `'REDACTED'` marker in either case.
+
+A mask on its own contributes no writer. A parent write counts only if
+the visible child changed across the entire commit. When there is a
+possible writer or a gap, the optional `redacted` warning can accompany
+the positions. With no visible writer and an intact log, check
+`absenceReason`. A mask beyond the last possible look does not affect
+the read. These rules protect replay results. They do not scrub the input
+file, earlier snapshots, or raw log entries.
+
+The root package's `findReadSources` uses the same whole-commit checks as
+replay. A skipped commit breaks the chain of evidence. Only writes after
+that gap and before the last possible look can supply this read. If no
+such writer is visible, the answer has no absence reason. Inspect
+`stateAt` through that last look for skipped positions. A later gap
+cannot affect an earlier pinned read.
+
+For an intact visible prefix with no writer, `absenceReason` says whether
+a redaction overlaps the key (`redacted`) or the
+supplied log contains no recorded write (`never-written`). The separate
+`initialStatePresence` reports whether the supplied plain initial state
+holds the key. Pass the initial state when asking about a nested field.
+Deleting its parent can remove a field that existed before the run.
+Replacing the parent while preserving that field does not make the
+replacement a new source for it. A direct write still counts.
 
 ## 3. Explain a selected node within bounds
 

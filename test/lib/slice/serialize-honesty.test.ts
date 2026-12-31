@@ -21,6 +21,8 @@ import {
   sliceToJSON,
 } from '../../../src/lib/slice/index.js';
 
+import { recordPatch } from '../../helpers/recordPatch.js';
+
 const SEPARATOR = '\u001f';
 
 function commit(
@@ -37,7 +39,7 @@ function commit(
     runtimeStageId,
     trace: writes.map((path): TraceEntry => ({ path, verb: 'set' })),
     redactedPaths: [],
-    overwrite: Object.fromEntries(writes.map((path) => [path, `val-${path}`])),
+    overwrite: recordPatch(writes, idx),
     updates: {},
     ...extra,
   };

@@ -155,7 +155,7 @@ export function ownField(parent: unknown, key: string): unknown {
 }
 
 /** True for an own key of an array that is an array INDEX (`'0'`, `'12'`), not a name (`arr.note`). */
-function isArrayIndexKey(key: string): boolean {
+export function isArrayIndexKey(key: string): boolean {
   const n = Number(key);
   return Number.isInteger(n) && n >= 0 && n < 4294967295 && String(n) === key;
 }

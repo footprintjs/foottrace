@@ -63,6 +63,8 @@ import { nativeDelete, nativeGet, nativeSet, own, ownedRootOf, ownSpine } from '
 import { DELIM } from '../../../../src/lib/record-paths/codec';
 import type { CommitBundle, MemoryPatch, TraceEntry } from '../../../../src/lib/memory/types';
 import { applySmartMerge, applySmartMergeInto, dryFold, nextGeneration } from '../../../../src/lib/memory/utils';
+import { stateAt } from '../../../../src/lib/time-travel/stateAt';
+import { readLog } from '../../../../src/lib/time-travel/bundles';
 import { UnknownVerbError } from '../../../../src/lib/memory/verbs';
 import { arrayProvenance } from '../../../../src/lib/slice/elementProvenance';
 import type { ArrayProvenance, AttributionBasis, ElementBirth } from '../../../../src/lib/slice/types';
@@ -456,7 +458,16 @@ function replayOracle(log: CommitBundle[], key: string, end: number): unknown {
   const top = key.split(DELIM)[0];
   const state: Record<string, unknown> = {};
   for (let c = 0; c <= Math.min(end, log.length - 1); c++) {
-    const rows = log[c].trace.filter((t) => underTop(t.path, top));
+    // docs/cause.md: a later total write of a strict parent in this commit
+    // covers the child operand. Determine that independently of the reader.
+    // Preserve the original trace for the writer checks and live controls.
+    const rows = log[c].trace.filter((t, i, trace) => {
+      if (!underTop(t.path, top)) return false;
+      if (t.verb !== 'set' && t.verb !== 'append') return true;
+      return !trace
+        .slice(i + 1)
+        .some((later) => (later.verb === 'set' || later.verb === 'delete') && t.path.startsWith(later.path + DELIM));
+    });
     if (rows.length > 0)
       oldReplayRows(state, structuredClone(log[c].updates), structuredClone(log[c].overwrite), rows, true);
   }
@@ -484,23 +495,55 @@ function relatedRows(log: CommitBundle[], key: string, end: number): number {
 }
 
 describe('READER 1 — commitValueAt', () => {
+  // Seed 209357734, shrunk to a child set followed by a parent delete.
+  it.each(['set', 'append'] as const)(
+    'distinguishes %s covered by a parent deletion from a surviving child',
+    (verb) => {
+      const child = { verb, path: ['a', 'b', 'a'].join(DELIM), payload: [1] };
+      const parent = { verb: 'delete' as const, path: ['a', 'b'].join(DELIM), payload: undefined };
+      const edit = bundleOf([child, parent]);
+      // The historic live switch creates the parent even without the lost child operand.
+      const live = oldReplayRows({}, edit.updates, edit.overwrite, edit.trace, true);
+      expect(live).toStrictEqual({ a: {} });
+      const saved: CommitBundle = JSON.parse(JSON.stringify(edit));
+      const replay = stateAt({ commitLog: [saved] }, 0);
+      expect(replay.state).toStrictEqual({});
+      expect(replay.skipped).toBeUndefined();
+      expect(commitValueAt([saved], 0, 'a')).toBeUndefined();
+      expect(replayOracle([saved], 'a', 0)).toBeUndefined();
+
+      const split = [bundleOf([child]), bundleOf([parent], 1)];
+      expect(stateAt({ commitLog: split }, 1).state).toStrictEqual({ a: {} });
+      expect(replayOracle(split, 'a', 1)).toStrictEqual({});
+      expect(commitValueAt(split, 1, 'a')).toStrictEqual({});
+
+      const other = { ...parent, path: ['a', 'c'].join(DELIM) };
+      const visible = bundleOf([child, other]);
+      expect(replayOracle([visible], 'a', 0)).toStrictEqual({ b: { a: [1] } });
+      expect(commitValueAt([visible], 0, 'a')).toStrictEqual({ b: { a: [1] } });
+    },
+  );
+
   it('equals the per-key slice of the replay on every log, and the old switch on every exact-row log outside class D', () => {
     fc.assert(
       fc.property(keyedLogArb, ({ log, key, idx }) => {
         const end = Math.min(idx, log.length - 1);
-        const touches = touchesOf(log, key, end);
+        // Generated rows can lose a required operand. Keep the same cases,
+        // apply the historic controls to their readable rows at the original indices.
+        const readable = [...readLog(log).log];
+        const touches = touchesOf(readable, key, end);
         let anchor = 0;
         touches.forEach((t, i) => {
           if (t.verb === 'set' || t.verb === 'delete') anchor = i;
         });
 
         const actual = commitValueAt(log, idx, key);
-        const slice = relatedRows(log, key, end) === 0 ? undefined : replayOracle(log, key, end);
+        const slice = relatedRows(readable, key, end) === 0 ? undefined : replayOracle(readable, key, end);
         expect(isDeepStrictEqual(actual, slice)).toBe(true);
 
         // THE CONTROL — on exact-row logs F3 moved nothing.
         if (exactRowsOnly(log, key, end) && !inClassD(touches, anchor)) {
-          expect(isDeepStrictEqual(actual, oldCommitValueAt(log, idx, key))).toBe(true);
+          expect(isDeepStrictEqual(actual, oldCommitValueAt(readable, idx, key))).toBe(true);
         }
       }),
       { numRuns: 1500 },
@@ -515,7 +558,7 @@ describe('READER 1 — commitValueAt', () => {
         const old = oldCommitValueAt(log, 0, key);
         if (!isDeepStrictEqual(actual, old)) {
           differing++;
-          expect(isDeepStrictEqual(actual, replayOracle(log, key, 0))).toBe(true);
+          expect(isDeepStrictEqual(actual, replayOracle([...readLog(log).log], key, 0))).toBe(true);
         }
       }),
       { numRuns: 300 },
@@ -530,17 +573,27 @@ describe('READER 2 — arrayProvenance', () => {
       fc.property(keyedLogArb, ({ log, key, idx }) => {
         if (log.length === 0) return;
         const end = Math.min(idx < 0 ? log.length - 1 : idx, log.length - 1);
-        const touches = touchesOf(log, key, end);
+        // Generated rows can lose a required operand. Keep the same cases,
+        // apply the historic controls to their readable rows at the original indices.
+        const readable = [...readLog(log).log];
+        const touches = touchesOf(readable, key, end);
         const actual = arrayProvenance(log, key, { atIdx: end });
 
         // THE CONTROL — on exact-row logs F3 moved nothing.
         if (exactRowsOnly(log, key, end) && !inClassD(touches, 0)) {
           const { basis: _basis, ...withoutBasis } = actual;
-          expect(isDeepStrictEqual(withoutBasis, oldArrayProvenance(log, key, { atIdx: end }))).toBe(true);
+          const legacy = oldArrayProvenance(readable, key, { atIdx: end });
+          if (actual.missing === 'log-gap') {
+            expect(legacy.births).toBeUndefined();
+            expect(commitValueAtWithBasis(log, end, key).basis).toContain('log-gap');
+          } else expect(isDeepStrictEqual(withoutBasis, legacy)).toBe(true);
         }
         // F4b: the basis is the value twin's, less what `missing` already says; absent when empty.
         {
-          const said = actual.missing === 'never-written' ? ['never-written', 'from-initial-state'] : [];
+          const said =
+            actual.missing === 'never-written' || actual.missing === 'log-gap'
+              ? [actual.missing, 'from-initial-state']
+              : [];
           const expected = commitValueAtWithBasis(log, end, key).basis.filter((c) => !said.includes(c));
           expect(actual.basis ?? []).toEqual(expected);
           if (actual.basis !== undefined) expect(actual.basis.length).toBeGreaterThan(0);
@@ -555,7 +608,10 @@ describe('READER 2 — arrayProvenance', () => {
         } else if (actual.missing === 'never-written') {
           // No commit wrote the key under the writer rule, so the fold leaves it absent.
           expect(commitValueAt(log, end, key)).toBeUndefined();
-        } else if (relatedRows(log, key, end) > 0) {
+        } else if (actual.missing === 'log-gap') {
+          expect(readLog(log).gaps.some((gap) => gap.index <= end)).toBe(true);
+          expect(Array.isArray(commitValueAt(log, end, key))).toBe(false);
+        } else if (relatedRows(readable, key, end) > 0) {
           expect(actual.missing).toBe('not-an-array');
           expect(Array.isArray(commitValueAt(log, end, key))).toBe(false);
         }

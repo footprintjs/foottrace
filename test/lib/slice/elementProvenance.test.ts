@@ -350,13 +350,68 @@ describe('element → slice chained triage — integration', () => {
 // ════════════════════════════════════════════════════════════════════════
 
 describe('arrayProvenance — security (redaction pass-through)', () => {
-  it('re-serves the redaction placeholder, never an original', () => {
+  it('distinguishes an ordinary marker string from a mask on the whole list', () => {
     resetSeq();
     const log = [bundle('seed', 'set', 'msgs', ['ok']), bundle('secret', 'append', 'msgs', ['[REDACTED]'])];
+    expect(arrayProvenance(log, 'msgs').births![1].value).toBe('[REDACTED]');
     log[1].redactedPaths = ['msgs'];
-    const prov = arrayProvenance(log, 'msgs');
-    expect(prov.births![1].value).toBe('[REDACTED]');
-    expect(JSON.stringify(prov)).not.toContain('sk-');
+    expect(arrayProvenance(log, 'msgs')).toEqual({ key: 'msgs', missing: 'not-an-array', basis: ['redacted'] });
+    expect(elementProvenance(log, 'msgs', 0)).toBeUndefined();
+  });
+
+  it.each(['msgs', 'msgs\u001f0', 'msgs\u001f0\u001ftoken'])(
+    'withholds both elements and length when %s is masked',
+    (mask) => {
+      resetSeq();
+      const log = [bundle('secret', 'set', 'msgs', [8, 2])];
+      log[0].redactedPaths = [mask];
+      expect(commitValueAt(log, 0, 'msgs')).toBe('REDACTED');
+      expect(arrayProvenance(log, 'msgs')).toEqual({ key: 'msgs', missing: 'not-an-array', basis: ['redacted'] });
+      for (const i of [0, 1]) expect(elementProvenance(log, 'msgs', i)).toBeUndefined();
+      expect(log[0].overwrite.msgs).toEqual([8, 2]);
+    },
+  );
+
+  it('honours a parent mask and keeps unrelated lists visible', () => {
+    resetSeq();
+    const log = [bundle('seed', 'set', 'box', { msgs: [8, 2], other: [3] })];
+    log[0].redactedPaths = ['box\u001fmsgs\u001f0'];
+    expect(elementProvenance(log, ['box', 'msgs'], 1)).toBeUndefined();
+    expect(elementProvenance(log, ['box', 'other'], 0)).toMatchObject({ value: 3, commitIdx: 0 });
+    log[0].redactedPaths = ['box'];
+    expect(arrayProvenance(log, ['box', 'other'])).toMatchObject({ missing: 'not-an-array', basis: ['redacted'] });
+    expect(elementProvenance(log, ['box', 'other'], 0)).toBeUndefined();
+  });
+
+  it('counts only a new tail after a mask-only entry, and respects historical cutoffs', () => {
+    resetSeq();
+    const mask = { ...bundle('mask', 'set', 'msgs', []), trace: [], overwrite: {}, redactedPaths: ['msgs\u001f1'] };
+    const log = [bundle('seed', 'set', 'msgs', [8, 2]), mask, bundle('tail', 'append', 'msgs', [9])];
+    expect(elementProvenance(log, 'msgs', 1, { atIdx: 0 })).toMatchObject({ value: 2, commitIdx: 0 });
+    expect(elementProvenance(log, 'msgs', 1, { atIdx: 1 })).toBeUndefined();
+    expect(arrayProvenance(log, 'msgs')).toMatchObject({
+      length: 1,
+      births: [{ index: 0, value: 9, commitIdx: 2, basis: 'append-verb' }],
+    });
+    expect(elementProvenance(log, 'msgs', 1)).toBeUndefined();
+  });
+
+  it('does not infer a prefix from a hidden list when a later set restores it', () => {
+    resetSeq();
+    const log = [bundle('hidden', 'set', 'msgs', [8, 2]), bundle('replace', 'set', 'msgs', [8, 2, 9])];
+    log[0].redactedPaths = ['msgs'];
+    expect(arrayProvenance(log, 'msgs').births?.map(({ commitIdx, value }) => [commitIdx, value])).toEqual([
+      [1, 8],
+      [1, 2],
+      [1, 9],
+    ]);
+  });
+
+  it('ignores the entire skipped step when assigning an element to a writer', () => {
+    resetSeq();
+    const log = [bundle('seed', 'set', 'msgs', [8]), bundle('broken', 'set', 'msgs', [2])];
+    log[1].trace.push({ path: 'missing', verb: 'set' });
+    expect(elementProvenance(log, 'msgs', 0)).toMatchObject({ value: 8, commitIdx: 0, valueBasis: ['log-gap'] });
   });
 
   it('a redacted NON-array append tail degrades exactly like the engine fold (parity)', () => {

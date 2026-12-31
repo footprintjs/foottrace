@@ -98,7 +98,7 @@ const SLICE_CODES_9_31 = ['conservative-fed-edges', 'pre-run-origin', 'reads-not
  * rule's `'partial-write'`, and `'pre-run-view'` for a row the writer built on a view that held no write.
  */
 const SLICE_CODES = [...SLICE_CODES_9_31, 'nested-rows', 'concurrent-write', 'partial-write', 'pre-run-view'];
-const MISSING_REASONS = ['empty-log', 'never-written', 'not-an-array'];
+const MISSING_REASONS = ['log-gap', 'empty-log', 'never-written', 'not-an-array'];
 /** The two a read gives, and the one a `set` row the writer built on its step's view gives (`TraceEntry.builtOnView`). */
 const FED_BASES = ['per-write', 'stage', 'built-on-view'];
 const ATTRIBUTION_BASES = ['append-verb', 'prefix-inference', 'whole-value'];
@@ -109,7 +109,7 @@ const VALUE_BASES = ['deleted', 'from-initial-state'];
 const READ_OVERLAPS = ['replaced-while-running', 'written-while-running'];
 /** Why a source of a `set` row built on a view is only possible (`builtOn.ts · ViewOverlap`). Also a slice note. */
 const VIEW_OVERLAPS = ['view-not-placed'];
-const SIGNALS_WITHOUT_A_CODE_FIELD = ['log-gap', 'incomplete-sources', 'redacted', 'unread-entry'];
+const SIGNALS_WITHOUT_A_CODE_FIELD = ['incomplete-sources', 'redacted', 'unread-entry'];
 // Observation evidence gaps and omissions share the existing unread-entry signal.
 const OBSERVATION_CODES = [
   'not-collected',
@@ -201,12 +201,12 @@ const HEADER = [
   "import type { ObservationGapCode, ObservationOmission } from '../observations/types.js';",
   "type Today = 'conservative-fed-edges' | 'concurrent-write' | 'nested-rows' | 'partial-write' | 'pre-run-origin' | 'reads-not-recorded' | 'unknown-key' | 'truncated' | 'redacted' | 'from-initial-state' | 'pre-run-view' | 'view-not-placed';",
   "type TodayBasis = 'initial+log' | 'log-only';",
-  "type TodayMissing = 'empty-log' | 'never-written';",
-  "type TodayProvenance = 'empty-log' | 'never-written' | 'not-an-array';",
+  "type TodayMissing = 'log-gap' | 'empty-log' | 'never-written';",
+  "type TodayProvenance = 'log-gap' | 'empty-log' | 'never-written' | 'not-an-array';",
   "type TodayFed = 'per-write' | 'stage' | 'built-on-view';",
   "type TodayAttribution = 'append-verb' | 'prefix-inference' | 'whole-value';",
-  "type TodayValue = 'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted';",
-  "type TodayWriter = 'never-written' | 'nested-rows' | 'redacted';",
+  "type TodayValue = 'log-gap' | 'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted';",
+  "type TodayWriter = 'log-gap' | 'never-written' | 'nested-rows' | 'redacted';",
   "type TodayOverlap = 'replaced-while-running' | 'written-while-running';",
   "type TodayViewOverlap = 'view-not-placed';",
   // every declared vocabulary, plus the four codes a field carries instead of a `code` value

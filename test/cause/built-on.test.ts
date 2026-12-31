@@ -11,6 +11,7 @@
  * sources), boundary (a first write that is a merge, a write that replaces, two bundles of one step),
  * regression (a record whose writes all replace answers as before).
  */
+import { recordPatch } from '../helpers/recordPatch.js';
 import { describe, expect, it } from 'vitest';
 
 import { createRecordGraph, createStoredRecordGraph, explain } from '../../src/cause.js';
@@ -30,9 +31,19 @@ function commit(id: string, idx: number, rows: Row[], extra: object = {}): Commi
     runtimeStageId: `${id}#${idx}`,
     trace: rows.map(([path, verb, readKeys = []]) => ({ path, verb, readKeys })),
     redactedPaths: [],
-    overwrite: Object.fromEntries(rows.filter(([, verb]) => verb === 'set').map(([path]) => [path, idx])),
-    updates: Object.fromEntries(
-      rows.filter(([, verb]) => verb !== 'set' && verb !== 'delete').map(([path]) => [path, { [`f${idx}`]: idx }]),
+    overwrite: {
+      ...recordPatch(
+        rows.filter(([, verb]) => verb === 'set').map(([path]) => path),
+        idx,
+      ),
+      ...recordPatch(
+        rows.filter(([, verb]) => verb === 'append').map(([path]) => path),
+        [idx],
+      ),
+    },
+    updates: recordPatch(
+      rows.filter(([, verb]) => verb === 'merge').map(([path]) => path),
+      { [`f${idx}`]: idx },
     ),
     ...extra,
   };

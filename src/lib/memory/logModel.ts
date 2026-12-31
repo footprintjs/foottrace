@@ -26,6 +26,9 @@
  * is not frozen (hand-built, parsed from JSON) gets a fresh model per question.
  */
 
+import { replayRows, listGaps } from '../time-travel/replayRows.js';
+import { GAP_BUNDLE, isQueryGap, isTraceGap } from '../time-travel/bundles.js';
+import { maskPaths } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import { deepEqual } from './equality.js';
 import {
@@ -42,6 +45,7 @@ import {
   rootOf,
   subtreePositions,
 } from './keyPaths.js';
+import { maskedHistory, type MaskedHistory } from './readMasked.js';
 import { nativeGet } from './pathOps.js';
 import { DELIM } from '../record-paths/codec.js';
 import type { CommitBundle } from './types.js';
@@ -89,7 +93,10 @@ function isFrozenLog(log: readonly CommitBundle[]): boolean {
   // The shape `EventLog · record` leaves: the bundle, its payloads and its rows. A hand-built log
   // frozen less deeply than that could change after a query, so it is never memoised.
   for (const bundle of log) {
-    if (!Object.isFrozen(bundle) || !Object.isFrozen(bundle.trace)) return false;
+    if (!Object.isFrozen(bundle) || !Array.isArray(bundle?.trace) || !Object.isFrozen(bundle.trace)) return false;
+    // Freezing a Set does not freeze its contents. Mutable array masks are
+    // watched separately so a shallow snapshot can reuse an unchanged index.
+    if (bundle.redactedPaths !== undefined && !Array.isArray(bundle.redactedPaths)) return false;
     if (!Object.isFrozen(bundle.overwrite) || !Object.isFrozen(bundle.updates)) return false;
     if (!bundle.trace.every((row) => Object.isFrozen(row))) return false;
   }
@@ -98,7 +105,7 @@ function isFrozenLog(log: readonly CommitBundle[]): boolean {
 
 /** The read model of `log` — memoised when the log is frozen, fresh otherwise. */
 export function logModel(log: readonly CommitBundle[]): LogModel {
-  const memo = MODELS.get(log);
+  const memo = currentModel(log);
   if (memo !== undefined) return memo;
   const model = new LogModel(log);
   if (isFrozenLog(log)) MODELS.set(log, model);
@@ -107,7 +114,12 @@ export function logModel(log: readonly CommitBundle[]): LogModel {
 
 /** The memoised model of a frozen log (built on first ask), or undefined for a log that is not frozen. */
 export function memoisedModel(log: readonly CommitBundle[]): LogModel | undefined {
-  return MODELS.get(log) ?? (isFrozenLog(log) ? logModel(log) : undefined);
+  return currentModel(log) ?? (isFrozenLog(log) ? logModel(log) : undefined);
+}
+
+function currentModel(log: readonly CommitBundle[]): LogModel | undefined {
+  const model = MODELS.get(log);
+  return model?.masksUnchanged() ? model : undefined;
 }
 
 /** Does the commit hold a non-`delete` row on `key` or inside it? (A `delete` cannot replace a string container.) */
@@ -140,16 +152,130 @@ export function leavesStringAbove(bundle: CommitBundle, key: string): boolean {
   return false;
 }
 
+/** A nested delete cannot replace a string container. A later sibling
+ * can replace it and change the queried character without naming it. */
+export function writerVerdict(bundle: CommitBundle, key: string, nested: boolean): 'writer' | 'history' | 'skip' {
+  let write = false;
+  let needsHistory = false;
+  queryWork.units += bundle.trace.length;
+  for (const row of bundle.trace) {
+    const match = relation(row.path, key);
+    if (match === 'around') needsHistory = true;
+    else if (match !== undefined) {
+      if (row.verb !== 'delete' || !nested) write = true;
+      else needsHistory = true;
+    }
+  }
+  if (write && (!needsHistory || !leavesStringAbove(bundle, key))) return 'writer';
+  return needsHistory ? 'history' : 'skip';
+}
+
 export class LogModel {
   readonly index: WriterIndex;
   private readonly roots = new Map<string, RootRows>();
   private readonly histories = new Map<string, RootHistory>();
+  private readonly masks = new Map<string, number[]>();
+  private visible?: { key: string; history: MaskedHistory };
+  private readonly gaps: number[] = [];
+  private replay?: LogModel;
+
+  /** A trace index can describe a value-free projection (e.g. provenance).
+   * Only replay and value queries require stored operands. Reuse the index
+   * on a complete log and build a filtered view only when it has a gap. */
+  forReplay(base?: Readonly<Record<string, unknown>>, seedData?: Parameters<typeof listGaps>[2]): LogModel {
+    if (!base && this.replay) return this.replay;
+    let admitted: CommitBundle[] | undefined;
+    for (const [at, bundle] of this.log.entries()) {
+      if (bundle !== GAP_BUNDLE && isQueryGap(bundle)) {
+        admitted ??= this.log.slice();
+        admitted[at] = GAP_BUNDLE;
+      }
+    }
+    for (const at of listGaps(admitted ?? this.log, base, seedData)) {
+      admitted ??= this.log.slice();
+      admitted[at] = GAP_BUNDLE;
+    }
+    const replay = admitted ? new LogModel(admitted, this.reader, this.initial) : this;
+    if (!base) this.replay = replay;
+    return replay;
+  }
+  private readonly mutableMasks: { paths: readonly string[]; saved: readonly string[] }[] = [];
+
+  masksUnchanged(): boolean {
+    for (const { paths, saved } of this.mutableMasks) {
+      if (paths.length !== saved.length) return false;
+      for (let i = 0; i < paths.length; i++) if (paths[i] !== saved[i]) return false;
+    }
+    return true;
+  }
   private readonly changesByKey = new Map<string, number[]>();
   private readonly writersByKey = new Map<string, number[]>();
 
-  constructor(readonly log: readonly CommitBundle[], private readonly reader?: ValueReader) {
-    this.index = buildWriterIndex(log);
-    for (const bundle of log) queryWork.units += bundle.trace.length;
+  constructor(
+    readonly log: readonly CommitBundle[],
+    private readonly reader?: ValueReader,
+    // Input to a single read or writer question. Never store a seeded model in MODELS.
+    private readonly initial?: { readonly root: string; readonly value: unknown; readonly saved?: boolean },
+  ) {
+    // The older typed log lookups can also receive a decoded saved record.
+    // Keep rejected positions, including gaps in already-admitted logs.
+    let admitted: CommitBundle[] | undefined;
+    const watch = !reader && !initial && Object.isFrozen(log);
+    for (const [at, bundle] of log.entries()) {
+      const paths = bundle?.redactedPaths;
+      if (watch && Array.isArray(paths) && !Object.isFrozen(paths))
+        this.mutableMasks.push({ paths, saved: paths.slice() });
+      if (isTraceGap(bundle)) {
+        if (bundle !== GAP_BUNDLE) {
+          admitted ??= log.slice();
+          admitted[at] = GAP_BUNDLE;
+        }
+        this.gaps.push(at);
+        continue;
+      }
+      queryWork.units += bundle.trace.length;
+      for (const path of maskPaths(bundle.redactedPaths)) {
+        const root = rootOf(path);
+        const positions = this.masks.get(root);
+        if (!positions) this.masks.set(root, [at]);
+        else if (positions.at(-1) !== at) positions.push(at);
+      }
+    }
+    this.log = admitted ?? log;
+    this.index = buildWriterIndex(this.log);
+  }
+
+  /** Mask-only positions matter even though the writer index has no row there.
+   * A seeded read model contains exactly the prefix visible to that read. */
+  visibleHistory(key: string, before: number, base?: Readonly<Record<string, unknown>>): MaskedHistory | undefined {
+    const root = rootOf(key);
+    // Saved JSON needs the same whole-commit comparison even without a mask.
+    // A live selector may also address intrinsic JS values, such as a character.
+    const positions = this.masks.get(root);
+    if ((!this.initial?.saved || key === root) && (!positions || positions[0] >= before)) return undefined;
+    const end = this.initial ? this.log.length : Math.min(before, this.log.length);
+    // Only a single-use seeded read can reuse this projection. Never retain
+    // a caller's base or a returned value in a shared log model.
+    if (this.initial && this.visible?.key === key) return this.visible.history;
+    const initial =
+      base && Object.hasOwn(base, root)
+        ? this.copyValue(base[root])
+        : this.initial?.root === root
+        ? this.initial.value
+        : undefined;
+    const view = maskedHistory(
+      this.log,
+      this.refuseThrough(root, end - 1).rows,
+      positions ?? [],
+      key,
+      end,
+      initial,
+      (a, b) => this.equal(a, b),
+      this.reader?.copyValue,
+      this.initial?.saved,
+    );
+    if (this.initial) this.visible = { key, history: view };
+    return view;
   }
 
   copyValue<T>(value: T): T {
@@ -171,13 +297,13 @@ export class LogModel {
     let refusedAt = Number.POSITIVE_INFINITY;
     if (node !== undefined) {
       for (const c of subtreePositions(node)) {
-        const trace = this.log[c].trace;
+        const trace = replayRows(this.log[c]);
         queryWork.units += trace.length;
         for (let row = 0; row < trace.length && refused === undefined; row++) {
           const { path, verb } = trace[row];
           if (path !== root && relation(path, root) !== 'inside') continue;
           if (!isVerb(verb)) {
-            refused = new UnknownVerbError(verb, { path, row, commit: c });
+            refused = new UnknownVerbError(verb, { path, row: this.log[c].trace.indexOf(trace[row]), commit: c });
             refusedAt = c;
             // the refused commit and everything after it are left out: an answer that reaches them is refused
             while (rows.length > 0 && rows[rows.length - 1].commitIdx === c) rows.pop();
@@ -220,6 +346,7 @@ export class LogModel {
     const rr = this.rootRows(root);
     queryWork.units += rr.rows.length;
     foldKey(rr.rows, [root], {
+      start: this.initial?.root === root ? this.initial.value : undefined,
       copyValue: this.reader?.copyValue,
       generations: {
         at: (c, state) => {
@@ -271,6 +398,7 @@ export class LogModel {
     const included = this.reader ? rows.slice(0, historyPrefix(rows, before)) : rows;
     queryWork.units += included.length;
     foldKey(included, segs, {
+      start: this.initial?.root === segs[0] ? this.initial.value : undefined,
       copyValue: this.reader?.copyValue,
       everyRow: true,
       observe: (touch, before, after) => {
@@ -296,6 +424,8 @@ export class LogModel {
     const root = ancestors[0].path;
     // The answer reads the rows of the window: refuse it when one of them is a verb the law does not know.
     this.refuseThrough(root, before - 1, after);
+    const visible = this.visibleHistory(key, before);
+    if (visible) return between(visible.parents, after, before);
     if (this.needsOwnFold(key, ancestors)) return between(this.ownChanges(key, before), after, before);
     const h = this.history(root);
     const candidates = ascendingUnion([
@@ -324,8 +454,18 @@ export class LogModel {
     return writers;
   }
 
+  /** Last refused position in the exclusive prefix, or -1 on a clean prefix. */
+  lastGapBefore(before: number): number {
+    return this.gaps.length ? lastBefore(this.gaps, before) : -1;
+  }
+
   /** The ARRAY position of the last commit before `before` that wrote `key`, or -1. */
   lastWriterBefore(key: string, before: number): number {
+    const writer = this.lastCandidate(key, before);
+    return writer > this.lastGapBefore(before) ? writer : -1;
+  }
+
+  private lastCandidate(key: string, before: number): number {
     queryWork.units += 1;
     const node = nodeAt(this.index, key);
     const lastAI = node === undefined ? -1 : lastBefore(subtreePositions(node), before);
@@ -373,6 +513,8 @@ export class LogModel {
   valueAt(key: string, idx: number): unknown {
     const segs = key.split(DELIM);
     this.refuseThrough(segs[0], idx);
+    const visible = this.visibleHistory(key, idx + 1);
+    if (visible) return visible.value;
     const node = nodeAt(this.index, key);
     const ancestors = ancestorNodes(this.index, key);
     if (node === undefined && ancestors.length === 0) return undefined;
@@ -387,7 +529,7 @@ export class LogModel {
       ) {
         const rows: Touch[] = [];
         for (const c of between(subtreePositions(node), beforeFirst, idx + 1)) {
-          const trace = this.log[c].trace;
+          const trace = replayRows(this.log[c]);
           for (let row = 0; row < trace.length; row++) {
             const r = relation(trace[row].path, key);
             if (r === 'exact' || r === 'inside') {

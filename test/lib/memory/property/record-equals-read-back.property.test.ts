@@ -75,6 +75,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { commitValueAt } from '../../../../src/lib/memory/commitLogUtils';
+import { stateAt } from '../../../../src/lib/time-travel/stateAt';
 import { EventLog } from '../../../../src/lib/memory/EventLog';
 import { nativeGet, nativeHas } from '../../../../src/lib/memory/pathOps';
 import { RecordFrame } from '../../../../src/lib/memory/RecordFrame';
@@ -275,13 +276,35 @@ function foldsBack(base: unknown, stage: Stage, address: string[]): void {
  * reader bug this property found.)
  */
 function exactPathReaderAgrees(stage: Stage, address: string[]): void {
-  const { trace } = stage.bundle;
+  const { trace, updates, overwrite } = stage.bundle;
+  // The generator writes x, y or 0 under a root. The live buffer can
+  // hold a named field on an array. JSON cannot. Detect those writes
+  // independently by folding the preceding rows with the live verb law.
+  // The live read-back comparison above still covers every program.
+  const namedListWrite = trace.some(({ path, verb }, i) => {
+    const pieces = path.split(DELIM);
+    if (pieces.length !== address.length + 2 || pieces.at(-1) === '0') return false;
+    const parent = pieces.slice(0, -1);
+    if (
+      (verb === 'set' || verb === 'append') &&
+      trace.slice(i + 1).some((t) => (t.verb === 'set' || t.verb === 'delete') && path.startsWith(t.path + DELIM))
+    )
+      return false;
+    const before = applySmartMerge({}, updates as MemoryPatch, overwrite as MemoryPatch, trace.slice(0, i));
+    return Array.isArray(nativeGet(before, parent));
+  });
+  if (namedListWrite) {
+    const result = stateAt({ commitLog: [stage.bundle] }, 0);
+    expect(result.skipped?.map((g) => g.index)).toEqual([0]);
+    expect(result.state).toEqual({});
+  }
   for (const root of ROOTS) {
     const key = [...address, root].join(DELIM);
     const hasAnchor = trace.some((t) => t.path === key && (t.verb === 'set' || t.verb === 'delete'));
     const nested = trace.some((t) => t.path.startsWith(key + DELIM));
     if (!hasAnchor || nested) continue;
-    expect(canon(commitValueAt([stage.bundle], 0, key))).toBe(canon(nativeGet(stage.readBack, [...address, root])));
+    const expected = namedListWrite ? undefined : nativeGet(stage.readBack, [...address, root]);
+    expect(canon(commitValueAt([stage.bundle], 0, key))).toBe(canon(expected));
   }
 }
 

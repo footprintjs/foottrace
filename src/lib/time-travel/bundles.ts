@@ -16,8 +16,12 @@
  * not the recording.
  */
 
+import { isPlainObject } from '../capture/valueKinds.js';
+import { DELIM, pathSegments } from '../record-paths/codec.js';
+import { maskPaths, maskRefusal } from '../memory/replayMasks.js';
 import type { CommitBundle, ExecutionChain, ExecutionTree } from '../memory/types.js';
 import { isVerb, VERBS } from '../memory/verbs.js';
+import { replayRows, listGaps } from './replayRows.js';
 import type { LogGap } from './types.js';
 
 /**
@@ -30,7 +34,7 @@ import type { LogGap } from './types.js';
  * folds nothing from it, and `changedSince` reads no keys off it. What it does
  * is hold the index, so the arithmetic downstream never has to know.
  */
-const GAP_BUNDLE: CommitBundle = Object.freeze({
+export const GAP_BUNDLE: CommitBundle = Object.freeze({
   stage: '',
   stageId: '',
   runtimeStageId: '',
@@ -97,8 +101,8 @@ export function firstStageOf(tree: ExecutionTree | ExecutionChain | undefined): 
  *   writer in a short log and crash the indexed lookup in a longer one.
  *   Empty strings and historical path spellings remain valid strings.
  * - `updates` / `overwrite`, when present, must be plain objects. They are
- *   read only AT THE PATHS THE TRACE NAMES, so an absent one is harmless and
- *   is tolerated, exactly as the fold tolerates an absent `redactedPaths`.
+ *   checked separately for replay. Structural consumers can deliberately
+ *   omit the values. An optional `redactedPaths` must be a list of strings.
  *
  * Being stricter than that — demanding `stage`, `stageId`, `idx` — would
  * reject hand-built logs that have folded correctly since 9.17.0, which is a
@@ -120,6 +124,8 @@ export function bundleRefusal(row: unknown): string | undefined {
   }
   if (row.updates !== undefined && !isPlainish(row.updates)) return 'updates is not a plain object';
   if (row.overwrite !== undefined && !isPlainish(row.overwrite)) return 'overwrite is not a plain object';
+  const problem = maskRefusal(row.redactedPaths);
+  if (problem) return problem;
   // The four verbs are the contract (9.27.0). The replay's switch used to
   // treat anything else as `merge` — a silent coercion of a row a foreign
   // producer got wrong; the readers now refuse it (`UnknownVerbError`), and
@@ -143,12 +149,81 @@ export function bundleRefusal(row: unknown): string | undefined {
 /**
  * Can this be read as an entry of a record? For data that comes from a file, or from somebody else.
  *
- * `true` when `row` can be read as a {@link CommitBundle}.
+ * Checks the envelope only. A value-free projection can have this shape.
+ * Replay also checks required set, append and merge operands.
  *
  * @param row Anything.
  */
 export function isCommitBundle(row: unknown): row is CommitBundle {
   return bundleRefusal(row) === undefined;
+}
+
+// A live full-mode deletion has its own slot containing undefined. After a
+// JSON round trip the slot may be gone. Its absence cannot prove deletion.
+// Read descriptors so an inherited field or an accessor cannot supply data.
+function invalidPayload(bundle: CommitBundle): string | undefined {
+  const rows = replayRows(bundle);
+  for (const row of rows) {
+    if (row.verb === 'delete' || !isVerb(row.verb)) continue;
+    const bag = row.verb === 'merge' ? 'updates' : 'overwrite';
+    let current: unknown = bundle[bag];
+    if (current == null) return `trace[${bundle.trace.indexOf(row)}] lacks a ${row.verb} value in ${bag}`;
+    const parts = pathSegments(row.path);
+    for (const name of parts) {
+      const object = current !== null && typeof current === 'object';
+      // In JSON an array has only indexed items. Its intrinsic length also has an
+      // own descriptor in JS, but supplies no operand. Keep real live data slots
+      // until serialization, which drops any extra named fields on an array.
+      const field =
+        object && !(name === 'length' && Array.isArray(current))
+          ? Object.getOwnPropertyDescriptor(current, name)
+          : undefined;
+      // A structured clone may drop custom fields on native JS containers.
+      if (
+        !field &&
+        bag === 'overwrite' &&
+        object &&
+        !Array.isArray(current) &&
+        !isPlainObject(current) &&
+        bundle.trace.some((other) => other.verb !== 'merge' && row.path.startsWith(other.path + DELIM))
+      )
+        break;
+      if (!field || !Object.hasOwn(field, 'value')) {
+        return `trace[${bundle.trace.indexOf(row)}] lacks a ${row.verb} value in ${bag}`;
+      }
+      current = field.value;
+    }
+    if (
+      row.verb === 'append' &&
+      !Array.isArray(current) &&
+      !maskPaths(bundle.redactedPaths).some((mask) => mask === row.path || row.path.startsWith(mask + DELIM))
+    ) {
+      return `trace[${bundle.trace.indexOf(row)}] requires an array tail in overwrite`;
+    }
+  }
+  return undefined;
+}
+
+/** Check the whole commit before admitting any operation or writer. */
+export function replayRefusal(row: unknown): string | undefined {
+  if (row === GAP_BUNDLE) return 'unreadable commit';
+  return bundleRefusal(row) ?? invalidPayload(row as CommitBundle);
+}
+
+/** Typed queries retain their own UnknownVerbError and do not require
+ * stage labels. An already-admitted gap must never look like a no-op. */
+export function isTraceGap(bundle: CommitBundle): boolean {
+  if (bundle === GAP_BUNDLE || !Array.isArray(bundle?.trace) || maskRefusal(bundle.redactedPaths) !== undefined)
+    return true;
+  // Check the entire commit before any path is split or added to a writer index.
+  // Iteration also sees holes in a caller-supplied trace.
+  for (const row of bundle.trace) if (typeof row?.path !== 'string') return true;
+  return false;
+}
+
+export function isQueryGap(bundle: CommitBundle): boolean {
+  if (isTraceGap(bundle)) return true;
+  return invalidPayload(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
 }
 
 /** A log read row by row: the bundles, index-aligned, plus what was refused. */
@@ -177,16 +252,31 @@ const NO_GAPS: readonly LogGap[] = Object.freeze([]);
  * gaps; // [{ index: 3, reason: 'not an object (null)' }]
  * ```
  */
-export function readLog(raw: readonly unknown[] | undefined): ReadLog {
+export function readLog(
+  raw: readonly unknown[] | undefined,
+  base?: Readonly<Record<string, unknown>>,
+  seedData?: (value: unknown, root: string) => unknown,
+  beforeCopy?: Parameters<typeof listGaps>[3],
+): ReadLog {
   if (!raw || raw.length === 0) return { log: [], gaps: NO_GAPS };
 
   let gaps: LogGap[] | undefined;
   for (let i = 0; i < raw.length; i++) {
-    const reason = bundleRefusal(raw[i]);
+    const reason = replayRefusal(raw[i]);
     if (reason !== undefined) (gaps ??= []).push({ index: i, reason });
   }
-  if (!gaps) return { log: raw as readonly CommitBundle[], gaps: NO_GAPS };
 
-  const log = raw.map((row) => (isCommitBundle(row) ? row : GAP_BUNDLE));
-  return { log, gaps: Object.freeze(gaps) };
+  // Reuse the first admission decision, including for sparse inputs.
+  let log = (gaps ? raw.slice() : raw) as CommitBundle[];
+  if (gaps) for (const gap of gaps) log[gap.index] = GAP_BUNDLE;
+  const sparse = listGaps(log, base, seedData, beforeCopy);
+  if (sparse.length) {
+    if (!gaps) log = log.slice();
+    for (const index of sparse) {
+      (gaps ??= []).push({ index, reason: 'invalid list field or non-contiguous array edit' });
+      log[index] = GAP_BUNDLE;
+    }
+    gaps!.sort((a, b) => a.index - b.index);
+  }
+  return { log, gaps: gaps ? Object.freeze(gaps) : NO_GAPS };
 }

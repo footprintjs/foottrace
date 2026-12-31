@@ -56,6 +56,7 @@
  * DAG position: memory ← slice. Imports memory/ only (see README.md).
  */
 
+import { logModel } from '../memory/logModel.js';
 import type { KeysReadLookup } from '../memory/backtrack.js';
 import { builtOnBefore, readFromView } from '../memory/builtOn.js';
 import { readSourcesOf } from '../memory/readWindow.js';
@@ -131,12 +132,16 @@ export function keyTimeline(
 
   if (commitLog.length === 0) return { ...base, missing: 'empty-log', notes: [] };
 
+  const model = logModel(commitLog).forReplay();
+  if (model.log !== commitLog) commitLog = [...model.log];
+  const gap = model.lastGapBefore(options?.before ?? commitLog.length);
   const index = buildKeyIndex(commitLog, source.lookup);
   const readsRecorded = hasRecordedReads(index);
   const notes: HonestyNote[] = [];
 
   // Same typo guard as the forward walk — one rule, both doors.
   if (!index.isKnown(normalisedKey)) {
+    if (gap >= 0) return { ...base, missing: 'log-gap', notes };
     notes.push(unknownKeyNote(index, normalisedKey));
     if (readsRecorded) return { ...base, missing: 'never-written', notes };
   }
@@ -162,7 +167,15 @@ export function keyTimeline(
   const viewsOfPreRun: number[] = [];
   let viewNotPlaced = false;
   const bundleAt = (position: number): CommitBundle => commitLog[position];
-  const writeBefore = (_key: string, before: number): number => lastIndexBefore(allWrites, before) ?? -1;
+  // Check the actual cut of each read, fold and view. A gap after a pinned
+  // view cannot affect it. A gap between the writer and that view can.
+  let uncertain = false;
+  const writeBefore = (_key: string, before: number): number => {
+    const from = lastIndexBefore(allWrites, before) ?? -1;
+    const skipped = model.lastGapBefore(before);
+    if (skipped >= 0 && skipped > from) uncertain = true;
+    return from;
+  };
   while (w < writes.length || r < reads.length) {
     const takeRead = r < reads.length && (w >= writes.length || reads[r] <= writes[w]);
     if (takeRead) {
@@ -222,6 +235,8 @@ export function keyTimeline(
     }
   }
 
+  // Neither a definite source nor an initial-state origin is justified.
+  if (uncertain) return { ...base, missing: 'log-gap', notes };
   if (sawPreRunRead) notes.push(preRunOriginNote(normalisedKey));
   const nested = nestedOnlyWrites(commitLog, normalisedKey, writes);
   if (nested.length > 0) notes.push(nestedRowsNote(normalisedKey, nested));

@@ -25,7 +25,7 @@ import { executionIndexOf, isExecutionKey, stageIdOf } from '../ids/runtimeStage
 import { isPlainish, readTree } from './bundles.js';
 import { refuseChain } from './chain.js';
 import { commitStopsStrategy } from './commitStops.js';
-import { type FoldMemo, type ReadSource, foldLegsFrom, readSource } from './stateAt.js';
+import { type FoldMemo, type ReadSource, foldLegsFrom, readChain } from './stateAt.js';
 import type {
   FoldedState,
   Mark,
@@ -74,7 +74,11 @@ class Cursor<TMeta> implements TimeTravel<TMeta> {
     this.path = path;
     this.parent = parent;
     this.mountRuntimeStageId = mountRuntimeStageId;
-    this.legs = sources.map((source) => readSource(source));
+    this.legs = readChain(sources);
+    if (this.legs.length !== 1) {
+      const refusal = refuseChain(this.legs);
+      if (refusal) throw new Error(refusal);
+    }
     this.sourceCount = sources.length;
 
     // The shipped strategy has no vocabulary of its own (`meta` is never set),
@@ -388,11 +392,5 @@ export function timeTravel<TMeta = unknown>(
   options: TimeTravelOptions<TMeta> = {},
 ): TimeTravel<TMeta> {
   const sources = Array.isArray(snapshot) ? (snapshot as readonly TimeTravelSource[]) : [snapshot as TimeTravelSource];
-  // A one-element array is not a chain: it is the plain cursor, and skips the
-  // lineage checks a single source cannot fail.
-  if (sources.length !== 1) {
-    const refusal = refuseChain(sources.map((source) => readSource(source)));
-    if (refusal) throw new Error(refusal);
-  }
   return new Cursor<TMeta>(sources, options);
 }

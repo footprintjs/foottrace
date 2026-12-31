@@ -1,3 +1,4 @@
+import { recordPatch } from '../../../../test/helpers/recordPatch.js';
 import { describe, expect, it } from 'vitest';
 import { queryWork } from '../../memory/keyPaths.js';
 import type { CommitBundle } from '../../memory/types.js';
@@ -14,7 +15,7 @@ function commit(runtimeStageId: string, idx: number, path: string): CommitBundle
     stageId: runtimeStageId,
     stage: runtimeStageId,
     trace: [{ path, verb: 'set', readKeys: [] }],
-    overwrite: { [path]: 'fixture' },
+    overwrite: recordPatch([path], 'fixture'),
     updates: {},
     redactedPaths: [],
   };

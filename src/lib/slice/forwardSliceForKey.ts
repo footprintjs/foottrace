@@ -65,6 +65,7 @@
  * DAG position: memory ← slice. Imports memory/ only (see README.md).
  */
 
+import { logModel } from '../memory/logModel.js';
 import type { KeysReadLookup } from '../memory/backtrack.js';
 import { isViewRow } from '../memory/builtOn.js';
 import { relation } from '../memory/keyPaths.js';
@@ -212,6 +213,9 @@ export function forwardSliceForKey(
 
   if (commitLog.length === 0) return { ...base, missing: 'empty-log', notes: [] };
 
+  const model = logModel(commitLog).forReplay();
+  if (model.log !== commitLog) commitLog = [...model.log];
+  const gap = model.lastGapBefore(options?.before ?? commitLog.length);
   const index = buildKeyIndex(commitLog, source.lookup);
   const readsRecorded = hasRecordedReads(index);
   const notes: HonestyNote[] = [];
@@ -222,6 +226,8 @@ export function forwardSliceForKey(
   // Unknown key + NO reads recorded → a typo and a seeded-but-unread key are
   // genuinely indistinguishable; the pre-run life below is the only honest
   // answer, and it must carry BOTH notes so nobody reads it as "unread".
+  const anchorIdx = lastIndexBefore(index.writesOf(normalisedKey), options?.before);
+  if (gap >= 0 && (anchorIdx ?? -1) < gap) return { ...base, missing: 'log-gap', notes };
   const known = index.isKnown(normalisedKey);
   if (!known) {
     notes.push(unknownKeyNote(index, normalisedKey));
@@ -240,7 +246,6 @@ export function forwardSliceForKey(
   let concurrentReads = 0;
   let viewNotPlaced = false;
 
-  const anchorIdx = lastIndexBefore(index.writesOf(normalisedKey), options?.before);
   const root = makeNode(commitLog, index, normalisedKey, anchorIdx, 0);
   nodes.set(nodeKey(anchorIdx, normalisedKey), root);
   created = 1;

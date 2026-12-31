@@ -69,3 +69,16 @@ describe('scoped record value reader', () => {
     expect(logModel(log)).toBe(prior);
   });
 });
+
+it('rebuilds a cached model when only a shallow snapshot’s mask list changes', () => {
+  const log = Object.freeze(commits());
+  const paths = log[0].redactedPaths;
+  const prior = logModel(log);
+  expect(prior.valueAt(key, 0)).toBe('first');
+  paths.push(key);
+  expect(memoisedModel(log)?.valueAt(key, 0)).toBe('REDACTED');
+  paths[0] = 'another';
+  expect(logModel(log).valueAt(key, 0)).toBe('first');
+  paths.pop();
+  expect(memoisedModel(log)).toBe(logModel(log));
+});

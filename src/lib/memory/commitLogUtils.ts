@@ -5,15 +5,18 @@
  * These helpers provide type-safe queries without (b: any) casts.
  */
 
-import { isPlainObject } from '../capture/valueKinds.js';
+import { mayIndexList, replayRows } from '../time-travel/replayRows.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
 import { queryWork, relation, rootOf, writesOnlyInside } from './keyPaths.js';
-import { leavesStringAbove, logModel, memoisedModel } from './logModel.js';
-import { isContainer, nativeGet } from './pathOps.js';
-import { type ReadSources, readSourcesOf } from './readWindow.js';
+import { logModel, memoisedModel, writerVerdict } from './logModel.js';
+import { nativeGet } from './pathOps.js';
+import type { ReadSources } from './readWindow.js';
+import { initialRead, writerModel, readSourceWriters } from './readSourceWriters.js';
+import { isQueryGap, isTraceGap } from '../time-travel/bundles.js';
+import { maskPaths } from './replayMasks.js';
 import { windowOf } from './windowPlacement.js';
-import { DELIM, pathSegments } from '../record-paths/codec.js';
+import { DELIM } from '../record-paths/codec.js';
 import type { CommitBundle, CommitPhase } from './types.js';
 import { type Touch, foldKey, isTotal, isVerb, UnknownVerbError } from './verbs.js';
 
@@ -60,56 +63,62 @@ export function findCommits(commitLog: CommitBundle[], stageId: string): CommitB
  * @param key The name of the value. For one inside another value: `normaliseStateKey(['book', 'Mia'])`, from `foottrace/paths`.
  *   A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
  * @param beforeIdx Looks only before this entry of the record. Without it, at all of them.
+ * @param options Supply the starting state to validate list edits and compare children across parent writes.
+ * The starting state itself never counts as a writer. Pass `{source:'saved'}` for JSON records.
+ * Saved paths address stored object fields and list items. Strings have no child fields.
  */
-export function findLastWriter(commitLog: CommitBundle[], key: string, beforeIdx?: number): CommitBundle | undefined {
-  const at = lastWriterPosition(commitLog, key, beforeIdx);
-  return at >= 0 ? commitLog[at] : undefined;
+export function findLastWriter(
+  commitLog: CommitBundle[],
+  key: string,
+  beforeIdx?: number,
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
+): CommitBundle | undefined {
+  return writerLookup(commitLog, key, beforeIdx, options).writer;
+}
+
+// A seed belongs to one exclusive prefix. Never store it on a shared log index.
+// Admission needs every affected root, while the writer comparison needs only the selected one.
+function writerLookup(log: CommitBundle[], key: string, before: number | undefined, options: unknown) {
+  const initial = options ? initialRead(options, key) : undefined;
+  if (!initial || (!initial.base && !initial.saved)) {
+    const at = lastWriterPosition(log, key, before, true);
+    return { writer: at >= 0 ? log[at] : undefined };
+  }
+  const end = Math.max(0, Math.min(before ?? log.length, log.length));
+  const model = writerModel(log, key, end, initial, initial.saved);
+  const at = model.lastWriterBefore(key, end);
+  return { writer: at >= 0 ? log[at] : undefined, model };
 }
 
 export interface WindowedReadSources extends ReadSources {
+  /** A redaction intersects this window even though a writer or a gap prevents an absence verdict. */
+  readonly redacted?: true;
   /** No writer in the supplied log could be seen by this read. */
   readonly absenceReason?: RegisteredCode<'never-written' | 'redacted'>;
   /** Whether the supplied plain initial state holds this key as an own data property. */
   readonly initialStatePresence: 'present' | 'absent' | 'unknown';
 }
 
-function initialStatePresence(options: unknown, key: string): WindowedReadSources['initialStatePresence'] {
-  if (typeof options !== 'object' || options === null) return 'unknown';
-  try {
-    const base = Object.getOwnPropertyDescriptor(options, 'initialState');
-    if (!base || !Object.hasOwn(base, 'value')) return 'unknown';
-    let current: unknown = base.value;
-    if (!isPlainObject(current)) return 'unknown';
-
-    const segments = pathSegments(key);
-    for (const [index, segment] of segments.entries()) {
-      if (!isContainer(current)) return 'absent';
-      const slot = Object.getOwnPropertyDescriptor(current, segment);
-      if (!slot) return Reflect.has(current, segment) ? 'unknown' : 'absent';
-      if (!Object.hasOwn(slot, 'value')) return 'unknown';
-      if (index === segments.length - 1) return 'present';
-      current = slot.value;
-    }
-  } catch {
-    // A proxy that refuses inspection supplies no initial-state evidence.
-  }
-  return 'unknown';
-}
-
 /**
  * What the step whose FIRST bundle is `commitLog[position]` could have read when it read `key`: the
  * public door of the one rule (`readWindow.ts`). Answers ARRAY positions: `before`, the last write
- * before the step began (-1: none, the value is from before the run), and `during`, the writes inside
- * its read window. `during` empty: `before` is the source, for certain. Otherwise each of them is a
- * possible source and the real one is among them; `overlapOf(sources, at)` gives the mark of one.
- * With no visible writer, `absenceReason` describes the log through the read's last possible look.
- * `initialStatePresence` separately describes the supplied base and does not add a log writer.
+ * before the step began (-1: none established), and `during`, the writes inside
+ * its read window. A skipped commit clears attribution through that position. If that gap
+ * leaves no visible writer, no absence reason is asserted. Check stateAt for skipped positions.
+ * With no gap and no visible writer, `absenceReason` describes the log through the read's last possible look.
+ * `initialStatePresence` describes the base. Parent edits compare against that base without adding a writer.
  *
  * WHY NOT `findLastWriter(commitLog, key, position)`: that dates the read at the step's commit. For a
  * step that read `key` when it started and committed after a sibling wrote it, the sibling is then
  * named and the real source is left out. The step's bundle says when it looked at state
  * (`CommitBundle.beganAt` / `sawUntil`), and this function reads it.
  *
+ * @param options   Use `{source:'saved', initialState}` for a saved JSON record. Omit initialState if unknown.
  * @param position  The ARRAY position of the step's first bundle (a later bundle of the same
  *                  `runtimeStageId` is a continuation and carries no reads of its own).
  * @param key       A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
@@ -118,43 +127,49 @@ export function findReadSources(
   commitLog: readonly CommitBundle[],
   position: number,
   key: string,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
 ): WindowedReadSources {
+  const initial = initialRead(options, key);
+  if (!Number.isSafeInteger(position) || position < 0 || position >= commitLog.length) {
+    return { before: -1, during: [], initialStatePresence: initial.presence };
+  }
   const window = windowOf(commitLog, position);
-  const sources = readSourcesOf(key, window, (path, before) => lastWriterPosition(commitLog, path, before));
-  const logAnswer =
-    sources.before !== -1 ||
-    sources.during.length ||
-    !Number.isSafeInteger(position) ||
-    position < 0 ||
-    position >= commitLog.length
-      ? sources
-      : { ...sources, absenceReason: noVisibleWriterReason(commitLog, key, window.end) };
-  return { ...logAnswer, initialStatePresence: initialStatePresence(options, key) };
+  const { sources, interrupted, masked } = readSourceWriters(commitLog, key, window, initial);
+  const answer = { ...sources, initialStatePresence: initial.presence };
+  if (interrupted || sources.before !== -1 || sources.during.length) {
+    return masked ? { ...answer, redacted: true } : answer;
+  }
+  return { ...answer, absenceReason: masked ? 'redacted' : 'never-written' };
 }
 
-/** {@link findLastWriter}'s answer as an ARRAY position (-1: no commit before `beforeIdx` wrote `key`). */
-export function lastWriterPosition(commitLog: readonly CommitBundle[], key: string, beforeIdx?: number): number {
+/** Internal dependency indexes can carry trace paths alone. A public last-writer
+ * query must also honour replay gaps when the set value is missing. */
+export function lastWriterPosition(
+  commitLog: readonly CommitBundle[],
+  key: string,
+  beforeIdx?: number,
+  replay = false,
+): number {
   const end = Math.min(beforeIdx ?? commitLog.length, commitLog.length);
   const model = memoisedModel(commitLog);
-  if (model !== undefined) return model.lastWriterBefore(key, end);
+  if (model !== undefined) return (replay ? model.forReplay() : model).lastWriterBefore(key, end);
   // Not frozen: scan back and stop at the first write on or inside the key. A row AROUND the key
   // (or a nested `delete`, which cannot replace a string container) needs a verdict — the model's.
   const nested = rootOf(key) !== key;
   for (let i = end - 1; i >= 0; i--) {
-    let write = false;
-    let needsVerdict = false;
-    queryWork.units += commitLog[i].trace.length;
-    for (const t of commitLog[i].trace) {
-      const r = relation(t.path, key);
-      if (r === 'around') needsVerdict = true;
-      else if (r !== undefined) {
-        if (t.verb !== 'delete' || !nested) write = true;
-        else needsVerdict = true;
-      }
+    if (replay ? isQueryGap(commitLog[i]) : isTraceGap(commitLog[i])) return -1;
+    if (replay && mayIndexList(commitLog[i])) return logModel(commitLog).forReplay().lastWriterBefore(key, end);
+    const verdict = writerVerdict(commitLog[i], key, nested);
+    if (verdict === 'writer') return i;
+    if (verdict === 'history') {
+      const history = logModel(commitLog);
+      return (replay ? history.forReplay() : history).lastWriterBefore(key, end);
     }
-    if (write && (!needsVerdict || !leavesStringAbove(commitLog[i], key))) return i;
-    if (needsVerdict) return logModel(commitLog).lastWriterBefore(key, end);
   }
   return -1;
 }
@@ -231,7 +246,7 @@ export function rowsUnderRoot(commitLog: readonly CommitBundle[], key: string, e
 export function commitValueAt(commitLog: CommitBundle[], idx: number, key: string): unknown {
   const end = Math.min(idx, commitLog.length - 1);
   const model = memoisedModel(commitLog);
-  if (model !== undefined) return model.valueAt(key, end);
+  if (model !== undefined) return model.forReplay().valueAt(key, end);
   return valueByScan(commitLog, end, key);
 }
 
@@ -242,6 +257,8 @@ export function commitValueAt(commitLog: CommitBundle[], idx: number, key: strin
  * sentence that says what it means, in `memory/honesty.ts · HONESTY_CODES` (served on
  * `foottrace`); the union declares its members through `RegisteredCode`.
  *
+ * - `'log-gap'`            — a refused commit may affect the value. The last readable state is shown
+ *                            until a full write at the key or an ancestor makes the value known again.
  * - `'never-written'`      — no commit in range wrote the key (the writer rule — the answer
  *                            `findLastWriter` and the slice layer give), unless the run removed a value
  *                            the passed `initialState` held (then `'deleted'`), or a redaction at or
@@ -258,7 +275,7 @@ export function commitValueAt(commitLog: CommitBundle[], idx: number, key: strin
  *                            the value rests on (from its last `set`/`delete` on, or the whole range).
  */
 export type ValueBasis = RegisteredCode<
-  'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted'
+  'log-gap' | 'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted'
 >;
 
 /** What {@link commitValueAtWithBasis} is asked besides the log, the index and the key. */
@@ -279,6 +296,7 @@ export interface ValueWithBasis {
 }
 
 const VALUE_BASIS_ORDER: readonly ValueBasis[] = [
+  'log-gap',
   'never-written',
   'deleted',
   'nested-rows',
@@ -305,7 +323,7 @@ export function commitValueAtWithBasis(
   options: ValueBasisOptions = {},
 ): ValueWithBasis {
   const end = Math.min(idx, commitLog.length - 1);
-  const model = logModel(commitLog);
+  const model = logModel(commitLog).forReplay(options.initialState);
   const rows = model.rowsUnderRoot(key, end);
   // The last `set`/`delete` ON the key or AROUND it decides the value alone; rows inside after it refine it.
   let anchor = -1;
@@ -324,14 +342,16 @@ export function commitValueAtWithBasis(
   const root = rootOf(key);
   const base = options.initialState;
   const baseHoldsRoot = base !== undefined && Object.prototype.hasOwnProperty.call(base, root);
-  const value =
-    anchor === -1 && baseHoldsRoot
-      ? foldKey(rows, key.split(DELIM), {
-          anchored: true,
-          start: model.copyValue(base[root]),
-          copyValue: (value) => model.copyValue(value),
-        })
-      : model.valueAt(key, end);
+  const projection = model.visibleHistory(key, end + 1, base);
+  const value = projection
+    ? projection.value
+    : anchor === -1 && baseHoldsRoot
+    ? foldKey(rows, key.split(DELIM), {
+        anchored: true,
+        start: model.copyValue(base[root]),
+        copyValue: (value) => model.copyValue(value),
+      })
+    : model.valueAt(key, end);
 
   const codes = new Set<ValueBasis>();
   // The writer rule decides 'never-written' (as it does for `findLastWriter` and the slice layer), with two
@@ -341,13 +361,19 @@ export function commitValueAtWithBasis(
   //   - a redaction at or around the key HID the write (a placeholder string replaced the container): the
   //     log cannot say whether the key was written, so the answer says 'redacted' and nothing else about it.
   const segs = key.split(DELIM);
-  const red = redactionsInRange(commitLog, key, anchor === -1 ? 0 : rows[anchor].commitIdx, end);
+  const from = anchor === -1 ? 0 : rows[anchor].commitIdx;
+  const red = { any: (projection?.lastMask ?? -1) >= from, hidden: (projection?.lastHidden ?? -1) >= from };
   const deletedByRow = lastRelated !== undefined && lastRelated.relation !== 'inside' && lastRelated.verb === 'delete';
   const baseHeldKey = base !== undefined && nativeGet(base, segs) !== undefined;
   const removedFromBase = baseHeldKey && value === undefined && !red.any && (anchor !== -1 || deletedByRow);
   const written = (end >= 0 && model.lastWriterBefore(key, end + 1) !== -1) || removedFromBase;
-  if (!written) {
-    if (!red.hidden) codes.add('never-written');
+  // An append or merge can establish the writer without proving the whole value.
+  const gap = model.lastGapBefore(end + 1);
+  if (gap >= from) codes.add('log-gap');
+  else if (!written) {
+    // A parent replacement can settle a child value without proving
+    // whether that child changed across an earlier gap.
+    if (gap < 0 && !red.hidden) codes.add('never-written');
   } else if (value === undefined && (deletedByRow || removedFromBase || !red.any)) codes.add('deleted');
   if (anchor === -1 && inside) codes.add('nested-rows');
   if (anchor === -1 && (base === undefined || baseHoldsRoot)) codes.add('from-initial-state');
@@ -356,60 +382,45 @@ export function commitValueAtWithBasis(
 }
 
 /**
- * The redacted paths of the commits in `[from, end]` against `key`: `any` — one at, inside or around it;
- * `hidden` — one AT or AROUND it (a placeholder replaced the key or its container, so the write is hidden).
- */
-function redactionsInRange(
-  commitLog: readonly CommitBundle[],
-  key: string,
-  from: number,
-  end: number,
-): { any: boolean; hidden: boolean } {
-  let any = false;
-  for (let c = from; c <= end; c++) {
-    for (const p of commitLog[c].redactedPaths ?? []) {
-      const r = relation(p, key);
-      if (r === undefined) continue;
-      any = true;
-      if (r !== 'inside') return { any, hidden: true };
-    }
-  }
-  return { any, hidden: false };
-}
-
-function noVisibleWriterReason(
-  commitLog: readonly CommitBundle[],
-  key: string,
-  before: number,
-): NonNullable<WindowedReadSources['absenceReason']> {
-  const end = Math.min(before, commitLog.length) - 1;
-  return redactionsInRange(commitLog, key, 0, end).hidden ? 'redacted' : 'never-written';
-}
-
-/**
  * Why {@link findLastWriterWithBasis} answered what it did — registered in `HONESTY_CODES`:
  * `'never-written'` (no writer before the bound), `'nested-rows'` (the writer reached the key only
  * through rows inside it, so it wrote part of the value), `'redacted'` (no writer the log can see, because a
  * redaction at or around the key hid the write — the rule `commitValueAtWithBasis` follows).
  */
-export type WriterBasis = RegisteredCode<'never-written' | 'nested-rows' | 'redacted'>;
+export type WriterBasis = RegisteredCode<'log-gap' | 'never-written' | 'nested-rows' | 'redacted'>;
 
 /** The last writer of a key, and the codes that say what kind of write it was — absent codes = a write on or around the key. */
 export interface WriterWithBasis {
-  /** Absent exactly when `basis` holds `'never-written'` or `'redacted'`. */
+  /** Absent when the history is incomplete, the writer is hidden or there was no write. */
   readonly writer?: CommitBundle;
   readonly basis: WriterBasis[];
 }
 
 /**
- * {@link findLastWriter}, with the code that says why: `writer` is `findLastWriter(commitLog, key, beforeIdx)`;
- * `basis` is `['never-written']` when there is none and `['nested-rows']` when that commit wrote the key
+ * {@link findLastWriter}, with the code that says why: `writer` is `findLastWriter(commitLog, key, beforeIdx, options)`;
+ * A missing writer after a gap gets `'log-gap'` until a later writer is known.
+ * `basis` is `['never-written']` when the record proves absence and `['nested-rows']` when that commit wrote the key
  * only through rows inside it.
  */
-export function findLastWriterWithBasis(commitLog: CommitBundle[], key: string, beforeIdx?: number): WriterWithBasis {
-  const writer = findLastWriter(commitLog, key, beforeIdx);
+export function findLastWriterWithBasis(
+  commitLog: CommitBundle[],
+  key: string,
+  beforeIdx?: number,
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
+): WriterWithBasis {
+  const { writer, model: seeded } = writerLookup(commitLog, key, beforeIdx, options);
   if (writer === undefined) {
-    return { basis: [noVisibleWriterReason(commitLog, key, beforeIdx ?? commitLog.length)] };
+    const model = seeded ?? logModel(commitLog).forReplay();
+    const before = beforeIdx ?? commitLog.length;
+    const basis: WriterBasis[] = [];
+    if (model.lastGapBefore(before) >= 0) basis.push('log-gap');
+    if ((model.visibleHistory(key, before)?.lastHidden ?? -1) >= 0) basis.push('redacted');
+    return { basis: basis.length ? basis : ['never-written'] };
   }
   return { writer, basis: writesOnlyInside(writer, key) ? ['nested-rows'] : [] };
 }
@@ -423,6 +434,13 @@ export function findLastWriterWithBasis(commitLog: CommitBundle[], key: string, 
 function valueByScan(commitLog: CommitBundle[], end: number, key: string): unknown {
   const root = rootOf(key);
   for (let c = 0; c <= end; c++) {
+    const declared = commitLog[c].redactedPaths;
+    if (
+      isQueryGap(commitLog[c]) ||
+      mayIndexList(commitLog[c]) ||
+      maskPaths(declared).some((path) => rootOf(path) === root)
+    )
+      return logModel(commitLog).forReplay().valueAt(key, end);
     const trace = commitLog[c].trace;
     queryWork.units += trace.length;
     for (let row = 0; row < trace.length; row++) {
@@ -436,13 +454,13 @@ function valueByScan(commitLog: CommitBundle[], end: number, key: string): unkno
   const rows: Touch[] = [];
   let anchored = false;
   for (let c = end; c >= 0 && !anchored; c--) {
-    const trace = commitLog[c].trace;
+    const trace = replayRows(commitLog[c]);
     for (let row = trace.length - 1; row >= 0; row--) {
       const { path, verb } = trace[row];
       const r = relation(path, key);
       if (r === undefined) continue;
       if (r === 'around' || (nested && r === 'exact' && verb === 'delete')) {
-        return logModel(commitLog).valueAt(key, end);
+        return logModel(commitLog).forReplay().valueAt(key, end);
       }
       rows.push({ verb: verb as Touch['verb'], bundle: commitLog[c], commitIdx: c as CommitIdx, path, relation: r });
       if (r === 'exact' && (verb === 'set' || verb === 'delete')) {

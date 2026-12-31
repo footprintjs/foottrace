@@ -1,4 +1,5 @@
 /** Public-only differential probe. Its named cases are a finite witness, not a universal equivalence proof. */
+import { recordPatch } from '../../helpers/recordPatch.js';
 import type { CauseGraph, GraphContext, RecordGraphOptions, RecordScope } from '../../../src/cause.js';
 import type { Attention, CommitBundle } from '../../../src/index.js';
 
@@ -24,7 +25,7 @@ function commit(id: string, index: number, writes: Record<string, string[] | und
       ...(readKeys === undefined ? {} : { readKeys }),
     })),
     redactedPaths: [],
-    overwrite: Object.fromEntries(Object.keys(writes).map((key) => [key, PRIVATE_SENTINEL])),
+    overwrite: recordPatch(Object.keys(writes), PRIVATE_SENTINEL),
     updates: {},
   };
 }

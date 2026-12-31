@@ -59,7 +59,7 @@ import { readerLimits } from '../evidence/readerLimits.js';
 import type { LogAddress } from '../memory/eventPosition.js';
 import { LOG_OUTCOMES, type LogOutcome, type Meta, type RecordEntry } from '../memory/sink.js';
 import type { CommitBundle } from '../memory/types.js';
-import { absentRow, bundleRefusal, isPlainish, readLog } from './bundles.js';
+import { absentRow, replayRefusal, isPlainish, readLog } from './bundles.js';
 import type { LogGap, TimeTravelSource } from './types.js';
 
 /** A note the writer kept beside a log (`EventLog · note`), as stored. */
@@ -343,7 +343,7 @@ function readEntry(
   const kind = row.kind as RecordEntry['kind'];
   const { count, bundle } = payload;
   if (bundle === undefined) return { item: { entry, index, kind, count }, address };
-  const refusal = bundleRefusal(bundle);
+  const refusal = replayRefusal(bundle);
   const item: Placed =
     refusal === undefined ? { entry, index, kind, count, bundle } : { entry, index, kind, count, bundle, refusal };
   return { item, address };
@@ -502,7 +502,8 @@ function readGroup(
     else rows.push(item.bundle);
   }
   Object.freeze(rows);
-  const { log, gaps } = readLog(rows);
+  const opened = group.opened?.entry as Extract<RecordEntry, { kind: 'opened' }> | undefined;
+  const { log, gaps } = readLog(rows, opened?.initialState);
 
   const inLog: RecordEntry[] = [];
   const notes: StoredNote[] = [];
@@ -515,7 +516,6 @@ function readGroup(
   }
   // Complete only when the writer closed it AND the reader read it whole.
   const ended = closing !== undefined && past.size === 0 && !stopped ? (closing.entry as Closed) : undefined;
-  const opened = group.opened?.entry as Extract<RecordEntry, { kind: 'opened' }> | undefined;
   const meta: { opened?: Meta; closed?: Meta } = {};
   if (opened?.meta !== undefined) meta.opened = opened.meta;
   if (ended?.meta !== undefined) meta.closed = ended.meta;

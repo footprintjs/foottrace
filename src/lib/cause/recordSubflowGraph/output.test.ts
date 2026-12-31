@@ -1,3 +1,4 @@
+import { recordPatch } from '../../../../test/helpers/recordPatch.js';
 import { describe, expect, it } from 'vitest';
 import { createRecordGraph } from '../../../cause.js';
 import type { RecordScope } from '../../../cause.js';
@@ -13,7 +14,7 @@ function commit(runtimeStageId: string, idx: number, path: string): CommitBundle
     stageId: runtimeStageId,
     stage: runtimeStageId,
     trace: [{ path, verb: 'set', readKeys: [] }],
-    overwrite: { [path]: 'fixture' },
+    overwrite: recordPatch([path], 'fixture'),
     updates: {},
     redactedPaths: [],
   };

@@ -226,3 +226,7 @@ The shared state path codec lives in [record-paths](../record-paths/README.md). 
 A recorded write is not proof of semantic influence on an AI response. Slices describe recorded structure; gaps and untracked sources retain their honesty reasons. Keep those reasons when presenting results to a person or a model.
 
 Time travel folds a detached view of saved history. It does not rerun a tool, restore an external system or resume execution. [Time travel](../time-travel/README.md) and [slicing](../slice/README.md) have focused contracts.
+
+### Saved record queries
+
+[Saved restrictions](savedWriteRestriction.ts) admit only a bounded restriction for a root run. [Unchanged writes](unchangedWrites.ts) keep independent live evidence separate. [Replay masks](replayMasks.ts) apply the declared paths after the commit. [Masked history](readMasked.ts) combines those positions with actual writes to the selected root so a parent comparison sees the same value as replay. [Reader examples](../../../docs/cause.md#ask-about-a-saved-file) cover calling both queries.

@@ -100,7 +100,7 @@ import type { CommitValuesMode, MemoryPatch, TraceEntry } from './types.js';
 import type { NativeReadObservation } from './pathOps.js';
 import type { KeptValue } from './RecordFrame/types.js';
 import type { SourceStaging } from '../read-sources/staging.js';
-import { hasFields } from './merge.js';
+import { preparePatchParents } from './patchParents.js';
 import { deepSmartMerge, DELIM, normalisePath } from './utils.js';
 
 export class TransactionBuffer {
@@ -257,6 +257,7 @@ export class TransactionBuffer {
       this.detachHeldAncestors(path);
       ownSpine(this.workingCopy, path, this.owned);
       _set(this.workingCopy, path, value);
+      preparePatchParents(this.overwritePatch, this.workingCopy, path, false);
       _set(this.overwritePatch, path, value);
       if (isContainer(value)) {
         this.heldRefs.add(key);
@@ -325,6 +326,7 @@ export class TransactionBuffer {
       this.detachHeldAncestors(path);
       ownSpine(this.workingCopy, path, this.owned);
       _set(this.workingCopy, path, undefined);
+      preparePatchParents(this.overwritePatch, this.workingCopy, path, false);
       _set(this.overwritePatch, path, undefined);
       this.heldRefs.delete(key);
       if (shouldRedact) {
@@ -388,15 +390,7 @@ export class TransactionBuffer {
   private mergeIntoPatch(path: (string | number)[], value: unknown): void {
     if (path.some(isDeniedSegment)) return;
     ownSpine(this.updatePatch, path, this.owned);
-    for (let i = 0, at: unknown = this.updatePatch; i < path.length - 1; i++) {
-      const next = ownChild(at, path[i]);
-      if (!isContainer(next)) break;
-      if (!hasFields(next)) {
-        putOwn(at as Record<string, unknown>, String(path[i]), {});
-        break;
-      }
-      at = next;
-    }
+    preparePatchParents(this.updatePatch, this.workingCopy, path, true);
     const delta = deepSmartMerge(_get(this.updatePatch, path) ?? {}, value);
     if (delta !== value) own(delta, this.owned);
     _set(this.updatePatch, path, delta);

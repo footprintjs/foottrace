@@ -95,11 +95,32 @@ function keysAt(log: CommitBundle[], i: number, state: Record<string, unknown>):
   return keys;
 }
 
+// A generated patch can omit a required operand or leave a list hole.
+// Check atomicity at each skipped position. Compare every query, including
+// those spanning a gap, against the readable state at each original index.
+function snapshots(log: CommitBundle[]) {
+  const views = log.map((_, i) => stateAt({ commitLog: log }, i));
+  const folds = views.map((view) => view.state);
+  const gaps = new Set(views.at(-1)?.skipped?.map((g) => g.index));
+  for (const i of gaps) expect(folds[i]).toEqual(i ? folds[i - 1] : {});
+  return { folds, gaps };
+}
+
 /** The writer rule, brute force: the last commit ≤ i that wrote K — a row on or inside it, or a row around it that changed it. */
-function lastWriterOracle(log: CommitBundle[], folds: unknown[], key: string, i: number): number {
+function lastWriterOracle(
+  log: CommitBundle[],
+  folds: unknown[],
+  gaps: ReadonlySet<number>,
+  key: string,
+  i: number,
+): number {
   const segs = key.split(DELIM);
   let last = -1;
   for (let c = 0; c <= i; c++) {
+    if (gaps.has(c)) {
+      last = -1;
+      continue;
+    }
     let atOrInside = false;
     for (const t of log[c].trace) {
       const r = relation(t.path, key);
@@ -126,7 +147,7 @@ type Tally = { values: number; nested: number; writers: number; baseClass: numbe
 
 /** Every value, writer and base-class check over one log. Returns what it checked. */
 function checkLog(log: CommitBundle[], base: Record<string, unknown> | undefined, tally: Tally): void {
-  const folds = log.map((_, i) => stateAt({ commitLog: log }, i).state);
+  const { folds, gaps } = snapshots(log);
   for (let i = 0; i < log.length; i++) {
     const state = folds[i] as Record<string, unknown>;
     for (const key of keysAt(log, i, state)) {
@@ -136,7 +157,7 @@ function checkLog(log: CommitBundle[], base: Record<string, unknown> | undefined
       expect(bytes(commitValueAt(log, i, key)), `value of ${segs.join('.')} @${i}`).toBe(bytes(nativeGet(state, segs)));
       tally.writers++;
       expect(findLastWriter(log, key, i + 1)?.idx ?? -1, `writer of ${segs.join('.')} @${i}`).toBe(
-        lastWriterOracle(log, folds, key, i),
+        lastWriterOracle(log, folds, gaps, key, i),
       );
     }
     if (base !== undefined) {
@@ -234,11 +255,37 @@ describe('READS — a read on, inside or around K is a read of K', () => {
           const map: Record<string, string[]> = {};
           log.forEach((b, c) => (map[b.runtimeStageId] = readsPerCommit[c] ?? []));
           const timeline = keyTimeline(log, key, keysReadFromMap(map));
-          const folds = log.map((_, i) => stateAt({ commitLog: log }, i).state);
-          const writes = log.map((_, c) => c).filter((c) => lastWriterOracle(log, folds, key, c) === c);
+          const { folds, gaps } = snapshots(log);
+          const writes = log.map((_, c) => c).filter((c) => lastWriterOracle(log, folds, gaps, key, c) === c);
           const reads = log
             .map((b, c) => c)
-            .filter((c) => (map[log[c].runtimeStageId] ?? []).some((r) => relation(r, key) !== undefined));
+            .filter(
+              (c) => !gaps.has(c) && (map[log[c].runtimeStageId] ?? []).some((r) => relation(r, key) !== undefined),
+            );
+          // These logs have no view stamps. Walk forward independently of
+          // the timeline index. A read or a partial write needs a source.
+          // A full replacement restores certainty for subsequent links.
+          let unknown = false;
+          let brokenLink = false;
+          for (let i = 0; i < log.length; i++) {
+            if (gaps.has(i)) {
+              unknown = true;
+              continue;
+            }
+            if (unknown && reads.includes(i)) brokenLink = true;
+            if (!writes.includes(i)) continue;
+            const replaces = log[i].trace.some(
+              (row) =>
+                (row.verb === 'set' || row.verb === 'delete') && (row.path === key || key.startsWith(row.path + DELIM)),
+            );
+            if (unknown && !replaces) brokenLink = true;
+            unknown = false;
+          }
+          if (brokenLink) {
+            expect(timeline.missing).toBe('log-gap');
+            expect(timeline.moments).toBeUndefined();
+            return;
+          }
           if (timeline.missing !== undefined) {
             expect([writes, reads]).toEqual([[], []]);
             return;
@@ -271,9 +318,17 @@ describe('READS — a read on, inside or around K is a read of K', () => {
           const map: Record<string, string[]> = {};
           log.forEach((b, c) => (map[b.runtimeStageId] = readsPerCommit[c] ?? []));
           const slice = forwardSliceForKey(log, key, keysReadFromMap(map));
-          if (slice.root === undefined || slice.root.commitIdx === undefined) return;
-          const folds = log.map((_, i) => stateAt({ commitLog: log }, i).state);
-          const writes = log.map((_, c) => c).filter((c) => lastWriterOracle(log, folds, key, c) === c);
+          const { folds, gaps } = snapshots(log);
+          const writes = log.map((_, c) => c).filter((c) => lastWriterOracle(log, folds, gaps, key, c) === c);
+          if (gaps.size && Math.max(...gaps) > (writes.at(-1) ?? -1)) {
+            expect(slice.missing).toBe('log-gap');
+            expect(slice.root).toBeUndefined();
+            return;
+          }
+          if (slice.root === undefined || slice.root.commitIdx === undefined) {
+            expect(writes).toEqual([]);
+            return;
+          }
           const anchor = slice.root.commitIdx;
           // A life ends at the next write that is not INSIDE-only (one that only wrote paths inside the key
           // changed part of the value; a reader after it still read the rest).
@@ -290,7 +345,9 @@ describe('READS — a read on, inside or around K is a read of K', () => {
           const expected = log
             .map((_, c) => c)
             .filter((c) => c > anchor && (next === undefined || c <= next))
-            .filter((c) => (map[log[c].runtimeStageId] ?? []).some((r) => relation(r, key) !== undefined));
+            .filter(
+              (c) => !gaps.has(c) && (map[log[c].runtimeStageId] ?? []).some((r) => relation(r, key) !== undefined),
+            );
           expect(anchor).toBe(writes[writes.length - 1]);
           expect(slice.root.reads.map((r) => r.commitIdx)).toEqual(expected);
         },

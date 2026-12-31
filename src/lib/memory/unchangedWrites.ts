@@ -6,6 +6,7 @@ import { DELIM } from '../record-paths/codec.js';
 import { lastWriterPosition } from './commitLogUtils.js';
 import type { LogAddress } from './eventPosition.js';
 import { between, lowerBound, relation, rootOf } from './keyPaths.js';
+import { savedWriteRestriction, type WriteRestriction } from './savedWriteRestriction.js';
 import { trackedReadNames } from './stageReadNames.js';
 import type { CommitBundle, TraceEntry } from './types.js';
 import type {
@@ -77,7 +78,8 @@ function admitLog(raw: unknown, budget: Budget): readonly CommitBundle[] {
         if (!isVerb(verb)) throw new TypeError();
         return Object.freeze({ path, verb });
       });
-      const redactedPaths = list(recordOwn(item, 'redactedPaths') ?? [], budget).map((path) => recordName(path, true));
+      const paths = recordOwn(item, 'redactedPaths');
+      const redactedPaths = list(paths === undefined ? [] : paths, budget).map((path) => recordName(path, true));
       Object.freeze(trace);
       Object.freeze(redactedPaths);
       // The top-level writer rule uses trace paths only. Value payloads never enter this reader.
@@ -182,7 +184,7 @@ function stageGap(
 function indexRecording(
   log: readonly CommitBundle[],
   stages: ReadonlyMap<string, Stage | null>,
-  capture: CaptureObservation | undefined,
+  capture: CaptureObservation | WriteRestriction | undefined,
   treeMissing: boolean,
   budget: Budget,
   includeObserved: boolean,
@@ -197,16 +199,18 @@ function indexRecording(
   const stageGaps = new Map<UnchangedWriteGapReason, number[]>();
   for (const [position, bundle] of log.entries()) {
     for (const path of bundle.redactedPaths) addPosition(redactions, rootOf(path), position);
-    const channel =
-      capture && position >= capture.commits.from && position < capture.commits.to
-        ? capture.channels.writes
-        : undefined;
+    const covered = capture && position >= capture.commits.from && position < capture.commits.to ? capture : undefined;
+    const live = covered && 'channels' in covered ? covered : undefined;
+    const channel = live?.channels.writes;
     const stage = stages.get(bundle.runtimeStageId);
-    const reason = channel?.reasons.includes('redacted')
-      ? 'redacted'
-      : channel?.status === 'disabled'
-      ? 'tracking-disabled'
-      : stageGap(stage, bundle, counts.get(bundle.runtimeStageId), treeMissing);
+    const reason =
+      covered && 'reason' in covered
+        ? covered.reason
+        : channel?.reasons.includes('redacted')
+        ? 'redacted'
+        : channel?.status === 'disabled'
+        ? 'tracking-disabled'
+        : stageGap(stage, bundle, counts.get(bundle.runtimeStageId), treeMissing);
     if (reason !== undefined) {
       addPosition(stageGaps, reason, position);
       continue;
@@ -214,11 +218,11 @@ function indexRecording(
     try {
       const node = stage!.node;
       const bag = recordOwn(node, 'stageWrites');
-      const tracked = channel?.status === 'collected' && capture?.boundary === 'completed';
+      const tracked = channel?.status === 'collected' && live?.boundary === 'completed';
       if (!tracked) {
         addPosition(
           stageGaps,
-          channel && capture?.boundary !== 'completed'
+          channel && live?.boundary !== 'completed'
             ? 'window-incomplete'
             : bag === undefined
             ? 'write-bag-missing'
@@ -324,8 +328,13 @@ export function prepareUnchangedWrites(
   recording: unknown,
   expectedLog?: readonly CommitBundle[],
   sharedBudget?: Budget,
+  options?: {
+    /** Choose 'saved' when the record came from a file. */
+    readonly source: 'saved';
+  },
 ): Prepared {
   try {
+    if (options !== undefined && recordOwn(options, 'source') !== 'saved') return unavailable('malformed');
     const rawLog = recordOwn(recording, 'commitLog');
     if (expectedLog !== undefined && rawLog !== expectedLog) return unavailable('scope-mismatch');
     const runId = recordName(recordOwn(recording, 'runId'));
@@ -343,7 +352,9 @@ export function prepareUnchangedWrites(
     return indexRecording(
       log,
       admitStages(tree, budget),
-      captureOf(recording, address, runId, log),
+      options !== undefined
+        ? savedWriteRestriction(recording, runId, log.length, budget)
+        : captureOf(recording, address, runId, log),
       tree === undefined,
       budget,
       sharedBudget !== undefined,
@@ -353,11 +364,17 @@ export function prepareUnchangedWrites(
   }
 }
 
-/** Find retained writes after the last recorded change and strictly before the given commit position. */
+/** Find retained writes after the last recorded change and strictly before the given commit position.
+ * Pass {source:'saved'} when the file itself supplied the capture witness.
+ * Live callers supply their own witness independently of the capture note. */
 export function findUnchangedWrites(
   recording: UnchangedWriteRecording,
   key: string,
   beforeIdx?: number,
+  options?: {
+    /** Choose 'saved' when the record came from a file. */
+    readonly source: 'saved';
+  },
 ): UnchangedWriteResult {
-  return prepareUnchangedWrites(recording).read(key, beforeIdx);
+  return prepareUnchangedWrites(recording, undefined, undefined, options).read(key, beforeIdx);
 }

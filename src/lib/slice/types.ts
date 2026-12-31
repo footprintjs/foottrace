@@ -93,6 +93,7 @@ export interface ReadsCoverage {
 
 /**
  * Why a slice could not be produced. Honest absence is a first-class result:
+ * - 'log-gap' means a skipped step prevents a reliable answer.
  * - `'empty-log'`     — there are no commits at all (run never executed, or
  *   snapshot came from elsewhere).
  * - `'never-written'` — no commit in range wrote `key`: none wrote it whole,
@@ -103,12 +104,9 @@ export interface ReadsCoverage {
  *   or a closure — none of which the commit log can see. Same blind spot as
  *   `findLastWriter`.
  *
- * Each member is registered, with the one sentence that says what it means,
- * in `memory/honesty.ts · HONESTY_CODES` (served on `foottrace`); the
- * union declares its members through `RegisteredCode`, so a member the
- * registry does not hold does not compile.
+ * `RegisteredCode` checks these reasons against `memory/honesty.ts · HONESTY_CODES`.
  */
-export type MissingSliceReason = RegisteredCode<'empty-log' | 'never-written'>;
+export type MissingSliceReason = RegisteredCode<'empty-log' | 'never-written' | 'log-gap'>;
 
 /**
  * The result of a variable-first backward slice: "why is `key` what it is?".
@@ -511,7 +509,8 @@ export interface KeyTimeline {
    * {@link ForwardSlice}: `'empty-log'` when nothing executed,
    * `'never-written'` when a log that DOES carry recorded reads has neither
    * a write nor a read of this key (an `'unknown-key'` note then names the
-   * keys it knows).
+   * keys it knows). A skipped step that leaves a link or the key's
+   * existence uncertain gives `'log-gap'`.
    */
   missing?: MissingSliceReason;
   /** Which {@link KeysReadSource} strategy resolved reads (honesty/debug). */
@@ -630,6 +629,7 @@ export interface ElementBirth {
  * Why element provenance could not be produced (mirrors
  * {@link MissingSliceReason} — one honest-absence pattern module-wide):
  * - `'empty-log'`     — no commits at all.
+ * - 'log-gap' means a skipped step could have supplied the list.
  * - `'never-written'` — no commit in range wrote the key (the writer rule:
  *   a row on it, inside it, or around it that changed it).
  * - `'not-an-array'`  — the key WAS written but its folded value is not an
@@ -637,12 +637,9 @@ export interface ElementBirth {
  *   merge that degraded it. Element provenance is an array concept — for
  *   scalar keys the right query is `sliceForKey`.
  *
- * Each member is registered, with the one sentence that says what it means,
- * in `memory/honesty.ts · HONESTY_CODES` (served on `foottrace`); the
- * union declares its members through `RegisteredCode`, so a member the
- * registry does not hold does not compile.
+ * `RegisteredCode` checks these reasons against `memory/honesty.ts · HONESTY_CODES`.
  */
-export type MissingProvenanceReason = RegisteredCode<'empty-log' | 'never-written' | 'not-an-array'>;
+export type MissingProvenanceReason = RegisteredCode<'empty-log' | 'never-written' | 'not-an-array' | 'log-gap'>;
 
 /**
  * Element-level provenance for one array-valued key. Mirrors

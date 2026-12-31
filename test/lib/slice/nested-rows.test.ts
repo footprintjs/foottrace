@@ -373,10 +373,8 @@ describe('WRITER RULE — a write BESIDE a key through a string-valued container
   });
 });
 
-describe('arrayProvenance — an append AROUND the key is a whole-value change, not a tail (counterexample, seed 567362012)', () => {
-  // Bundle 1's `append a` carries a non-array tail, so it REPLACES `a` — and `a␟b` with it. Read as a tail of
-  // `a␟b`, it kept two births for a one-element array, and the next append made three for two.
-  it('births stay aligned with the value', () => {
+describe('arrayProvenance — a change around the key (counterexample, seed 567362012)', () => {
+  it('retains earlier births on a malformed append and credits an actual parent replacement', () => {
     const bundle = (n: number, trace: CommitBundle['trace']): CommitBundle => ({
       idx: n,
       stage: 'S',
@@ -401,7 +399,21 @@ describe('arrayProvenance — an append AROUND the key is a whole-value change, 
     const prov = arrayProvenance(log, ['a', 'b'], { atIdx: 1 });
     expect(commitValueAt(log, 1, key)).toEqual([{ n: 0 }, { n: 0 }]);
     expect(prov.length).toBe(2);
+    expect(prov.basis).toContain('log-gap');
     expect(prov.births?.map((b) => [b.index, b.commitIdx, b.basis])).toEqual([
+      [0, 0, 'whole-value'],
+      [1, 0, 'append-verb'],
+    ]);
+    const valid = [
+      log[0],
+      bundle(1, [
+        { path: 'a', verb: 'set' },
+        { path: key, verb: 'append' },
+      ]),
+    ];
+    const replaced = arrayProvenance(valid, ['a', 'b'], { atIdx: 1 });
+    expect(replaced.length).toBe(2);
+    expect(replaced.births?.map((b) => [b.index, b.commitIdx, b.basis])).toEqual([
       [0, 1, 'whole-value'],
       [1, 1, 'append-verb'],
     ]);

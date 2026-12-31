@@ -42,7 +42,9 @@ export function agree(): void {
   const must = (true_: unknown, what: string) => { if (!true_) throw new Error(`How it works and the record disagree: ${what}`); };
   must(!('sled' in after(night, 2)) && after(night, 3)['sled'] === 'North', 'when the sled was chosen');
   must(after(evening, 2)['town.Mia'] === 'South' && after(evening, 3)['town.Mia'] === '', 'when the town went');
-  must(/read by Load the sled .*\n.*fed \[exact\] 'loaded'/.test(onward(night, 'sled')) && after(night, 4)['loaded'] === 'parcel 4: North', 'where the sled went');
+  const lines = onward(night, 'sled').split('\n');
+  const fed = lines.some((line, i) => line.includes('read by Load the sled ') && lines[i + 1]?.includes("fed [exact] 'loaded'"));
+  must(fed && after(night, 4)['loaded'] === 'parcel 4: North', 'where the sled went');
   must((onward(evening, 'open').match(/^ {2}read by .*$/gm) ?? []).join() === ['  read by list.set-leo (list.set-leo#2) @2', '  read by list.remove-old (list.remove-old#3) @3', '  read by list.send-list (list.send-list#4) @4'].join(), 'who needed the open list');
   must(!/⚠/.test(why(evening, 'town.Mia').text) && !/20[12]\d/.test(JSON.stringify(evening.record)), 'the years are not in the record, and the answer does not mention them');
   must(code.flow.includes(`'${NOT_TAKEN}'`), 'the way that was not taken');

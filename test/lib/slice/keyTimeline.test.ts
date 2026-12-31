@@ -40,8 +40,8 @@ function commit(
     runtimeStageId,
     trace: writes.map((w): TraceEntry => ({ path: w.key, verb: w.verb ?? 'set' })),
     redactedPaths: [],
-    overwrite: Object.fromEntries(writes.map((w) => [w.key, `val-${w.key}`])),
-    updates: {},
+    overwrite: Object.fromEntries(writes.filter((w) => w.verb !== 'merge').map((w) => [w.key, `val-${w.key}`])),
+    updates: Object.fromEntries(writes.filter((w) => w.verb === 'merge').map((w) => [w.key, { field: idx }])),
   };
 }
 

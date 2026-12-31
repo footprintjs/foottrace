@@ -3,6 +3,7 @@ import { rowsUnderRoot } from '../../memory/commitLogUtils.js';
 import { equalWithTextWork } from '../../memory/equality.js';
 import { relation, rootOf } from '../../memory/keyPaths.js';
 import { isDeniedSegment, nativeGet, nativeHas } from '../../memory/pathOps.js';
+import { isMaskRefusal } from '../../memory/replayMasks.js';
 import { LOG_PLACEHOLDER } from '../../memory/placeholders.js';
 import { foldKey } from '../../memory/verbs.js';
 import { pathSegments } from '../../record-paths/codec.js';
@@ -63,7 +64,11 @@ export function readSkippedKeyHistory(
     if (parts.some(isDeniedSegment) || !Number.isSafeInteger(beforeIdx) || beforeIdx < 0)
       return { status: 'unknown', reason: 'invalid-data' };
     const base = log.initialState;
-    if (base === undefined || beforeIdx > log.commitLog.length || (log.gaps[0]?.index ?? beforeIdx) < beforeIdx)
+    // Admission now removes malformed marks before the history walk.
+    // Keep the distinction between damaged evidence and a missing commit.
+    const gap = log.gaps[0];
+    if (gap && gap.index < beforeIdx && isMaskRefusal(gap.reason)) return { status: 'unknown', reason: 'invalid-data' };
+    if (base === undefined || beforeIdx > log.commitLog.length || (gap?.index ?? beforeIdx) < beforeIdx)
       return { status: 'unknown', reason: 'not-collected' };
     const root = parts[0];
     spend(budget, beforeIdx);
