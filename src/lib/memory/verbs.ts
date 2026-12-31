@@ -510,6 +510,12 @@ export interface KeyFold {
  * O(the rows under the key's top-level key), not O(the log).
  */
 export function foldKey(touches: readonly Touch[], segs: string[], options: KeyFold = {}): unknown {
+  return nativeGet(foldKeyState(touches, segs, options), segs);
+}
+
+/** The same fold with its root slot intact. A live set can leave an own
+ * undefined where a delete leaves no slot for a later mask to cover. */
+export function foldKeyState(touches: readonly Touch[], segs: string[], options: KeyFold): Record<string, unknown> {
   const root = segs[0];
   let from = 0;
   if (options.anchored === true) {
@@ -567,5 +573,5 @@ export function foldKey(touches: readonly Touch[], segs: string[], options: KeyF
     if (watched) observe(touch, before, nativeGet(state, segs));
   }
   if (kept !== -1) generations!.keep(kept, keptBefore, nativeGet(state, segs), state);
-  return nativeGet(state, segs);
+  return state;
 }

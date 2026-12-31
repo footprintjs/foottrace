@@ -215,7 +215,12 @@ export class LogModel {
     readonly log: readonly CommitBundle[],
     private readonly reader?: ValueReader,
     // Input to a single read or writer question. Never store a seeded model in MODELS.
-    private readonly initial?: { readonly root: string; readonly value: unknown; readonly saved?: boolean },
+    private readonly initial?: {
+      readonly root: string;
+      readonly value: unknown;
+      readonly present?: boolean;
+      readonly saved?: boolean;
+    },
   ) {
     // The older typed log lookups can also receive a decoded saved record.
     // Keep rejected positions, including gaps in already-admitted logs.
@@ -259,9 +264,9 @@ export class LogModel {
     if (this.initial && this.visible?.key === key) return this.visible.history;
     const initial =
       base && Object.hasOwn(base, root)
-        ? this.copyValue(base[root])
-        : this.initial?.root === root
-        ? this.initial.value
+        ? { value: this.copyValue(base[root]) }
+        : this.initial?.root === root && (this.initial.value !== undefined || this.initial.present)
+        ? this.initial
         : undefined;
     const view = maskedHistory(
       this.log,
