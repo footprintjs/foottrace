@@ -27,7 +27,7 @@
  */
 
 import { readLog } from '../time-travel/bundles.js';
-import { maskRefusal } from './replayMasks.js';
+import { maskPaths, maskRefusal } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import { deepEqual } from './equality.js';
 import {
@@ -93,7 +93,9 @@ function isFrozenLog(log: readonly CommitBundle[]): boolean {
   // frozen less deeply than that could change after a query, so it is never memoised.
   for (const bundle of log) {
     if (!Object.isFrozen(bundle) || !Object.isFrozen(bundle.trace)) return false;
-    if (!Object.isFrozen(bundle.redactedPaths)) return false;
+    // Freezing a Set does not freeze its contents. Mutable array masks are
+    // watched separately so a shallow snapshot can reuse an unchanged index.
+    if (bundle.redactedPaths !== undefined && !Array.isArray(bundle.redactedPaths)) return false;
     if (!Object.isFrozen(bundle.overwrite) || !Object.isFrozen(bundle.updates)) return false;
     if (!bundle.trace.every((row) => Object.isFrozen(row))) return false;
   }
@@ -102,7 +104,7 @@ function isFrozenLog(log: readonly CommitBundle[]): boolean {
 
 /** The read model of `log` — memoised when the log is frozen, fresh otherwise. */
 export function logModel(log: readonly CommitBundle[]): LogModel {
-  const memo = MODELS.get(log);
+  const memo = currentModel(log);
   if (memo !== undefined) return memo;
   const model = new LogModel(log);
   if (isFrozenLog(log)) MODELS.set(log, model);
@@ -111,7 +113,12 @@ export function logModel(log: readonly CommitBundle[]): LogModel {
 
 /** The memoised model of a frozen log (built on first ask), or undefined for a log that is not frozen. */
 export function memoisedModel(log: readonly CommitBundle[]): LogModel | undefined {
-  return MODELS.get(log) ?? (isFrozenLog(log) ? logModel(log) : undefined);
+  return currentModel(log) ?? (isFrozenLog(log) ? logModel(log) : undefined);
+}
+
+function currentModel(log: readonly CommitBundle[]): LogModel | undefined {
+  const model = MODELS.get(log);
+  return model?.masksUnchanged() ? model : undefined;
 }
 
 /** Does the commit hold a non-`delete` row on `key` or inside it? (A `delete` cannot replace a string container.) */
@@ -169,6 +176,15 @@ export class LogModel {
   private readonly masks = new Map<string, number[]>();
   private visible?: { key: string; history: MaskedHistory };
   private readonly gaps: number[] = [];
+  private readonly mutableMasks: { paths: readonly string[]; saved: readonly string[] }[] = [];
+
+  masksUnchanged(): boolean {
+    for (const { paths, saved } of this.mutableMasks) {
+      if (paths.length !== saved.length) return false;
+      for (let i = 0; i < paths.length; i++) if (paths[i] !== saved[i]) return false;
+    }
+    return true;
+  }
   private readonly changesByKey = new Map<string, number[]>();
   private readonly writersByKey = new Map<string, number[]>();
 
@@ -181,7 +197,11 @@ export class LogModel {
     // The older typed log lookups can also receive a decoded saved record.
     // Refuse the same bad mask lists as replay, retaining array positions.
     let admitted: CommitBundle[] | undefined;
+    const watch = !reader && !initial && Object.isFrozen(log);
     for (const [at, bundle] of log.entries()) {
+      const paths = bundle.redactedPaths;
+      if (watch && Array.isArray(paths) && !Object.isFrozen(paths))
+        this.mutableMasks.push({ paths, saved: paths.slice() });
       if (maskRefusal(bundle.redactedPaths) !== undefined) {
         admitted ??= log.slice();
         admitted[at] = readLog([bundle]).log[0];
@@ -189,7 +209,7 @@ export class LogModel {
         continue;
       }
       queryWork.units += bundle.trace.length;
-      for (const path of bundle.redactedPaths ?? []) {
+      for (const path of maskPaths(bundle.redactedPaths)) {
         const root = rootOf(path);
         const positions = this.masks.get(root);
         if (!positions) this.masks.set(root, [at]);

@@ -1,6 +1,7 @@
 import { pathSegments } from '../record-paths/codec.js';
 import { queryWork, relation } from './keyPaths.js';
 import { ownChild } from './pathOps.js';
+import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
 import { applyReplayMasks } from './replayMasks.js';
 import type { CommitBundle } from './types.js';
 import { foldKey, type Touch } from './verbs.js';
@@ -40,6 +41,9 @@ export function maskedHistory(
     lastHidden = -1,
     row = 0,
     mark = 0;
+  // A direct value lookup historically re-serves an already scrubbed
+  // scope marker. Replay and parent comparisons always use the log marker.
+  let legacy = false;
   const parents: number[] = [];
   while (row < rows.length || mark < masks.length) {
     const at = Math.min(rows[row]?.commitIdx ?? Infinity, masks[mark] ?? Infinity);
@@ -53,6 +57,7 @@ export function maskedHistory(
     const before = parent ? child(state, parts) : undefined;
     queryWork.units += row - start + 1;
     if (row > start) {
+      legacy = false;
       const value = foldKey(rows.slice(start, row), [root], { start: state[root], copyValue });
       if (value === undefined) delete state[root];
       else state[root] = value;
@@ -60,10 +65,14 @@ export function maskedHistory(
     if (masks[mark] === at) {
       const impact = applyReplayMasks(state, log[at].redactedPaths, key);
       if (impact) lastMask = at;
-      if (impact === 'hidden') lastHidden = at;
+      if (impact === 'hidden' || impact === 'legacy') {
+        lastHidden = at;
+        legacy = impact === 'legacy';
+      }
       mark++;
     }
     if (parent && !equal(before, child(state, parts))) parents.push(at);
   }
-  return { parents, value: child(state, parts), lastMask, lastHidden };
+  const value = child(state, parts);
+  return { parents, value: legacy && value === LOG_PLACEHOLDER ? LEGACY_SCOPE_MARK : value, lastMask, lastHidden };
 }

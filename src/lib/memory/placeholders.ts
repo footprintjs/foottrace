@@ -40,3 +40,6 @@
  * well, not the scope channel's `SCOPE_PLACEHOLDER` (`memory/redaction.ts`).
  */
 export const LOG_PLACEHOLDER = 'REDACTED';
+
+/** A direct value lookup can encounter a scope placeholder already in the patch. */
+export const LEGACY_SCOPE_MARK = `[${LOG_PLACEHOLDER}]`;

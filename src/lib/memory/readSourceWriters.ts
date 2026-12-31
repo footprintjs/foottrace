@@ -3,6 +3,7 @@ import { putOwn } from '../capture/ownData.js';
 import { isPlainObject } from '../capture/valueKinds.js';
 import { pathSegments } from '../record-paths/codec.js';
 import { isContainer, isDeniedSegment } from './pathOps.js';
+import { maskPaths } from './replayMasks.js';
 import { rootOf } from './keyPaths.js';
 import { LogModel, writerVerdict } from './logModel.js';
 import { type ReadWindow, readSourcesOf } from './readWindow.js';
@@ -31,7 +32,7 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
   // question still needs no value fold or reads of unrelated payloads.
   for (let i = 0; i < window.end; i++) {
     const masks = log[i]?.redactedPaths;
-    if (Array.isArray(masks) && masks.some((p) => typeof p === 'string' && rootOf(p) === root)) {
+    if (maskPaths(masks).some((p) => typeof p === 'string' && rootOf(p) === root)) {
       history = prepare(window.end);
       break;
     }

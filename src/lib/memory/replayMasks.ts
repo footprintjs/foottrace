@@ -3,13 +3,27 @@ import { isPlainObject } from '../capture/valueKinds.js';
 import { DELIM, pathSegments } from '../record-paths/codec.js';
 import { relation, rootOf } from './keyPaths.js';
 import { shallowCopy } from './pathOps.js';
-import { LOG_PLACEHOLDER } from './placeholders.js';
+import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
+
+// Before serialization a TransactionBuffer patch holds a Set. Only that
+// native container and a list can supply paths. A saved JSON object cannot.
+export function maskPaths(paths: readonly string[] | ReadonlySet<string> | undefined): readonly string[] {
+  if (paths instanceof Set) return Array.from(Set.prototype.values.call(paths));
+  return Array.isArray(paths) ? paths : [];
+}
+
+const MASK_FIELD = 'redactedPaths';
+
+export function isMaskRefusal(reason: string): boolean {
+  return reason.startsWith(MASK_FIELD);
+}
 
 export function maskRefusal(paths: unknown): string | undefined {
+  if (paths instanceof Set) paths = maskPaths(paths);
   if (paths !== undefined) {
-    if (!Array.isArray(paths)) return 'redactedPaths is not an array';
+    if (!Array.isArray(paths)) return MASK_FIELD + ' is not an array';
     for (let i = 0; i < paths.length; i++) {
-      if (typeof paths[i] !== 'string') return 'redactedPaths[' + i + '] is not a string';
+      if (typeof paths[i] !== 'string') return MASK_FIELD + '[' + i + '] is not a string';
     }
   }
   return undefined;
@@ -17,17 +31,22 @@ export function maskRefusal(paths: unknown): string | undefined {
 
 // Only own fields participate. Copy the path so an alias elsewhere in the
 // state and any values kept for the previous position remain unchanged.
-function mask(state: Record<string, unknown>, path: string, owned: WeakSet<object>): string {
+function mask(
+  state: Record<string, unknown>,
+  path: string,
+  owned: WeakSet<object>,
+): { hidden: string; legacy?: boolean } {
   const segments = pathSegments(path);
   let parent = state;
   for (let i = 0; i < segments.length; i++) {
     const name = segments[i];
     const slot = Object.getOwnPropertyDescriptor(parent, name);
-    if (!slot) return path;
+    if (!slot) return { hidden: path };
     const value: unknown = slot.value;
     if (i === segments.length - 1 || !isPlainObject(value)) {
       putOwn(parent, name, LOG_PLACEHOLDER);
-      return i === segments.length - 1 ? path : segments.slice(0, i + 1).join(DELIM);
+      const hidden = i === segments.length - 1 ? path : segments.slice(0, i + 1).join(DELIM);
+      return { hidden, legacy: value === LEGACY_SCOPE_MARK };
     }
     if (owned.has(value)) parent = value;
     else {
@@ -37,7 +56,7 @@ function mask(state: Record<string, unknown>, path: string, owned: WeakSet<objec
       parent = child;
     }
   }
-  return path;
+  return { hidden: path };
 }
 
 /** Apply masks after the last row. A path through an array or a scalar
@@ -45,20 +64,22 @@ function mask(state: Record<string, unknown>, path: string, owned: WeakSet<objec
  * ones. When folding a single root, ignore masks on other roots. */
 export function applyReplayMasks(
   state: Record<string, unknown>,
-  paths: readonly string[] | undefined,
+  declared: readonly string[] | undefined,
   query?: string,
-): 'hidden' | 'partial' | undefined {
-  if (!paths?.length) return undefined;
+): 'hidden' | 'legacy' | 'partial' | undefined {
+  const paths = maskPaths(declared);
+  if (!paths.length) return undefined;
   const root = query === undefined ? undefined : rootOf(query);
   const owned = new WeakSet<object>();
-  let affected: 'hidden' | 'partial' | undefined;
+  let affected: 'hidden' | 'legacy' | 'partial' | undefined;
   for (const path of paths) {
     if (root !== undefined && rootOf(path) !== root) continue;
-    const hidden = mask(state, path, owned);
+    const { hidden, legacy } = mask(state, path, owned);
     if (query !== undefined) {
       const match = relation(hidden, query);
       if (match === 'inside') affected ??= 'partial';
-      else if (match !== undefined) affected = 'hidden';
+      else if (match === 'exact' && legacy) affected = 'legacy';
+      else if (match !== undefined && affected !== 'legacy') affected = 'hidden';
     }
   }
   return affected;

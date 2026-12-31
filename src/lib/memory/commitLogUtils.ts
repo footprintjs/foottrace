@@ -13,7 +13,7 @@ import { logModel, memoisedModel, writerVerdict } from './logModel.js';
 import { isContainer, nativeGet } from './pathOps.js';
 import type { ReadSources } from './readWindow.js';
 import { readSourceWriters } from './readSourceWriters.js';
-import { maskRefusal } from './replayMasks.js';
+import { maskPaths, maskRefusal } from './replayMasks.js';
 import { windowOf } from './windowPlacement.js';
 import { DELIM, pathSegments } from '../record-paths/codec.js';
 import type { CommitBundle, CommitPhase } from './types.js';
@@ -401,7 +401,7 @@ function valueByScan(commitLog: CommitBundle[], end: number, key: string): unkno
   const root = rootOf(key);
   for (let c = 0; c <= end; c++) {
     const declared = commitLog[c].redactedPaths;
-    if (maskRefusal(declared) !== undefined || declared?.some((path) => rootOf(path) === root))
+    if (maskRefusal(declared) !== undefined || maskPaths(declared).some((path) => rootOf(path) === root))
       return logModel(commitLog).valueAt(key, end);
     const trace = commitLog[c].trace;
     queryWork.units += trace.length;

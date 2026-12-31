@@ -421,6 +421,10 @@ result. Object siblings stay separate. Missing fields stay absent.
 `stateAt().redactedPaths` preserves the producer's path list. Invalid lists
 make the commit a gap. Use `stateAt().skipped` to check data quality.
 
+For compatibility, a direct `commitValueAt` or `commitValueAtWithBasis` lookup
+can still return an existing `'[REDACTED]'` scope marker. Replay and parent
+comparisons use the canonical `'REDACTED'` marker in either case.
+
 A mask on its own contributes no writer. A parent write counts only if
 the visible child changed across the entire commit. When there is a
 possible writer or a gap, the optional `redacted` warning can accompany

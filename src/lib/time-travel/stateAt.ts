@@ -10,7 +10,7 @@
  */
 
 import { deepFreeze, freezeReplayState } from '../capture/freeze.js';
-import { applyReplayMasks } from '../memory/replayMasks.js';
+import { applyReplayMasks, maskPaths } from '../memory/replayMasks.js';
 import type { CommitBundle, MemoryPatch } from '../memory/types.js';
 import { applySmartMergeInto } from '../memory/utils.js';
 import { readLog } from './bundles.js';
@@ -94,7 +94,7 @@ function applyLeg(
   for (let i = from + 1; i <= end; i++) {
     const bundle = leg.log[i];
     if (!bundle) continue;
-    for (const path of bundle.redactedPaths ?? []) redactedPaths.add(path);
+    for (const path of maskPaths(bundle.redactedPaths)) redactedPaths.add(path);
     applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, bundle.trace);
     applyReplayMasks(out, bundle.redactedPaths);
   }

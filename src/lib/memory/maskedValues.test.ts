@@ -4,6 +4,7 @@ import {
   commitValueAt,
   commitValueAtWithBasis,
   findLastWriter,
+  findReadSources,
   findLastWriterWithBasis,
 } from '../../index.js';
 import type { CommitBundle } from './types.js';
@@ -70,4 +71,30 @@ describe.each([false, true])('masked value readers on a frozen log = %s', (froze
       expect(commitValueAt(log, 2, key)).toBe(7);
     },
   );
+});
+
+it('honours a live patch’s native mask set without accepting a malformed saved object', () => {
+  const paths = new Set([first]);
+  const live = { ...step(0), redactedPaths: paths } as unknown as CommitBundle;
+  const log = [live, step(1)];
+  expect(stateAt({ commitLog: log }, 0)).toMatchObject({ state: { items: 'REDACTED' }, redactedPaths: [first] });
+  expect(commitValueAt(log, 0, key)).toBeUndefined();
+  expect(findReadSources(log, 1, key)).toEqual({
+    before: -1,
+    during: [],
+    initialStatePresence: 'unknown',
+    absenceReason: 'redacted',
+  });
+  Object.freeze(paths);
+  paths.clear();
+  expect(commitValueAt(log, 0, key)).toBe(2);
+  expect(stateAt({ commitLog: JSON.parse(JSON.stringify(log)) }, 0).skipped?.[0]?.index).toBe(0);
+});
+
+it('keeps a legacy placeholder for direct value lookups but compares canonical replay values', () => {
+  const log = [step(0, ['items'], '[REDACTED]'), step(1, ['items'], 'private')];
+  expect(stateAt({ commitLog: log }, 0).state.items).toBe('REDACTED');
+  expect(commitValueAt(log, 0, 'items')).toBe('[REDACTED]');
+  expect(commitValueAtWithBasis(log, 0, 'items').value).toBe('[REDACTED]');
+  expect(commitValueAt(log, 1, 'items')).toBe('REDACTED');
 });
