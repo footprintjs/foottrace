@@ -171,7 +171,13 @@ function invalidPayload(bundle: CommitBundle): string | undefined {
     const parts = pathSegments(row.path);
     for (const name of parts) {
       const object = current !== null && typeof current === 'object';
-      const field = object ? Object.getOwnPropertyDescriptor(current, name) : undefined;
+      // In JSON an array has only indexed items. Its intrinsic length also has an
+      // own descriptor in JS, but supplies no operand. Keep real live data slots
+      // until serialization, which drops any extra named fields on an array.
+      const field =
+        object && !(name === 'length' && Array.isArray(current))
+          ? Object.getOwnPropertyDescriptor(current, name)
+          : undefined;
       // A structured clone may drop custom fields on native JS containers.
       if (
         !field &&

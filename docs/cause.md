@@ -423,6 +423,22 @@ Inspect `stateAt().skipped` for the affected positions. Check the
 write can restore certainty. A later append can identify a writer while
 the earlier contents remain uncertain.
 
+When the record includes a starting state, pass it to the writer lookup.
+For example, `findLastWriter(log, "ok", undefined, { initialState })` searches
+the whole log. Replace `undefined` with a position to search only earlier
+steps. `findLastWriterWithBasis` takes the same arguments and explains gaps.
+Without the fourth argument, both helpers still use the log alone.
+
+For a starting state of `{"a":[]}`, a step that writes both `a.note` and
+`ok` is invalid because a list accepts only item indices. Neither write
+gets credit. With `{"a":{}}`, the same step can write both fields.
+Starting values also show whether replacing a parent changed a child.
+They never count as a step that wrote it.
+
+The same list rule applies to the stored values in `overwrite` and
+`updates`. For the path `["a","length"]`, `{"a":[]}` has no such value.
+An object like `{"a":{"length":0}}` supplies a real value.
+
 JSON preserves an explicit `null` and an explicit `delete` operation.
 A live JavaScript field holding `undefined` can disappear in JSON.
 Use an explicit `delete` when saving a removal.

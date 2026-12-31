@@ -182,7 +182,7 @@ export class LogModel {
   /** A trace index can describe a value-free projection (e.g. provenance).
    * Only replay and value queries require stored operands. Reuse the index
    * on a complete log and build a filtered view only when it has a gap. */
-  forReplay(base?: Readonly<Record<string, unknown>>): LogModel {
+  forReplay(base?: Readonly<Record<string, unknown>>, seedData?: Parameters<typeof listGaps>[2]): LogModel {
     if (!base && this.replay) return this.replay;
     let admitted: CommitBundle[] | undefined;
     for (const [at, bundle] of this.log.entries()) {
@@ -191,7 +191,7 @@ export class LogModel {
         admitted[at] = GAP_BUNDLE;
       }
     }
-    for (const at of listGaps(admitted ?? this.log, base)) {
+    for (const at of listGaps(admitted ?? this.log, base, seedData)) {
       admitted ??= this.log.slice();
       admitted[at] = GAP_BUNDLE;
     }
@@ -214,7 +214,7 @@ export class LogModel {
   constructor(
     readonly log: readonly CommitBundle[],
     private readonly reader?: ValueReader,
-    // Input to a single read-source question. Never store a seeded model in MODELS.
+    // Input to a single read or writer question. Never store a seeded model in MODELS.
     private readonly initial?: { readonly root: string; readonly value: unknown },
   ) {
     // The older typed log lookups can also receive a decoded saved record.

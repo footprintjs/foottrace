@@ -82,7 +82,7 @@ export function readSourceWriters(
 // the fold data descriptors only. Ordinary object ancestors need just the
 // selected branch. Arrays need all members because a union can move a slot.
 // Iteration and shared copies preserve aliases without following cycles.
-function initialData(root: unknown, key: string): unknown {
+export function initialData(root: unknown, key: string): unknown {
   const parts = pathSegments(key);
   const seen = new WeakMap<object, object>();
   const pending: { source: object; target: Record<string, unknown>; depth: number }[] = [];

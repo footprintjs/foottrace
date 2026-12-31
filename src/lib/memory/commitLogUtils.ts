@@ -10,10 +10,10 @@ import { isPlainObject } from '../capture/valueKinds.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
 import { queryWork, relation, rootOf, writesOnlyInside } from './keyPaths.js';
-import { logModel, memoisedModel, writerVerdict } from './logModel.js';
-import { isContainer, nativeGet } from './pathOps.js';
+import { LogModel, logModel, memoisedModel, writerVerdict } from './logModel.js';
+import { isContainer, isDeniedSegment, nativeGet } from './pathOps.js';
 import type { ReadSources } from './readWindow.js';
-import { readSourceWriters } from './readSourceWriters.js';
+import { initialData, readSourceWriters } from './readSourceWriters.js';
 import { isQueryGap, isTraceGap } from '../time-travel/bundles.js';
 import { maskPaths } from './replayMasks.js';
 import { windowOf } from './windowPlacement.js';
@@ -64,10 +64,33 @@ export function findCommits(commitLog: CommitBundle[], stageId: string): CommitB
  * @param key The name of the value. For one inside another value: `normaliseStateKey(['book', 'Mia'])`, from `foottrace/paths`.
  *   A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
  * @param beforeIdx Looks only before this entry of the record. Without it, at all of them.
+ * @param options Supply the starting state to validate list edits and compare children across parent writes.
+ * The starting state itself never counts as a writer.
  */
-export function findLastWriter(commitLog: CommitBundle[], key: string, beforeIdx?: number): CommitBundle | undefined {
-  const at = lastWriterPosition(commitLog, key, beforeIdx, true);
-  return at >= 0 ? commitLog[at] : undefined;
+export function findLastWriter(
+  commitLog: CommitBundle[],
+  key: string,
+  beforeIdx?: number,
+  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+): CommitBundle | undefined {
+  return writerLookup(commitLog, key, beforeIdx, options).writer;
+}
+
+// A seed belongs to one exclusive prefix. Never store it on a shared log index.
+// Admission needs every affected root, while the writer comparison needs only the selected one.
+function writerLookup(log: CommitBundle[], key: string, before: number | undefined, options: unknown) {
+  const initial = options ? initialRead(options, key) : undefined;
+  if (!initial || !initial.base) {
+    const at = lastWriterPosition(log, key, before, true);
+    return { writer: at >= 0 ? log[at] : undefined };
+  }
+  const end = Math.max(0, Math.min(before ?? log.length, log.length));
+  const root = rootOf(key);
+  const value = isDeniedSegment(root) ? undefined : initialData(initial.root, key);
+  const prefix = end === log.length ? log : log.slice(0, end);
+  const model = new LogModel(prefix, undefined, { root, value }).forReplay(initial.base, initialData);
+  const at = model.lastWriterBefore(key, end);
+  return { writer: at >= 0 ? log[at] : undefined, model };
 }
 
 export interface WindowedReadSources extends ReadSources {
@@ -102,7 +125,7 @@ function initialRead(options: unknown, key: string): InitialRead {
       if (!isContainer(current)) return { presence: 'absent', root, base: seed };
       const slot = Object.getOwnPropertyDescriptor(current, segment);
       if (!slot) return { presence: Reflect.has(current, segment) ? 'unknown' : 'absent', root, base: seed };
-      if (!Object.hasOwn(slot, 'value')) return { ...unknown, root };
+      if (!Object.hasOwn(slot, 'value')) return { ...unknown, root, base: seed };
       current = slot.value;
       if (index === 0) root = current;
     }
@@ -400,15 +423,20 @@ export interface WriterWithBasis {
 }
 
 /**
- * {@link findLastWriter}, with the code that says why: `writer` is `findLastWriter(commitLog, key, beforeIdx)`;
+ * {@link findLastWriter}, with the code that says why: `writer` is `findLastWriter(commitLog, key, beforeIdx, options)`;
  * A missing writer after a gap gets `'log-gap'` until a later writer is known.
  * `basis` is `['never-written']` when the record proves absence and `['nested-rows']` when that commit wrote the key
  * only through rows inside it.
  */
-export function findLastWriterWithBasis(commitLog: CommitBundle[], key: string, beforeIdx?: number): WriterWithBasis {
-  const writer = findLastWriter(commitLog, key, beforeIdx);
+export function findLastWriterWithBasis(
+  commitLog: CommitBundle[],
+  key: string,
+  beforeIdx?: number,
+  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+): WriterWithBasis {
+  const { writer, model: seeded } = writerLookup(commitLog, key, beforeIdx, options);
   if (writer === undefined) {
-    const model = logModel(commitLog).forReplay();
+    const model = seeded ?? logModel(commitLog).forReplay();
     const before = beforeIdx ?? commitLog.length;
     const basis: WriterBasis[] = [];
     if (model.lastGapBefore(before) >= 0) basis.push('log-gap');
