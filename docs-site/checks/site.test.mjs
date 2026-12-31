@@ -19,6 +19,7 @@ for (const [what, page, file, change, says] of [
   ['the towns were removed by a person', 'src/snow/story.ts', 'evening.json', (run) => { run.who['list.remove-old#3'] = 'user'; }, /an AI agent had emptied it/],
   ['the last step of the night has another name', 'src/snow/story.ts', 'night.json', (run) => { run.record.commitLog[4].stage = 'Wait'; }, /the names of the stages/],
   ['the sled did not need the decision', 'src/snow/story.ts', 'night.json', (run) => { delete run.controlDeps['no-town#3']; }, /the steps on the way back/],
+  ['loading no longer read the sled', 'src/how/shown.ts', 'night.json', (run) => { delete run.reads['load#4']; }, /where the sled went/],
   ['the sled went South', 'src/how/shown.ts', 'night.json', (run) => { run.record.commitLog[3].overwrite.sled = 'South'; }, /when the sled was chosen/],
   ['the person wrote the town of Ada', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog: [, , leo] } }) => { leo.overwrite = { 'town.Ada': 'East' }; leo.trace[0].path = 'town.Ada'; }, /what each step of the evening wrote/],
   ['nothing was written when the list was sent', 'src/snow/story.ts', 'evening.json', ({ record: { commitLog } }) => { Object.assign(commitLog[4], { overwrite: {}, trace: [] }); }, /what each step of the evening wrote/],
