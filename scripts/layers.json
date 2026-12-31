@@ -51,6 +51,7 @@
   "src/lib/memory/readSourceWriters.ts": 3,
   "src/lib/memory/readMasked.ts": 3,
   "src/lib/memory/replayMasks.ts": 1,
+  "src/lib/memory/clearEvidence.ts": 1,
   "src/lib/memory/savedWriteRestriction.ts": 1,
   "src/lib/memory/readWindow.ts": 0,
   "src/lib/memory/windowPlacement.ts": 0,

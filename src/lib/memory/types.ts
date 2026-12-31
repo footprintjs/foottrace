@@ -20,6 +20,8 @@ export interface MemoryPatch {
 
 /** A single entry in the chronological operation trace. */
 export interface TraceEntry {
+  /** A set whose final own value was undefined before JSON encoding. Absent for delete and null. */
+  cleared?: true;
   /** Canonical path string (segments joined by DELIM). */
   path: string;
   /**

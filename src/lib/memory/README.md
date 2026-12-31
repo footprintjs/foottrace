@@ -15,6 +15,13 @@ This directory owns the record, not the engine that produces it. It was extracte
 
 Dependency ranks are explicit in `scripts/layers.json`. The checker rejects unranked source, upward runtime edges, cycles, external imports and unresolved or opaque imports. This package loads no engine, scope, runner, provider or Node API.
 
+## Saving a clear
+
+[`clearEvidence.ts`](clearEvidence.ts) marks a recorded set of an own
+undefined value before the log is frozen. Replay validates the mark and
+restores the field without editing the saved file. An unmarked missing
+operand remains a gap. See [the round trip tests](clearEvidence.test.ts).
+
 ## Derived writes
 
 `derivation.ts` checks the small numeric rule shape and copies its own data
