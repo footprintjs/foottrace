@@ -104,10 +104,7 @@ export interface ReadsCoverage {
  *   or a closure — none of which the commit log can see. Same blind spot as
  *   `findLastWriter`.
  *
- * Each member is registered, with the one sentence that says what it means,
- * in `memory/honesty.ts · HONESTY_CODES` (served on `foottrace`); the
- * union declares its members through `RegisteredCode`, so a member the
- * registry does not hold does not compile.
+ * `RegisteredCode` checks these reasons against `memory/honesty.ts · HONESTY_CODES`.
  */
 export type MissingSliceReason = RegisteredCode<'empty-log' | 'never-written' | 'log-gap'>;
 
@@ -512,7 +509,8 @@ export interface KeyTimeline {
    * {@link ForwardSlice}: `'empty-log'` when nothing executed,
    * `'never-written'` when a log that DOES carry recorded reads has neither
    * a write nor a read of this key (an `'unknown-key'` note then names the
-   * keys it knows).
+   * keys it knows). A skipped step that leaves a link or the key's
+   * existence uncertain gives `'log-gap'`.
    */
   missing?: MissingSliceReason;
   /** Which {@link KeysReadSource} strategy resolved reads (honesty/debug). */
@@ -639,10 +637,7 @@ export interface ElementBirth {
  *   merge that degraded it. Element provenance is an array concept — for
  *   scalar keys the right query is `sliceForKey`.
  *
- * Each member is registered, with the one sentence that says what it means,
- * in `memory/honesty.ts · HONESTY_CODES` (served on `foottrace`); the
- * union declares its members through `RegisteredCode`, so a member the
- * registry does not hold does not compile.
+ * `RegisteredCode` checks these reasons against `memory/honesty.ts · HONESTY_CODES`.
  */
 export type MissingProvenanceReason = RegisteredCode<'empty-log' | 'never-written' | 'not-an-array' | 'log-gap'>;
 

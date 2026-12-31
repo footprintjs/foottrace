@@ -474,6 +474,12 @@ uncertain. A list with readable earlier items still reports their
 origins with a `log-gap` warning. A hole has no origin, whereas an
 explicit null is a recorded item.
 
+A timeline reports the same gap if it cannot place a read, a fold or a
+pinned view. Limit the timeline to the readable prefix with `before` to
+inspect earlier steps. A read pinned before the gap keeps its source.
+In live logs, masking one field leaves character lookups on a visible
+sibling intact. A hidden string never supplies characters.
+
 ### Portable list writes and parent merges
 
 For a list, use decimal indices such as `0` or `12`. A field like `01`,

@@ -1,3 +1,4 @@
+import { LOG_PLACEHOLDER } from './placeholders.js';
 import { describe, expect, it } from 'vitest';
 import {
   formatSlice,
@@ -208,5 +209,72 @@ describe('portable list writes', () => {
     const stored = readStoredRecord(sink.entries).log(address)!;
     expect(stored.gaps.map((g) => g.index)).toEqual([0]);
     expect(stateAt(stored.source(), 0).skipped?.map((g) => g.index)).toEqual([0]);
+  });
+});
+
+describe('live paths beside a mask', () => {
+  const saved = { source: 'saved' } as const;
+  const k = 'a\u001fs\u001f0';
+  const hide = 'a\u001fhidden';
+  const visible = (s = 'ab') => step(0, [set('a')], { a: { s, hidden: 7 } });
+  for (const masks of [[], [hide]]) {
+    it('preserves character attribution with ' + masks.length + ' masks', () => {
+      const log = [{ ...visible(), redactedPaths: masks }, step(1, [], {})];
+      expect(findLastWriter(log, k, 1)).toBe(log[0]);
+      expect(findReadSources(log, 1, k).before).toBe(0);
+      expect(commitValueAt(log, 0, k)).toBe('a');
+      expect(commitValueAtWithBasis(log, 0, k).value).toBe('a');
+      expect(findLastWriter(log, k, 1, saved)).toBeUndefined();
+      expect(findReadSources(log, 1, k, saved).before).toBe(-1);
+    });
+  }
+  it('distinguishes a hidden character from a visible literal and a replacement', () => {
+    const hidden = { ...visible(), redactedPaths: ['a\u001fs'] };
+    const log = [hidden, step(1, [set('a')], { a: { s: LOG_PLACEHOLDER } }), step(2, [], {})];
+    expect(commitValueAt(log, 0, k)).toBeUndefined();
+    expect(findLastWriter(log, k, 1)).toBeUndefined();
+    expect(commitValueAt(log, 1, k)).toBe(LOG_PLACEHOLDER[0]);
+    expect(findReadSources(log, 2, k).before).toBe(1);
+    expect(findReadSources(log, 2, k, saved).before).toBe(-1);
+    const merge = (s: string) => step(1, [{ path: 'a', verb: 'merge' }], {}, { a: { s } });
+    const other = step(1, [{ path: 'a', verb: 'merge' }], {}, { a: { other: 1 } });
+    expect(commitValueAt([hidden, other], 1, k)).toBeUndefined();
+    expect(commitValueAt([hidden, merge('ab')], 1, k)).toBe('a');
+    expect(commitValueAt([hidden, merge(LOG_PLACEHOLDER)], 1, k)).toBe(LOG_PLACEHOLDER[0]);
+    const sibling = [{ ...visible(LOG_PLACEHOLDER), redactedPaths: [hide] }];
+    expect(commitValueAt(sibling, 0, k)).toBe(LOG_PLACEHOLDER[0]);
+  });
+});
+
+describe('timeline attribution across a skipped step', () => {
+  const first = step(0, [set('x')], { x: 1 });
+  const gap = step(1, [set('x')], {});
+  const read = step(2, [], {});
+  const lookup = (id: string) => (id === 's#2' ? ['x'] : []);
+  it('withholds an uncertain link and keeps the clean prefix and complete replacement', () => {
+    const log = [first, gap, read];
+    expect(keyTimeline(log, 'x', lookup).missing).toBe('log-gap');
+    expect(keyTimeline(log, 'x', lookup, { before: 1 }).moments).toHaveLength(1);
+    expect(keyTimeline([first, step(1, [set('x')], { x: 2 }), read], 'x', lookup).moments?.at(-1)).toMatchObject({
+      fromWriteIdx: 1,
+    });
+    expect(
+      keyTimeline([first, gap, step(2, [set('x')], { x: 3 }), step(3, [], {})], 'x', (id) =>
+        id === 's#3' ? ['x'] : [],
+      ).moments?.at(-1),
+    ).toMatchObject({ fromWriteIdx: 2 });
+  });
+  it('checks the cut of the read even when the reader committed later', () => {
+    const early = { ...read, beganAt: 1 };
+    expect(keyTimeline([first, gap, early], 'x', lookup).moments?.at(-1)).toMatchObject({ fromWriteIdx: 0 });
+  });
+  it('can still place a view pinned before the gap', () => {
+    const view = { ...step(2, [{ ...set('x'), builtOnView: true }], { x: 3 }), viewAt: 1 };
+    expect(keyTimeline([first, gap, view], 'x', reads).missing).toBeUndefined();
+  });
+  it('also withholds uncertain fold and view links', () => {
+    const view = step(2, [{ ...set('x'), builtOnView: true }], { x: 3 });
+    const fold = step(2, [{ path: 'x', verb: 'merge' }], {}, { x: { y: 2 } });
+    for (const edit of [view, fold]) expect(keyTimeline([first, gap, edit], 'x', reads).missing).toBe('log-gap');
   });
 });

@@ -262,6 +262,30 @@ describe('READS — a read on, inside or around K is a read of K', () => {
             .filter(
               (c) => !gaps.has(c) && (map[log[c].runtimeStageId] ?? []).some((r) => relation(r, key) !== undefined),
             );
+          // These logs have no view stamps. Walk forward independently of
+          // the timeline index. A read or a partial write needs a source.
+          // A full replacement restores certainty for subsequent links.
+          let unknown = false;
+          let brokenLink = false;
+          for (let i = 0; i < log.length; i++) {
+            if (gaps.has(i)) {
+              unknown = true;
+              continue;
+            }
+            if (unknown && reads.includes(i)) brokenLink = true;
+            if (!writes.includes(i)) continue;
+            const replaces = log[i].trace.some(
+              (row) =>
+                (row.verb === 'set' || row.verb === 'delete') && (row.path === key || key.startsWith(row.path + DELIM)),
+            );
+            if (unknown && !replaces) brokenLink = true;
+            unknown = false;
+          }
+          if (brokenLink) {
+            expect(timeline.missing).toBe('log-gap');
+            expect(timeline.moments).toBeUndefined();
+            return;
+          }
           if (timeline.missing !== undefined) {
             expect([writes, reads]).toEqual([[], []]);
             return;

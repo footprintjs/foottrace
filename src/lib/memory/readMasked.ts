@@ -1,10 +1,10 @@
 import { pathSegments } from '../record-paths/codec.js';
 import { queryWork, relation } from './keyPaths.js';
-import { isArrayIndexKey, ownChild } from './pathOps.js';
+import { isArrayIndexKey, nativeGet, ownChild } from './pathOps.js';
 import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
 import { applyReplayMasks } from './replayMasks.js';
 import type { CommitBundle } from './types.js';
-import { foldKey, type Touch } from './verbs.js';
+import { foldKey, isTotal, type Touch } from './verbs.js';
 
 export interface MaskedHistory {
   readonly parents: number[];
@@ -13,13 +13,30 @@ export interface MaskedHistory {
   readonly lastHidden: number;
 }
 
-// The placeholder is a scalar, never a list of addressable characters.
-function child(state: unknown, parts: readonly string[], saved: boolean): unknown {
+// A live string has characters. A masked ancestor is opaque, even on a live log.
+function child(state: unknown, parts: readonly string[], saved: boolean, hidden: boolean): unknown {
   for (const part of parts) {
     if (saved && Array.isArray(state) && !isArrayIndexKey(part)) return undefined;
-    state = ownChild(state, part);
+    if (!saved && typeof state === 'string') {
+      if (hidden && state === LOG_PLACEHOLDER) return undefined;
+      state = nativeGet(state, [part]);
+    } else state = ownChild(state, part);
   }
   return state;
+}
+
+// An unrelated merge keeps the old mask. A merge that supplies the
+// marker as data owns that string just like a set does.
+function replacesMarker(row: Touch, key: string, parts: readonly string[]): boolean {
+  if (relation(row.path, key) !== 'around') return false;
+  if (isTotal(row.verb)) return true;
+  if (row.verb !== 'merge') return false;
+  let delta: unknown = row.bundle.updates;
+  for (let i = 0; i < parts.length - 1; i++) {
+    delta = ownChild(delta, parts[i]);
+    if (delta === LOG_PLACEHOLDER) return true;
+  }
+  return false;
 }
 
 /** Merge the ordered write and mask positions for just this root.
@@ -48,6 +65,7 @@ export function maskedHistory(
   // A direct value lookup historically re-serves an already scrubbed
   // scope marker. Replay and parent comparisons always use the log marker.
   let legacy = false;
+  let hidden = false;
   const parents: number[] = [];
   while (row < rows.length || mark < masks.length) {
     const at = Math.min(rows[row]?.commitIdx ?? Infinity, masks[mark] ?? Infinity);
@@ -60,7 +78,11 @@ export function maskedHistory(
       if (match !== undefined) legacy = false;
       row++;
     }
-    const before = parent ? child(state, parts, saved) : undefined;
+    const before = parent ? child(state, parts, saved, hidden) : undefined;
+    // A complete replacement can contain the literal marker as ordinary data.
+    for (let i = start; hidden && i < row; i++) {
+      if (replacesMarker(rows[i], key, parts)) hidden = false;
+    }
     queryWork.units += row - start + 1;
     if (row > start) {
       const value = foldKey(rows.slice(start, row), [root], { start: state[root], copyValue });
@@ -71,13 +93,14 @@ export function maskedHistory(
       const impact = applyReplayMasks(state, log[at].redactedPaths, key);
       if (impact) lastMask = at;
       if (impact === 'hidden' || impact === 'legacy') {
+        hidden = true;
         lastHidden = at;
         legacy = impact === 'legacy';
       }
       mark++;
     }
-    if (parent && !equal(before, child(state, parts, saved))) parents.push(at);
+    if (parent && !equal(before, child(state, parts, saved, hidden))) parents.push(at);
   }
-  const value = child(state, parts, saved);
+  const value = child(state, parts, saved, hidden);
   return { parents, value: legacy && value === LOG_PLACEHOLDER ? LEGACY_SCOPE_MARK : value, lastMask, lastHidden };
 }
