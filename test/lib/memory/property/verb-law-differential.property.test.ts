@@ -63,6 +63,7 @@ import { nativeDelete, nativeGet, nativeSet, own, ownedRootOf, ownSpine } from '
 import { DELIM } from '../../../../src/lib/record-paths/codec';
 import type { CommitBundle, MemoryPatch, TraceEntry } from '../../../../src/lib/memory/types';
 import { applySmartMerge, applySmartMergeInto, dryFold, nextGeneration } from '../../../../src/lib/memory/utils';
+import { stateAt } from '../../../../src/lib/time-travel/stateAt';
 import { readLog } from '../../../../src/lib/time-travel/bundles';
 import { UnknownVerbError } from '../../../../src/lib/memory/verbs';
 import { arrayProvenance } from '../../../../src/lib/slice/elementProvenance';
@@ -457,7 +458,16 @@ function replayOracle(log: CommitBundle[], key: string, end: number): unknown {
   const top = key.split(DELIM)[0];
   const state: Record<string, unknown> = {};
   for (let c = 0; c <= Math.min(end, log.length - 1); c++) {
-    const rows = log[c].trace.filter((t) => underTop(t.path, top));
+    // docs/cause.md: a later total write of a strict parent in this commit
+    // covers the child operand. Determine that independently of the reader.
+    // Preserve the original trace for the writer checks and live controls.
+    const rows = log[c].trace.filter((t, i, trace) => {
+      if (!underTop(t.path, top)) return false;
+      if (t.verb !== 'set' && t.verb !== 'append') return true;
+      return !trace
+        .slice(i + 1)
+        .some((later) => (later.verb === 'set' || later.verb === 'delete') && t.path.startsWith(later.path + DELIM));
+    });
     if (rows.length > 0)
       oldReplayRows(state, structuredClone(log[c].updates), structuredClone(log[c].overwrite), rows, true);
   }
@@ -485,6 +495,35 @@ function relatedRows(log: CommitBundle[], key: string, end: number): number {
 }
 
 describe('READER 1 — commitValueAt', () => {
+  // Seed 209357734, shrunk to a child set followed by a parent delete.
+  it.each(['set', 'append'] as const)(
+    'distinguishes %s covered by a parent deletion from a surviving child',
+    (verb) => {
+      const child = { verb, path: ['a', 'b', 'a'].join(DELIM), payload: [1] };
+      const parent = { verb: 'delete' as const, path: ['a', 'b'].join(DELIM), payload: undefined };
+      const edit = bundleOf([child, parent]);
+      // The historic live switch creates the parent even without the lost child operand.
+      const live = oldReplayRows({}, edit.updates, edit.overwrite, edit.trace, true);
+      expect(live).toStrictEqual({ a: {} });
+      const saved: CommitBundle = JSON.parse(JSON.stringify(edit));
+      const replay = stateAt({ commitLog: [saved] }, 0);
+      expect(replay.state).toStrictEqual({});
+      expect(replay.skipped).toBeUndefined();
+      expect(commitValueAt([saved], 0, 'a')).toBeUndefined();
+      expect(replayOracle([saved], 'a', 0)).toBeUndefined();
+
+      const split = [bundleOf([child]), bundleOf([parent], 1)];
+      expect(stateAt({ commitLog: split }, 1).state).toStrictEqual({ a: {} });
+      expect(replayOracle(split, 'a', 1)).toStrictEqual({});
+      expect(commitValueAt(split, 1, 'a')).toStrictEqual({});
+
+      const other = { ...parent, path: ['a', 'c'].join(DELIM) };
+      const visible = bundleOf([child, other]);
+      expect(replayOracle([visible], 'a', 0)).toStrictEqual({ b: { a: [1] } });
+      expect(commitValueAt([visible], 0, 'a')).toStrictEqual({ b: { a: [1] } });
+    },
+  );
+
   it('equals the per-key slice of the replay on every log, and the old switch on every exact-row log outside class D', () => {
     fc.assert(
       fc.property(keyedLogArb, ({ log, key, idx }) => {
