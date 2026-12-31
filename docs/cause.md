@@ -441,6 +441,27 @@ uncertain. A list with readable earlier items still reports their
 origins with a `log-gap` warning. A hole has no origin, whereas an
 explicit null is a recorded item.
 
+### Portable list writes and parent merges
+
+For a list, use decimal indices such as `0` or `12`. A field like `01`,
+`length` or `note` belongs on an object. A live JavaScript array can
+carry named fields that JSON cannot preserve. A saved list edit through
+such a field causes a gap, even for a deletion or an intermediate segment.
+
+An append must carry a list in `overwrite`, including for an empty tail.
+To replace the value with a scalar, use a set. A declared mask covering
+the append path can carry a redacted placeholder. An unrelated mask
+does not excuse a missing or malformed tail.
+
+Multiple merges in one step share a final `updates` tree. If an earlier
+child delta is missing, a later merge at a strict ancestor can explain
+its absence. For example, merging into `c.y` and then merging `[1]` into
+`c` leaves no named `y` slot. Keep the recorded child write as evidence
+and apply the surviving merge. A scalar, null or empty list can also
+replace the child. An omitted object field or an index inside a nonempty
+list union might survive, so the missing value leaves a gap. Check
+`stateAt().skipped` before depending on the other writes in that step.
+
 ### Migration for masked records
 
 Replay now applies the declared masks after each commit, even if the

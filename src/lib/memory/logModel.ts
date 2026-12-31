@@ -26,7 +26,7 @@
  * is not frozen (hand-built, parsed from JSON) gets a fresh model per question.
  */
 
-import { replayRows, sparseGaps } from '../time-travel/replayRows.js';
+import { replayRows, listGaps } from '../time-travel/replayRows.js';
 import { GAP_BUNDLE, isQueryGap, isTraceGap } from '../time-travel/bundles.js';
 import { maskPaths } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
@@ -191,7 +191,7 @@ export class LogModel {
         admitted[at] = GAP_BUNDLE;
       }
     }
-    for (const at of sparseGaps(admitted ?? this.log, base)) {
+    for (const at of listGaps(admitted ?? this.log, base)) {
       admitted ??= this.log.slice();
       admitted[at] = GAP_BUNDLE;
     }
@@ -294,7 +294,7 @@ export class LogModel {
     let refusedAt = Number.POSITIVE_INFINITY;
     if (node !== undefined) {
       for (const c of subtreePositions(node)) {
-        const trace = replayRows(this.log[c].trace);
+        const trace = replayRows(this.log[c]);
         queryWork.units += trace.length;
         for (let row = 0; row < trace.length && refused === undefined; row++) {
           const { path, verb } = trace[row];
@@ -526,7 +526,7 @@ export class LogModel {
       ) {
         const rows: Touch[] = [];
         for (const c of between(subtreePositions(node), beforeFirst, idx + 1)) {
-          const trace = replayRows(this.log[c].trace);
+          const trace = replayRows(this.log[c]);
           for (let row = 0; row < trace.length; row++) {
             const r = relation(trace[row].path, key);
             if (r === 'exact' || r === 'inside') {

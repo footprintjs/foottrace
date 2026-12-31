@@ -134,7 +134,7 @@ function applyLeg(
     const bundle = leg.log[i];
     if (!bundle) continue;
     for (const path of maskPaths(bundle.redactedPaths)) redactedPaths.add(path);
-    applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, replayRows(bundle.trace));
+    applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, replayRows(bundle));
     applyReplayMasks(out, bundle.redactedPaths);
   }
   return skipped;

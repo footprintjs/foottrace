@@ -18,10 +18,10 @@
 
 import { isPlainObject } from '../capture/valueKinds.js';
 import { DELIM, pathSegments } from '../record-paths/codec.js';
-import { maskRefusal } from '../memory/replayMasks.js';
+import { maskPaths, maskRefusal } from '../memory/replayMasks.js';
 import type { CommitBundle, ExecutionChain, ExecutionTree } from '../memory/types.js';
 import { isVerb, VERBS } from '../memory/verbs.js';
-import { replayRows, sparseGaps } from './replayRows.js';
+import { replayRows, listGaps } from './replayRows.js';
 import type { LogGap } from './types.js';
 
 /**
@@ -161,9 +161,9 @@ export function isCommitBundle(row: unknown): row is CommitBundle {
 // A live full-mode deletion has its own slot containing undefined. After a
 // JSON round trip the slot may be gone. Its absence cannot prove deletion.
 // Read descriptors so an inherited field or an accessor cannot supply data.
-function missingPayload(bundle: CommitBundle): string | undefined {
-  const rows = replayRows(bundle.trace);
-  for (const [i, row] of rows.entries()) {
+function invalidPayload(bundle: CommitBundle): string | undefined {
+  const rows = replayRows(bundle);
+  for (const row of rows) {
     if (row.verb === 'delete' || !isVerb(row.verb)) continue;
     const bag = row.verb === 'merge' ? 'updates' : 'overwrite';
     let current: unknown = bundle[bag];
@@ -182,20 +182,17 @@ function missingPayload(bundle: CommitBundle): string | undefined {
         bundle.trace.some((other) => other.verb !== 'merge' && row.path.startsWith(other.path + DELIM))
       )
         break;
-      // TransactionBuffer merges into a single updates tree. A later
-      // parent merge can replace the earlier child delta with an array
-      // or scalar. Keep the live fold for this legacy encoding only.
-      if (
-        !field &&
-        bag === 'updates' &&
-        (!object || Array.isArray(current)) &&
-        rows.some((later, at) => at > i && later.verb === 'merge' && row.path.startsWith(later.path + DELIM))
-      )
-        break;
       if (!field || !Object.hasOwn(field, 'value')) {
         return `trace[${bundle.trace.indexOf(row)}] lacks a ${row.verb} value in ${bag}`;
       }
       current = field.value;
+    }
+    if (
+      row.verb === 'append' &&
+      !Array.isArray(current) &&
+      !maskPaths(bundle.redactedPaths).some((mask) => mask === row.path || row.path.startsWith(mask + DELIM))
+    ) {
+      return `trace[${bundle.trace.indexOf(row)}] requires an array tail in overwrite`;
     }
   }
   return undefined;
@@ -204,7 +201,7 @@ function missingPayload(bundle: CommitBundle): string | undefined {
 /** Check the whole commit before admitting any operation or writer. */
 export function replayRefusal(row: unknown): string | undefined {
   if (row === GAP_BUNDLE) return 'unreadable commit';
-  return bundleRefusal(row) ?? missingPayload(row as CommitBundle);
+  return bundleRefusal(row) ?? invalidPayload(row as CommitBundle);
 }
 
 /** Typed queries retain their own UnknownVerbError and do not require
@@ -215,7 +212,7 @@ export function isTraceGap(bundle: CommitBundle): boolean {
 
 export function isQueryGap(bundle: CommitBundle): boolean {
   if (isTraceGap(bundle)) return true;
-  return missingPayload(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
+  return invalidPayload(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
 }
 
 /** A log read row by row: the bundles, index-aligned, plus what was refused. */
@@ -248,6 +245,7 @@ export function readLog(
   raw: readonly unknown[] | undefined,
   base?: Readonly<Record<string, unknown>>,
   seedData?: (value: unknown, root: string) => unknown,
+  beforeCopy?: Parameters<typeof listGaps>[3],
 ): ReadLog {
   if (!raw || raw.length === 0) return { log: [], gaps: NO_GAPS };
 
@@ -260,11 +258,11 @@ export function readLog(
   // Reuse the first admission decision, including for sparse inputs.
   let log = (gaps ? raw.slice() : raw) as CommitBundle[];
   if (gaps) for (const gap of gaps) log[gap.index] = GAP_BUNDLE;
-  const sparse = sparseGaps(log, base, seedData);
+  const sparse = listGaps(log, base, seedData, beforeCopy);
   if (sparse.length) {
     if (!gaps) log = log.slice();
     for (const index of sparse) {
-      (gaps ??= []).push({ index, reason: 'array write would leave an absent element' });
+      (gaps ??= []).push({ index, reason: 'invalid list field or non-contiguous array edit' });
       log[index] = GAP_BUNDLE;
     }
     gaps!.sort((a, b) => a.index - b.index);

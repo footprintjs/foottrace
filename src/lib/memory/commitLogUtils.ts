@@ -447,7 +447,7 @@ function valueByScan(commitLog: CommitBundle[], end: number, key: string): unkno
   const rows: Touch[] = [];
   let anchored = false;
   for (let c = end; c >= 0 && !anchored; c--) {
-    const trace = replayRows(commitLog[c].trace);
+    const trace = replayRows(commitLog[c]);
     for (let row = trace.length - 1; row >= 0; row--) {
       const { path, verb } = trace[row];
       const r = relation(path, key);

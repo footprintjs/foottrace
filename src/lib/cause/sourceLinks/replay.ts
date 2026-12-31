@@ -6,7 +6,8 @@ import { normalisePath, pathSegments } from '../../record-paths/codec.js';
 import { spend } from '../recordValidation.js';
 import { recordTextEquality } from '../recordValueWork.js';
 import { accountedCount, appendedStart, keyHistory, type KeyHistory } from './history.js';
-import { chargeShape } from './foldBudget.js';
+import { readLog } from '../../time-travel/bundles.js';
+import { chargeRow, chargeShape } from './foldBudget.js';
 import { historyValue, type HistoryValue } from './historyValue.js';
 import { pointerParts } from './selectors.js';
 import type { SourceLinkOutput, SourceLinkSelection } from './types.js';
@@ -91,12 +92,22 @@ export function sourceLinkReplay(record: ReplayRecord, budget: { left: number },
 
   spend(budget, indexCost);
 
+  // Keep the recorded positions for link windows, but never use a
+  // rejected commit as a list transition. Admission, like the history
+  // fold, reserves its copy work only when a value is requested.
+  let admitted: readonly CommitBundle[] | undefined;
   function history(key: string): KeyHistory | undefined {
     if (!base) return undefined;
     let value = histories.get(key);
     if (value === undefined) {
       spend(budget, 1 + (rootCosts.get(rootOf(key)) ?? 0));
-      value = keyHistory(log, base, key, accounted - 1, budget);
+      admitted ??= readLog(
+        accounted === log.length ? log : log.slice(0, accounted),
+        base,
+        undefined,
+        (touch, state, root) => chargeRow(budget, touch, state, root),
+      ).log;
+      value = keyHistory(admitted, base, key, accounted - 1, budget);
       histories.set(key, value);
     }
     return value;
