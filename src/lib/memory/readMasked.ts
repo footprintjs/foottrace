@@ -1,10 +1,10 @@
-import { pathSegments } from '../record-paths/codec.js';
+import { DELIM, pathSegments } from '../record-paths/codec.js';
 import { queryWork, relation } from './keyPaths.js';
 import { isArrayIndexKey, nativeGet, ownChild } from './pathOps.js';
 import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
 import { applyReplayMasks } from './replayMasks.js';
 import type { CommitBundle } from './types.js';
-import { foldKey, isTotal, type Touch } from './verbs.js';
+import { foldKey, type Touch } from './verbs.js';
 
 export interface MaskedHistory {
   readonly parents: number[];
@@ -29,12 +29,25 @@ function child(state: unknown, parts: readonly string[], saved: boolean, hidden:
 // marker as data owns that string just like a set does.
 function replacesMarker(row: Touch, key: string, parts: readonly string[]): boolean {
   if (relation(row.path, key) !== 'around') return false;
-  if (isTotal(row.verb)) return true;
+  // A nested delete is a no-op through the hidden scalar. An append
+  // over that scalar replaces it with a new list.
+  if (row.verb === 'set' || row.verb === 'append') return true;
   if (row.verb !== 'merge') return false;
   let delta: unknown = row.bundle.updates;
   for (let i = 0; i < parts.length - 1; i++) {
     delta = ownChild(delta, parts[i]);
     if (delta === LOG_PLACEHOLDER) return true;
+  }
+  return false;
+}
+
+// A live character can disappear when a sibling write turns its string
+// into an object. A mask alone or a write on another branch earns no credit.
+function writesThroughString(state: unknown, parts: readonly string[], row: Touch): boolean {
+  if (row.verb === 'delete') return false;
+  for (let i = 0; i < parts.length - 1; i++) {
+    state = ownChild(state, parts[i]);
+    if (typeof state === 'string') return relation(row.path, parts.slice(0, i + 1).join(DELIM)) === 'inside';
   }
   return false;
 }
@@ -74,7 +87,11 @@ export function maskedHistory(
     let parent = false;
     while (row < rows.length && rows[row].commitIdx === at) {
       const match = relation(rows[row].path, key);
-      if (match === 'around') parent = true;
+      if (
+        match === 'around' ||
+        (!saved && !parent && match === undefined && writesThroughString(state, parts, rows[row]))
+      )
+        parent = true;
       if (match !== undefined) legacy = false;
       row++;
     }

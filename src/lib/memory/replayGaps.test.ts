@@ -228,6 +228,34 @@ describe('live paths beside a mask', () => {
       expect(findReadSources(log, 1, k, saved).before).toBe(-1);
     });
   }
+  it('credits a sibling edit that replaces a visible string with an object', () => {
+    for (const redactedPaths of [[], [hide]]) {
+      const replace = step(1, [set('a\u001fs\u001fnote')], { a: { s: { note: 1 } } });
+      const log = [{ ...visible(), redactedPaths }, replace, step(2, [], {})];
+      expect(commitValueAt(log, 1, k)).toBeUndefined();
+      expect(findLastWriter(log, k, 2)).toBe(replace);
+      expect(findReadSources(log, 2, k).before).toBe(1);
+      expect(findReadSources(log, 2, k, saved).before).toBe(-1);
+    }
+  });
+  const masked = { ...step(0, [set('a')], { a: ['private'] }), redactedPaths: ['a\u001f0'] };
+  const character = 'a\u001f0\u001f0';
+  it('does not unmask a scalar on a nested delete', () => {
+    const remove = step(1, [{ verb: 'delete', path: 'a\u001f0' }], {});
+    const log = [masked, remove, step(2, [], {})];
+    expect(commitValueAt(log, 1, character)).toBeUndefined();
+    expect(findLastWriter(log, character, 2)).toBeUndefined();
+    expect(findReadSources(log, 2, character).before).toBe(-1);
+    expect(findReadSources(log, 2, character, saved).before).toBe(-1);
+  });
+  it('treats an appended literal as new data when it replaces a masked scalar', () => {
+    const append = step(1, [{ verb: 'append', path: 'a' }], { a: [LOG_PLACEHOLDER] });
+    const log = [masked, append, step(2, [], {})];
+    expect(commitValueAt(log, 1, character)).toBe(LOG_PLACEHOLDER[0]);
+    expect(findLastWriter(log, character, 2)).toBe(append);
+    expect(findReadSources(log, 2, character).before).toBe(1);
+    expect(findReadSources(log, 2, character, saved).before).toBe(-1);
+  });
   it('distinguishes a hidden character from a visible literal and a replacement', () => {
     const hidden = { ...visible(), redactedPaths: ['a\u001fs'] };
     const log = [hidden, step(1, [set('a')], { a: { s: LOG_PLACEHOLDER } }), step(2, [], {})];
