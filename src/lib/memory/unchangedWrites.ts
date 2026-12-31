@@ -328,7 +328,10 @@ export function prepareUnchangedWrites(
   recording: unknown,
   expectedLog?: readonly CommitBundle[],
   sharedBudget?: Budget,
-  options?: { readonly source: 'saved' },
+  options?: {
+    /** Choose 'saved' when the record came from a file. */
+    readonly source: 'saved';
+  },
 ): Prepared {
   try {
     if (options !== undefined && recordOwn(options, 'source') !== 'saved') return unavailable('malformed');
@@ -368,7 +371,10 @@ export function findUnchangedWrites(
   recording: UnchangedWriteRecording,
   key: string,
   beforeIdx?: number,
-  options?: { readonly source: 'saved' },
+  options?: {
+    /** Choose 'saved' when the record came from a file. */
+    readonly source: 'saved';
+  },
 ): UnchangedWriteResult {
   return prepareUnchangedWrites(recording, undefined, undefined, options).read(key, beforeIdx);
 }

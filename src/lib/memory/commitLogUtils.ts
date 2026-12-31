@@ -71,7 +71,12 @@ export function findLastWriter(
   commitLog: CommitBundle[],
   key: string,
   beforeIdx?: number,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
 ): CommitBundle | undefined {
   return writerLookup(commitLog, key, beforeIdx, options).writer;
 }
@@ -122,7 +127,12 @@ export function findReadSources(
   commitLog: readonly CommitBundle[],
   position: number,
   key: string,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
 ): WindowedReadSources {
   const initial = initialRead(options, key);
   if (!Number.isSafeInteger(position) || position < 0 || position >= commitLog.length) {
@@ -396,7 +406,12 @@ export function findLastWriterWithBasis(
   commitLog: CommitBundle[],
   key: string,
   beforeIdx?: number,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
+  options?: {
+    /** The state before the first step helps identify which nested values changed. */
+    readonly initialState?: Readonly<Record<string, unknown>>;
+    /** Choose 'saved' to look up only the fields and list items stored in JSON. */
+    readonly source?: 'saved';
+  },
 ): WriterWithBasis {
   const { writer, model: seeded } = writerLookup(commitLog, key, beforeIdx, options);
   if (writer === undefined) {
