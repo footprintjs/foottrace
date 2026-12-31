@@ -98,3 +98,16 @@ it('keeps a legacy placeholder for direct value lookups but compares canonical r
   expect(commitValueAtWithBasis(log, 0, 'items').value).toBe('[REDACTED]');
   expect(commitValueAt(log, 1, 'items')).toBe('REDACTED');
 });
+
+it('keeps a historical marker across sibling edits until the field itself is replaced', () => {
+  const log = [
+    step(0, [first], { 0: '[REDACTED]', 1: 1 }),
+    { ...step(1, [], { 1: 2 }), trace: [{ path: key, verb: 'set' as const }] },
+    { ...step(2, [], { 0: 'clear' }), trace: [{ path: first, verb: 'set' as const }] },
+  ];
+  expect(commitValueAt(log, 0, first)).toBe('[REDACTED]');
+  expect(commitValueAt(log, 1, first)).toBe('[REDACTED]');
+  expect(commitValueAtWithBasis(log, 1, first)).toEqual({ value: '[REDACTED]', basis: ['redacted'] });
+  expect(stateAt({ commitLog: log }, 1).state.items).toEqual({ 0: 'REDACTED', 1: 2 });
+  expect(commitValueAt(log, 2, first)).toBe('clear');
+});

@@ -51,13 +51,14 @@ export function maskedHistory(
     const start = row;
     let parent = false;
     while (row < rows.length && rows[row].commitIdx === at) {
-      if (relation(rows[row].path, key) === 'around') parent = true;
+      const match = relation(rows[row].path, key);
+      if (match === 'around') parent = true;
+      if (match !== undefined) legacy = false;
       row++;
     }
     const before = parent ? child(state, parts) : undefined;
     queryWork.units += row - start + 1;
     if (row > start) {
-      legacy = false;
       const value = foldKey(rows.slice(start, row), [root], { start: state[root], copyValue });
       if (value === undefined) delete state[root];
       else state[root] = value;
