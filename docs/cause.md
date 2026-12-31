@@ -411,6 +411,22 @@ queried interval withholds all examples, including the stage and read
 names. An unrelated or out-of-bounds note cannot establish completeness.
 A reader reports the first affected position for each gap.
 
+### Missing write values
+
+A saved `set` needs its own value at the matching path in `overwrite`.
+For the path `["cfg", "x"]`, store `{"cfg":{"x":7}}`. A literal field
+called `cfg.x` stays a single field. When a required value is missing,
+replay skips the entire commit and retains the last readable state.
+Inspect `stateAt().skipped` for the affected positions. Check the
+`log-gap` warning on `commitValueAtWithBasis` and
+`findLastWriterWithBasis` before relying on the answer. A later complete
+write can restore certainty. A later append can identify a writer while
+the earlier contents remain uncertain.
+
+JSON preserves an explicit `null` and an explicit `delete` operation.
+A live JavaScript field holding `undefined` can disappear in JSON.
+Use an explicit `delete` when saving a removal.
+
 ### Migration for masked records
 
 Replay now applies the declared masks after each commit, even if the
@@ -420,6 +436,12 @@ that whole value. For example, marking item zero means a replay can return
 result. Object siblings stay separate. Missing fields stay absent.
 `stateAt().redactedPaths` preserves the producer's path list. Invalid lists
 make the commit a gap. Use `stateAt().skipped` to check data quality.
+
+For a hidden list, `arrayProvenance` reports `missing: 'not-an-array'`
+with a `redacted` warning and omits the length and element origins.
+`elementProvenance` returns `undefined`. A visible replacement starts
+a new list history even when it happens to repeat earlier elements.
+A mask on a sibling field leaves the list's history intact.
 
 For compatibility, a direct `commitValueAt` or `commitValueAtWithBasis` lookup
 can still return an existing `'[REDACTED]'` scope marker. Replay and parent

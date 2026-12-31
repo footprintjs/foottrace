@@ -27,8 +27,8 @@
  * is a whole-value transition attributed by inference. One difference from
  * `commitValueAt`: that helper ANCHORS at the latest `set`/`delete` as a skip
  * optimization (earlier commits cannot change the final VALUE). Provenance
- * must fold from the FIRST touch, because full-mode growth is a chain of
- * `set`s and the anchor would erase every birth but the last. The final value
+ * starts with the first visible write after the list was last hidden. In full
+ * mode, skipping earlier visible writes would erase their origins. The final value
  * is identical either way (the fold is deterministic left-to-right) — a
  * property test pins this equivalence.
  *
@@ -49,7 +49,8 @@
  * Post-hoc query, off the hot path — acceptable; measured in the perf tests.
  */
 
-import { type ValueBasis, commitValueAtWithBasis, rowsUnderRoot, writersOf } from '../memory/commitLogUtils.js';
+import { type ValueBasis, commitValueAtWithBasis } from '../memory/commitLogUtils.js';
+import { logModel } from '../memory/logModel.js';
 import type { CommitBundle } from '../memory/types.js';
 import { deepEqual, DELIM } from '../memory/utils.js';
 import { type Touch, foldKey, recordsTail } from '../memory/verbs.js';
@@ -108,33 +109,42 @@ export function arrayProvenance(
   const end = Math.min(options?.atIdx ?? commitLog.length - 1, commitLog.length - 1);
   const segs = normalisedKey.split(DELIM);
 
-  // Every row under the key's top-level key up to `end`, in commit order — the
-  // rows commitValueAt folds (refusing a verb the law does not know), with the
-  // commit position the birth records need.
-  const rows = rowsUnderRoot(commitLog, normalisedKey, end);
-  // The commits that WROTE the key — the writer rule every key query shares.
-  const writers = new Set(writersOf(commitLog, normalisedKey, { end }));
-  // F4b: what the value at `end` rests on — the basis twin's codes, less what `missing` already says.
-  const { basis } = commitValueAtWithBasis(commitLog, end, normalisedKey);
+  // Work only with the requested prefix. A skipped commit cannot contribute
+  // a writer or a value. Replay alone decides which list can be shown.
+  const prefix = end === commitLog.length - 1 ? commitLog : commitLog.slice(0, Math.max(0, end + 1));
+  const model = logModel(prefix).forReplay();
+  const { value, basis } = commitValueAtWithBasis(prefix, end, normalisedKey);
   const said = (also: ValueBasis[]) => {
     const rest = basis.filter((c) => !also.includes(c));
     return rest.length > 0 ? { basis: rest } : {};
   };
+  // A mask may cover the parent before the first visible write to the child.
+  if (!Array.isArray(value) && basis.includes('redacted'))
+    return { key: normalisedKey, missing: 'not-an-array', ...said([]) };
+  const writers = new Set(model.writersOf(normalisedKey));
   if (writers.size === 0)
     return { key: normalisedKey, missing: 'never-written', ...said(['never-written', 'from-initial-state']) };
+  if (!Array.isArray(value)) return { key: normalisedKey, missing: 'not-an-array', ...said([]) };
 
+  // A hidden prefix proves nothing about a later replacement or append.
+  // Include mask-only commits when finding the boundary. A mask on a
+  // sibling under the same object leaves the history of this list intact.
+  const visible = model.visibleHistory(normalisedKey, end + 1);
+  const lastHidden = visible?.lastHidden ?? -1;
+  const rows = model.rowsUnderRoot(normalisedKey, end);
   // The append-fold: the key's one fold, watched. `births` is the added
   // provenance track, index-aligned whenever the value is an array (the
   // module invariant). A row of a commit that did not write the key (a merge
   // around it that never reached it) moves no birth.
   let births: ElementBirth[] = [];
-  const value = foldKey(rows, segs, {
+  foldKey(lastHidden < 0 ? rows : rows.filter((row) => row.commitIdx > lastHidden), segs, {
     observe: (touch, before, after) => {
       if (writers.has(touch.commitIdx)) births = nextBirths(births, touch, before, after);
     },
   });
 
-  if (!Array.isArray(value)) return { key: normalisedKey, missing: 'not-an-array', ...said([]) };
+  // The fold assigns origins. For a masked root, serve only replay's visible elements.
+  if (visible) births = births.map((birth, index) => ({ ...birth, value: value[index] }));
   return { key: normalisedKey, atIdx: end, length: value.length, births, ...said([]) };
 }
 
