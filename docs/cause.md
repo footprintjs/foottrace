@@ -427,6 +427,20 @@ JSON preserves an explicit `null` and an explicit `delete` operation.
 A live JavaScript field holding `undefined` can disappear in JSON.
 Use an explicit `delete` when saving a removal.
 
+A saved `append` needs its tail in `overwrite`. A `merge` needs its
+delta in `updates`. A later set or deletion of a parent in the same
+commit can cover an earlier child set or append. The reader keeps the
+recorded paths for attribution and applies the surviving writes.
+For lists, write the next index or replace an existing item. Skipping
+an index or deleting an existing slot in place leaves a hole. Replay
+refuses that commit, including writes to other fields in the same step.
+Use a whole-list replacement when removing an item.
+
+Handle `missing: 'log-gap'` when a skipped commit makes the answer
+uncertain. A list with readable earlier items still reports their
+origins with a `log-gap` warning. A hole has no origin, whereas an
+explicit null is a recorded item.
+
 ### Migration for masked records
 
 Replay now applies the declared masks after each commit, even if the

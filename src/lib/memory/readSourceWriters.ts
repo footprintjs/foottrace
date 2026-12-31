@@ -1,3 +1,4 @@
+import { mayIndexList } from '../time-travel/replayRows.js';
 import { replayRefusal, readLog } from '../time-travel/bundles.js';
 import { putOwn } from '../capture/ownData.js';
 import { isPlainObject } from '../capture/valueKinds.js';
@@ -14,7 +15,13 @@ import type { CommitBundle } from './types.js';
  * attribution even when its apparently valid rows name a different key.
  * The last look and all returned indices stay in the original coordinate system.
  */
-export function readSourceWriters(log: readonly CommitBundle[], key: string, window: ReadWindow, initialRoot: unknown) {
+export function readSourceWriters(
+  log: readonly CommitBundle[],
+  key: string,
+  window: ReadWindow,
+  initialRoot: unknown,
+  base?: Readonly<Record<string, unknown>>,
+) {
   let gap = -1;
   let history: LogModel | undefined;
   const root = rootOf(key);
@@ -22,7 +29,11 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
   // A parent edit or a mask needs the visible value across the whole commit.
   // Preserve the positions of gaps and exclude all attribution through the last one.
   function prepare(end: number): LogModel {
-    const admitted = readLog(Array.from({ length: end }, (_, at) => log[at]));
+    const admitted = readLog(
+      Array.from({ length: end }, (_, at) => log[at]),
+      base,
+      initialData,
+    );
     gap = admitted.gaps.at(-1)?.index ?? -1;
     const value = isDeniedSegment(root) ? undefined : initialData(initialRoot, key);
     return new LogModel(admitted.log, undefined, { root, value });
@@ -32,7 +43,12 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
   // question still needs no value fold or reads of unrelated payloads.
   for (let i = 0; i < window.end; i++) {
     const masks = log[i]?.redactedPaths;
-    if (maskPaths(masks).some((p) => typeof p === 'string' && rootOf(p) === root)) {
+    if (
+      (Array.isArray(log[i]?.trace) &&
+        log[i].trace.every((t) => typeof t?.path === 'string') &&
+        mayIndexList(log[i])) ||
+      maskPaths(masks).some((p) => typeof p === 'string' && rootOf(p) === root)
+    ) {
       history = prepare(window.end);
       break;
     }

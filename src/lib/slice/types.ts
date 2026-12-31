@@ -93,6 +93,7 @@ export interface ReadsCoverage {
 
 /**
  * Why a slice could not be produced. Honest absence is a first-class result:
+ * - 'log-gap' means a skipped step prevents a reliable answer.
  * - `'empty-log'`     — there are no commits at all (run never executed, or
  *   snapshot came from elsewhere).
  * - `'never-written'` — no commit in range wrote `key`: none wrote it whole,
@@ -108,7 +109,7 @@ export interface ReadsCoverage {
  * union declares its members through `RegisteredCode`, so a member the
  * registry does not hold does not compile.
  */
-export type MissingSliceReason = RegisteredCode<'empty-log' | 'never-written'>;
+export type MissingSliceReason = RegisteredCode<'empty-log' | 'never-written' | 'log-gap'>;
 
 /**
  * The result of a variable-first backward slice: "why is `key` what it is?".
@@ -630,6 +631,7 @@ export interface ElementBirth {
  * Why element provenance could not be produced (mirrors
  * {@link MissingSliceReason} — one honest-absence pattern module-wide):
  * - `'empty-log'`     — no commits at all.
+ * - 'log-gap' means a skipped step could have supplied the list.
  * - `'never-written'` — no commit in range wrote the key (the writer rule:
  *   a row on it, inside it, or around it that changed it).
  * - `'not-an-array'`  — the key WAS written but its folded value is not an
@@ -642,7 +644,7 @@ export interface ElementBirth {
  * union declares its members through `RegisteredCode`, so a member the
  * registry does not hold does not compile.
  */
-export type MissingProvenanceReason = RegisteredCode<'empty-log' | 'never-written' | 'not-an-array'>;
+export type MissingProvenanceReason = RegisteredCode<'empty-log' | 'never-written' | 'not-an-array' | 'log-gap'>;
 
 /**
  * Element-level provenance for one array-valued key. Mirrors

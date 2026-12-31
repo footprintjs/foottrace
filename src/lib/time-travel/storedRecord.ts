@@ -502,7 +502,8 @@ function readGroup(
     else rows.push(item.bundle);
   }
   Object.freeze(rows);
-  const { log, gaps } = readLog(rows);
+  const seed = group.opened?.entry as Extract<RecordEntry, { kind: 'opened' }> | undefined;
+  const { log, gaps } = readLog(rows, seed?.initialState);
 
   const inLog: RecordEntry[] = [];
   const notes: StoredNote[] = [];
@@ -515,7 +516,7 @@ function readGroup(
   }
   // Complete only when the writer closed it AND the reader read it whole.
   const ended = closing !== undefined && past.size === 0 && !stopped ? (closing.entry as Closed) : undefined;
-  const opened = group.opened?.entry as Extract<RecordEntry, { kind: 'opened' }> | undefined;
+  const opened = seed;
   const meta: { opened?: Meta; closed?: Meta } = {};
   if (opened?.meta !== undefined) meta.opened = opened.meta;
   if (ended?.meta !== undefined) meta.closed = ended.meta;

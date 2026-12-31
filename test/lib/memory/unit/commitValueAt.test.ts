@@ -15,7 +15,7 @@ import { queryWork } from '../../../../src/lib/memory/keyPaths';
 import { logModel } from '../../../../src/lib/memory/logModel';
 import { nativeGet } from '../../../../src/lib/memory/pathOps';
 import type { CommitBundle } from '../../../../src/lib/memory/types';
-import { applySmartMerge } from '../../../../src/lib/memory/verbs';
+import { stateAt } from '../../../../src/lib/time-travel/stateAt';
 import { DELIM } from '../../../../src/lib/record-paths/codec';
 
 let nextIdx = 0;
@@ -48,10 +48,8 @@ function put(payload: Record<string, any>, path: string[], value: unknown): void
 
 /** The value of `key` after commit `idx`, from a full replay of the log. */
 function applied(log: CommitBundle[], idx: number, key: string): unknown {
-  let state: unknown = {};
-  for (const { updates, overwrite, trace } of log.slice(0, idx + 1)) {
-    state = applySmartMerge(state, updates, overwrite, trace as never);
-  }
+  // Replay admits the whole commit or skips it, including for list holes.
+  const { state } = stateAt({ commitLog: log }, idx);
   return nativeGet(state, key.split(DELIM));
 }
 

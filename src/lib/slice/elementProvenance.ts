@@ -61,7 +61,7 @@ import type { ArrayProvenance, AttributionBasis, ElementBirth, StateKey } from '
 function isStrictPrefix(prev: unknown[], next: unknown[]): boolean {
   if (prev.length > next.length) return false;
   for (let i = 0; i < prev.length; i++) {
-    if (!deepEqual(prev[i], next[i], 'copies')) return false;
+    if (Object.hasOwn(prev, i) !== Object.hasOwn(next, i) || !deepEqual(prev[i], next[i], 'copies')) return false;
   }
   return true;
 }
@@ -118,6 +118,8 @@ export function arrayProvenance(
     const rest = basis.filter((c) => !also.includes(c));
     return rest.length > 0 ? { basis: rest } : {};
   };
+  if (!Array.isArray(value) && basis.includes('log-gap'))
+    return { key: normalisedKey, missing: 'log-gap', ...said(['log-gap', 'from-initial-state']) };
   // A mask may cover the parent before the first visible write to the child.
   if (!Array.isArray(value) && basis.includes('redacted'))
     return { key: normalisedKey, missing: 'not-an-array', ...said([]) };
@@ -168,8 +170,9 @@ function nextBirths(births: ElementBirth[], touch: Touch, before: unknown, after
     // The step extended the array: the elements past the old length are the
     // recorded tail — exact attribution.
     for (let j = before.length; j < after.length; j++) {
-      births.push(birthOf(j, touch, 'append-verb', after[j]));
+      if (Object.hasOwn(after, j)) births[j] = birthOf(j, touch, 'append-verb', after[j]);
     }
+    births.length = after.length;
     return births;
   }
   // Degenerate append: onto a non-array, or a non-array tail (e.g. a redacted
@@ -196,8 +199,9 @@ function rebaseBirths(
   if (Array.isArray(prev) && isStrictPrefix(prev, next)) {
     const kept = births.slice(0, prev.length);
     for (let i = prev.length; i < next.length; i++) {
-      kept.push(birthOf(i, touch, tailBasis, next[i]));
+      if (Object.hasOwn(next, i)) kept[i] = birthOf(i, touch, tailBasis, next[i]);
     }
+    kept.length = next.length;
     return kept;
   }
   return next.map((el, i) => birthOf(i, touch, 'whole-value', el));
@@ -219,7 +223,7 @@ export function elementProvenance(
   options?: { atIdx?: number },
 ): ElementBirth | undefined {
   const prov = arrayProvenance(commitLog, key, options);
-  if (!prov.births || index < 0 || index >= prov.births.length) return undefined;
+  if (!prov.births || index < 0 || index >= prov.births.length || !Object.hasOwn(prov.births, index)) return undefined;
   const birth = prov.births[index];
   return prov.basis === undefined ? birth : { ...birth, valueBasis: prov.basis };
 }

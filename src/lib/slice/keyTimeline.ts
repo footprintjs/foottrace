@@ -56,6 +56,7 @@
  * DAG position: memory ← slice. Imports memory/ only (see README.md).
  */
 
+import { logModel } from '../memory/logModel.js';
 import type { KeysReadLookup } from '../memory/backtrack.js';
 import { builtOnBefore, readFromView } from '../memory/builtOn.js';
 import { readSourcesOf } from '../memory/readWindow.js';
@@ -131,12 +132,16 @@ export function keyTimeline(
 
   if (commitLog.length === 0) return { ...base, missing: 'empty-log', notes: [] };
 
+  const model = logModel(commitLog).forReplay();
+  if (model.log !== commitLog) commitLog = [...model.log];
+  const gap = model.lastGapBefore(options?.before ?? commitLog.length);
   const index = buildKeyIndex(commitLog, source.lookup);
   const readsRecorded = hasRecordedReads(index);
   const notes: HonestyNote[] = [];
 
   // Same typo guard as the forward walk — one rule, both doors.
   if (!index.isKnown(normalisedKey)) {
+    if (gap >= 0) return { ...base, missing: 'log-gap', notes };
     notes.push(unknownKeyNote(index, normalisedKey));
     if (readsRecorded) return { ...base, missing: 'never-written', notes };
   }

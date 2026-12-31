@@ -26,6 +26,7 @@
  * is not frozen (hand-built, parsed from JSON) gets a fresh model per question.
  */
 
+import { replayRows, sparseGaps } from '../time-travel/replayRows.js';
 import { GAP_BUNDLE, isQueryGap, isTraceGap } from '../time-travel/bundles.js';
 import { maskPaths } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
@@ -181,8 +182,8 @@ export class LogModel {
   /** A trace index can describe a value-free projection (e.g. provenance).
    * Only replay and value queries require stored operands. Reuse the index
    * on a complete log and build a filtered view only when it has a gap. */
-  forReplay(): LogModel {
-    if (this.replay) return this.replay;
+  forReplay(base?: Readonly<Record<string, unknown>>): LogModel {
+    if (!base && this.replay) return this.replay;
     let admitted: CommitBundle[] | undefined;
     for (const [at, bundle] of this.log.entries()) {
       if (bundle !== GAP_BUNDLE && isQueryGap(bundle)) {
@@ -190,8 +191,13 @@ export class LogModel {
         admitted[at] = GAP_BUNDLE;
       }
     }
-    this.replay = admitted ? new LogModel(admitted, this.reader, this.initial) : this;
-    return this.replay;
+    for (const at of sparseGaps(admitted ?? this.log, base)) {
+      admitted ??= this.log.slice();
+      admitted[at] = GAP_BUNDLE;
+    }
+    const replay = admitted ? new LogModel(admitted, this.reader, this.initial) : this;
+    if (!base) this.replay = replay;
+    return replay;
   }
   private readonly mutableMasks: { paths: readonly string[]; saved: readonly string[] }[] = [];
 
@@ -288,13 +294,13 @@ export class LogModel {
     let refusedAt = Number.POSITIVE_INFINITY;
     if (node !== undefined) {
       for (const c of subtreePositions(node)) {
-        const trace = this.log[c].trace;
+        const trace = replayRows(this.log[c].trace);
         queryWork.units += trace.length;
         for (let row = 0; row < trace.length && refused === undefined; row++) {
           const { path, verb } = trace[row];
           if (path !== root && relation(path, root) !== 'inside') continue;
           if (!isVerb(verb)) {
-            refused = new UnknownVerbError(verb, { path, row, commit: c });
+            refused = new UnknownVerbError(verb, { path, row: this.log[c].trace.indexOf(trace[row]), commit: c });
             refusedAt = c;
             // the refused commit and everything after it are left out: an answer that reaches them is refused
             while (rows.length > 0 && rows[rows.length - 1].commitIdx === c) rows.pop();
@@ -520,7 +526,7 @@ export class LogModel {
       ) {
         const rows: Touch[] = [];
         for (const c of between(subtreePositions(node), beforeFirst, idx + 1)) {
-          const trace = this.log[c].trace;
+          const trace = replayRows(this.log[c].trace);
           for (let row = 0; row < trace.length; row++) {
             const r = relation(trace[row].path, key);
             if (r === 'exact' || r === 'inside') {

@@ -31,12 +31,19 @@ function commit(id: string, idx: number, rows: Row[], extra: object = {}): Commi
     runtimeStageId: `${id}#${idx}`,
     trace: rows.map(([path, verb, readKeys = []]) => ({ path, verb, readKeys })),
     redactedPaths: [],
-    overwrite: recordPatch(
-      rows.filter(([, verb]) => verb === 'set').map(([path]) => path),
-      idx,
-    ),
-    updates: Object.fromEntries(
-      rows.filter(([, verb]) => verb !== 'set' && verb !== 'delete').map(([path]) => [path, { [`f${idx}`]: idx }]),
+    overwrite: {
+      ...recordPatch(
+        rows.filter(([, verb]) => verb === 'set').map(([path]) => path),
+        idx,
+      ),
+      ...recordPatch(
+        rows.filter(([, verb]) => verb === 'append').map(([path]) => path),
+        [idx],
+      ),
+    },
+    updates: recordPatch(
+      rows.filter(([, verb]) => verb === 'merge').map(([path]) => path),
+      { [`f${idx}`]: idx },
     ),
     ...extra,
   };

@@ -21,6 +21,7 @@ import { DELIM, pathSegments } from '../record-paths/codec.js';
 import { maskRefusal } from '../memory/replayMasks.js';
 import type { CommitBundle, ExecutionChain, ExecutionTree } from '../memory/types.js';
 import { isVerb, VERBS } from '../memory/verbs.js';
+import { replayRows, sparseGaps } from './replayRows.js';
 import type { LogGap } from './types.js';
 
 /**
@@ -149,7 +150,7 @@ export function bundleRefusal(row: unknown): string | undefined {
  * Can this be read as an entry of a record? For data that comes from a file, or from somebody else.
  *
  * Checks the envelope only. A value-free projection can have this shape.
- * Replay also checks that every set has a value at the indicated path.
+ * Replay also checks required set, append and merge operands.
  *
  * @param row Anything.
  */
@@ -160,39 +161,40 @@ export function isCommitBundle(row: unknown): row is CommitBundle {
 // A live full-mode deletion has its own slot containing undefined. After a
 // JSON round trip the slot may be gone. Its absence cannot prove deletion.
 // Read descriptors so an inherited field or an accessor cannot supply data.
-function missingSet(bundle: CommitBundle): string | undefined {
-  let lastOverwrite: Map<string, number> | undefined;
-  for (let i = 0; i < bundle.trace.length; i++) {
-    const row = bundle.trace[i];
-    if (row.verb !== 'set') continue;
-    let current: unknown = bundle.overwrite;
-    for (const name of pathSegments(row.path)) {
-      const field =
-        current !== null && typeof current === 'object' ? Object.getOwnPropertyDescriptor(current, name) : undefined;
-      if (!field) {
-        // The JS writer shares ONE final overwrite tree across rows. A later
-        // write of a parent can replace an earlier child slot. Validate the
-        // parent in its own turn. The index is needed only on a missing slot.
-        if (!lastOverwrite) {
-          lastOverwrite = new Map();
-          for (const [at, other] of bundle.trace.entries()) {
-            if (other.verb !== 'merge') lastOverwrite.set(other.path, at);
-          }
-        }
-        let parent = row.path.lastIndexOf(DELIM);
-        const native =
-          current !== null && typeof current === 'object' && !Array.isArray(current) && !isPlainObject(current);
-        while (parent !== -1) {
-          const at = lastOverwrite.get(row.path.slice(0, parent));
-          // Structured cloning a native value such as a Date drops its
-          // custom properties, even if the parent was written first.
-          if (at !== undefined && (at > i || native)) break;
-          parent = parent ? row.path.lastIndexOf(DELIM, parent - 1) : -1;
-        }
-        if (parent !== -1) break;
-        return `trace[${i}] lacks a set value in overwrite`;
+function missingPayload(bundle: CommitBundle): string | undefined {
+  const rows = replayRows(bundle.trace);
+  for (const [i, row] of rows.entries()) {
+    if (row.verb === 'delete' || !isVerb(row.verb)) continue;
+    const bag = row.verb === 'merge' ? 'updates' : 'overwrite';
+    let current: unknown = bundle[bag];
+    if (current == null) return `trace[${bundle.trace.indexOf(row)}] lacks a ${row.verb} value in ${bag}`;
+    const parts = pathSegments(row.path);
+    for (const name of parts) {
+      const object = current !== null && typeof current === 'object';
+      const field = object ? Object.getOwnPropertyDescriptor(current, name) : undefined;
+      // A structured clone may drop custom fields on native JS containers.
+      if (
+        !field &&
+        bag === 'overwrite' &&
+        object &&
+        !Array.isArray(current) &&
+        !isPlainObject(current) &&
+        bundle.trace.some((other) => other.verb !== 'merge' && row.path.startsWith(other.path + DELIM))
+      )
+        break;
+      // TransactionBuffer merges into a single updates tree. A later
+      // parent merge can replace the earlier child delta with an array
+      // or scalar. Keep the live fold for this legacy encoding only.
+      if (
+        !field &&
+        bag === 'updates' &&
+        (!object || Array.isArray(current)) &&
+        rows.some((later, at) => at > i && later.verb === 'merge' && row.path.startsWith(later.path + DELIM))
+      )
+        break;
+      if (!field || !Object.hasOwn(field, 'value')) {
+        return `trace[${bundle.trace.indexOf(row)}] lacks a ${row.verb} value in ${bag}`;
       }
-      if (!Object.hasOwn(field, 'value')) return `trace[${i}] lacks a set value in overwrite`;
       current = field.value;
     }
   }
@@ -202,7 +204,7 @@ function missingSet(bundle: CommitBundle): string | undefined {
 /** Check the whole commit before admitting any operation or writer. */
 export function replayRefusal(row: unknown): string | undefined {
   if (row === GAP_BUNDLE) return 'unreadable commit';
-  return bundleRefusal(row) ?? missingSet(row as CommitBundle);
+  return bundleRefusal(row) ?? missingPayload(row as CommitBundle);
 }
 
 /** Typed queries retain their own UnknownVerbError and do not require
@@ -213,7 +215,7 @@ export function isTraceGap(bundle: CommitBundle): boolean {
 
 export function isQueryGap(bundle: CommitBundle): boolean {
   if (isTraceGap(bundle)) return true;
-  return missingSet(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
+  return missingPayload(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
 }
 
 /** A log read row by row: the bundles, index-aligned, plus what was refused. */
@@ -242,7 +244,11 @@ const NO_GAPS: readonly LogGap[] = Object.freeze([]);
  * gaps; // [{ index: 3, reason: 'not an object (null)' }]
  * ```
  */
-export function readLog(raw: readonly unknown[] | undefined): ReadLog {
+export function readLog(
+  raw: readonly unknown[] | undefined,
+  base?: Readonly<Record<string, unknown>>,
+  seedData?: (value: unknown, root: string) => unknown,
+): ReadLog {
   if (!raw || raw.length === 0) return { log: [], gaps: NO_GAPS };
 
   let gaps: LogGap[] | undefined;
@@ -250,10 +256,18 @@ export function readLog(raw: readonly unknown[] | undefined): ReadLog {
     const reason = replayRefusal(raw[i]);
     if (reason !== undefined) (gaps ??= []).push({ index: i, reason });
   }
-  if (!gaps) return { log: raw as readonly CommitBundle[], gaps: NO_GAPS };
 
   // Reuse the first admission decision, including for sparse inputs.
-  const log = raw.slice() as CommitBundle[];
-  for (const gap of gaps) log[gap.index] = GAP_BUNDLE;
-  return { log, gaps: Object.freeze(gaps) };
+  let log = (gaps ? raw.slice() : raw) as CommitBundle[];
+  if (gaps) for (const gap of gaps) log[gap.index] = GAP_BUNDLE;
+  const sparse = sparseGaps(log, base, seedData);
+  if (sparse.length) {
+    if (!gaps) log = log.slice();
+    for (const index of sparse) {
+      (gaps ??= []).push({ index, reason: 'array write would leave an absent element' });
+      log[index] = GAP_BUNDLE;
+    }
+    gaps!.sort((a, b) => a.index - b.index);
+  }
+  return { log, gaps: gaps ? Object.freeze(gaps) : NO_GAPS };
 }

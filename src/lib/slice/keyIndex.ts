@@ -40,6 +40,7 @@ import {
   writesOnlyInside,
 } from '../memory/keyPaths.js';
 import { isViewRow, replacesValue } from '../memory/builtOn.js';
+import { GAP_BUNDLE } from '../time-travel/bundles.js';
 import { logModel } from '../memory/logModel.js';
 import type { SourceOverlap } from '../memory/parentEdges.js';
 import { type ReadWindow, readOfValue } from '../memory/readWindow.js';
@@ -147,6 +148,7 @@ export function buildKeyIndex(commitLog: CommitBundle[], lookup: KeysReadLookup)
   const places = placesOf(commitLog);
   for (let i = 0; i < commitLog.length; i++) {
     const bundle = commitLog[i];
+    if (bundle === GAP_BUNDLE) continue;
     // Reads: one lookup per EXECUTION, at its first bundle (see THE INVERSION above). A later bundle
     // of the same runtimeStageId is a continuation; the stage read before its own commit, and the
     // backward walk dates it there too (`commitLogUtils · buildCommitIndex`).

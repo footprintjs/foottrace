@@ -76,6 +76,7 @@
   "src/lib/slice/types.ts": 3,
   "src/lib/time-travel/axis.ts": 3,
   "src/lib/time-travel/bundles.ts": 3,
+  "src/lib/time-travel/replayRows.ts": 3,
   "src/lib/time-travel/chain.ts": 3,
   "src/lib/time-travel/commitStops.ts": 3,
   "src/lib/time-travel/index.ts": 3,

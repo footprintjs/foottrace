@@ -324,6 +324,14 @@ twin: it is a flat list of plain fields with no sharing and no live references,
 so `JSON.stringify(timeline)` is already correct and linear. What it still
 needs is the bounded string — `formatTimeline(timeline)`.
 
+### Incomplete history
+
+A skipped step can hide a writer. Check `missing` for `log-gap` in
+backward and forward slices, timelines and list origins. Use `before`
+to ask about an earlier clean range. A readable list keeps its origins
+and carries the warning in `basis`. A single missing slot has no origin.
+A later complete write can restore certainty.
+
 ## KeysRead strategies
 
 Reads are **not** in the commit log, so a slice needs a reads provider.

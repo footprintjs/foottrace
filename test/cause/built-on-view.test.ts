@@ -47,7 +47,10 @@ function commit(id: string, idx: number, rows: Row[], extra: object = {}) {
       rows.filter((row) => row.verb === 'set').map((row) => row.path),
       idx,
     ),
-    updates: {},
+    updates: recordPatch(
+      rows.filter((row) => row.verb === 'merge').map((row) => row.path),
+      { field: idx },
+    ),
     ...extra,
   };
 }

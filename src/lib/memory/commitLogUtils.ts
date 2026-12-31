@@ -5,6 +5,7 @@
  * These helpers provide type-safe queries without (b: any) casts.
  */
 
+import { mayIndexList, replayRows } from '../time-travel/replayRows.js';
 import { isPlainObject } from '../capture/valueKinds.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
@@ -81,6 +82,7 @@ export interface WindowedReadSources extends ReadSources {
 interface InitialRead {
   readonly presence: WindowedReadSources['initialStatePresence'];
   readonly root?: unknown;
+  readonly base?: Readonly<Record<string, unknown>>;
 }
 
 // Keep the root for a parent comparison only if the path was safe to inspect.
@@ -94,16 +96,17 @@ function initialRead(options: unknown, key: string): InitialRead {
     let current: unknown = base.value;
     if (!isPlainObject(current)) return unknown;
 
+    const seed = current as Readonly<Record<string, unknown>>;
     let root: unknown;
     for (const [index, segment] of pathSegments(key).entries()) {
-      if (!isContainer(current)) return { presence: 'absent', root };
+      if (!isContainer(current)) return { presence: 'absent', root, base: seed };
       const slot = Object.getOwnPropertyDescriptor(current, segment);
-      if (!slot) return { presence: Reflect.has(current, segment) ? 'unknown' : 'absent', root };
+      if (!slot) return { presence: Reflect.has(current, segment) ? 'unknown' : 'absent', root, base: seed };
       if (!Object.hasOwn(slot, 'value')) return { ...unknown, root };
       current = slot.value;
       if (index === 0) root = current;
     }
-    return { presence: 'present', root };
+    return { presence: 'present', root, base: seed };
   } catch {
     // A proxy that refuses inspection supplies no initial-state evidence.
     return unknown;
@@ -139,7 +142,7 @@ export function findReadSources(
     return { before: -1, during: [], initialStatePresence: initial.presence };
   }
   const window = windowOf(commitLog, position);
-  const { sources, interrupted, masked } = readSourceWriters(commitLog, key, window, initial.root);
+  const { sources, interrupted, masked } = readSourceWriters(commitLog, key, window, initial.root, initial.base);
   const answer = { ...sources, initialStatePresence: initial.presence };
   if (interrupted || sources.before !== -1 || sources.during.length) {
     return masked ? { ...answer, redacted: true } : answer;
@@ -162,6 +165,7 @@ export function lastWriterPosition(
   // (or a nested `delete`, which cannot replace a string container) needs a verdict — the model's.
   const nested = rootOf(key) !== key;
   for (let i = end - 1; i >= 0; i--) {
+    if (replay && mayIndexList(commitLog[i])) return logModel(commitLog).forReplay().lastWriterBefore(key, end);
     if (replay ? isQueryGap(commitLog[i]) : isTraceGap(commitLog[i])) return -1;
     const verdict = writerVerdict(commitLog[i], key, nested);
     if (verdict === 'writer') return i;
@@ -322,7 +326,7 @@ export function commitValueAtWithBasis(
   options: ValueBasisOptions = {},
 ): ValueWithBasis {
   const end = Math.min(idx, commitLog.length - 1);
-  const model = logModel(commitLog).forReplay();
+  const model = logModel(commitLog).forReplay(options.initialState);
   const rows = model.rowsUnderRoot(key, end);
   // The last `set`/`delete` ON the key or AROUND it decides the value alone; rows inside after it refine it.
   let anchor = -1;
@@ -424,7 +428,11 @@ function valueByScan(commitLog: CommitBundle[], end: number, key: string): unkno
   const root = rootOf(key);
   for (let c = 0; c <= end; c++) {
     const declared = commitLog[c].redactedPaths;
-    if (isQueryGap(commitLog[c]) || maskPaths(declared).some((path) => rootOf(path) === root))
+    if (
+      isQueryGap(commitLog[c]) ||
+      mayIndexList(commitLog[c]) ||
+      maskPaths(declared).some((path) => rootOf(path) === root)
+    )
       return logModel(commitLog).forReplay().valueAt(key, end);
     const trace = commitLog[c].trace;
     queryWork.units += trace.length;
@@ -439,7 +447,7 @@ function valueByScan(commitLog: CommitBundle[], end: number, key: string): unkno
   const rows: Touch[] = [];
   let anchored = false;
   for (let c = end; c >= 0 && !anchored; c--) {
-    const trace = commitLog[c].trace;
+    const trace = replayRows(commitLog[c].trace);
     for (let row = trace.length - 1; row >= 0; row--) {
       const { path, verb } = trace[row];
       const r = relation(path, key);

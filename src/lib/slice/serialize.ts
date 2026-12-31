@@ -134,6 +134,9 @@ export function formatSlice(slice: VariableSlice): string {
     lines.push('no slice: the commit log is empty (nothing has executed).');
     return lines.join('\n');
   }
+  if (slice.missing === 'log-gap') {
+    return [...lines, 'A skipped step leaves the writer unknown.', ...noteLines(slice.notes ?? [])].join('\n');
+  }
   if (slice.missing === 'never-written') {
     // A note on a missing slice says why no write is visible (a redaction hid it). Then the
     // sentence about values from before the run would be the wrong claim, so the note stands alone.
@@ -304,6 +307,9 @@ export function formatForwardSlice(slice: ForwardSlice): string {
     lines.push('no forward slice: the commit log is empty (nothing has executed).');
     return [...lines, ...noteLines(slice.notes)].join('\n');
   }
+  if (slice.missing === 'log-gap') {
+    return [...lines, 'A skipped step leaves the writer unknown.', ...noteLines(slice.notes ?? [])].join('\n');
+  }
   if (slice.missing === 'never-written') {
     lines.push(`no forward slice: '${shownPath(slice.key)}' was never written and never read in this log.`);
     return [...lines, ...noteLines(slice.notes)].join('\n');
@@ -367,6 +373,9 @@ export function formatTimeline(timeline: KeyTimeline): string {
   if (timeline.missing === 'empty-log') {
     lines.push('no timeline: the commit log is empty (nothing has executed).');
     return [...lines, ...noteLines(timeline.notes)].join('\n');
+  }
+  if (timeline.missing === 'log-gap') {
+    return [...lines, 'A skipped step leaves the writer unknown.', ...noteLines(timeline.notes ?? [])].join('\n');
   }
   if (timeline.missing === 'never-written') {
     lines.push(`no timeline: '${shownPath(timeline.key)}' was never written and never read in this log.`);

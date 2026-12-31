@@ -13,6 +13,7 @@ import { deepFreeze, freezeReplayState } from '../capture/freeze.js';
 import { applyReplayMasks, maskPaths } from '../memory/replayMasks.js';
 import type { CommitBundle, MemoryPatch } from '../memory/types.js';
 import { applySmartMergeInto } from '../memory/utils.js';
+import { replayRows } from './replayRows.js';
 import { readLog } from './bundles.js';
 import type { FoldBasis, FoldedState, FoldSource, LogGap } from './types.js';
 
@@ -28,17 +29,55 @@ export interface ReadSource {
  * `history` (a subflow's own log) — narrowing the rows to commit bundles as it
  * goes (see `bundles.ts`: a row that is not one becomes an index-holding gap).
  */
-export function readSource(source: FoldSource | undefined): ReadSource {
+function sourceParts(source: FoldSource | undefined) {
   const base = (source as { initialState?: Record<string, unknown> } | undefined)?.initialState;
-  if (!source) return { log: [], gaps: [], base };
+  if (!source) return { raw: [], base };
   const withLog = source as { commitLog?: readonly unknown[] };
   const raw = Array.isArray(withLog.commitLog)
     ? withLog.commitLog
     : Array.isArray((source as { history?: readonly unknown[] }).history)
     ? (source as { history: readonly unknown[] }).history
     : undefined;
-  const { log, gaps } = readLog(raw);
-  return { log, gaps, base };
+  return { raw: raw ?? [], base };
+}
+
+export function readSource(source: FoldSource | undefined, through = Infinity): ReadSource {
+  const { raw, base } = sourceParts(source);
+  const prefix = through < raw.length - 1 ? raw.slice(0, Math.max(0, through + 1)) : raw;
+  return { ...readLog(prefix, base), base };
+}
+
+// Runs without a new seed continue the previous state. Validate those
+// commits together so list lengths carry over, then restore local indices.
+export function readChain(sources: readonly FoldSource[]): ReadSource[] {
+  if (sources.length === 1) return [readSource(sources[0])];
+  const parts = sources.map(sourceParts);
+  const result: ReadSource[] = [];
+  for (let first = 0; first < parts.length; ) {
+    let end = first + 1;
+    while (end < parts.length && !parts[end].base) end++;
+    const group = parts.slice(first, end);
+    const raw = group.length === 1 ? group[0].raw : group.flatMap((p) => Array.from(p.raw));
+    const { log, gaps } = readLog(raw, group[0].base);
+    let start = 0,
+      nextGap = 0;
+    for (const part of group) {
+      const stop = start + part.raw.length;
+      const local: LogGap[] = [];
+      while (nextGap < gaps.length && gaps[nextGap].index < stop) {
+        const gap = gaps[nextGap++];
+        local.push({ ...gap, index: gap.index - start });
+      }
+      result.push({
+        base: part.base,
+        log: group.length === 1 ? log : log.slice(start, stop),
+        gaps: Object.freeze(local),
+      });
+      start = stop;
+    }
+    first = end;
+  }
+  return result;
 }
 
 /**
@@ -95,7 +134,7 @@ function applyLeg(
     const bundle = leg.log[i];
     if (!bundle) continue;
     for (const path of maskPaths(bundle.redactedPaths)) redactedPaths.add(path);
-    applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, bundle.trace);
+    applySmartMergeInto(out, bundle.updates as MemoryPatch, bundle.overwrite as MemoryPatch, replayRows(bundle.trace));
     applyReplayMasks(out, bundle.redactedPaths);
   }
   return skipped;
@@ -204,5 +243,5 @@ export function stateAt(source: FoldSource | undefined, commitIdx: number): Fold
   // stopped. (±Infinity needs no special case: it clamps like any index past
   // either end.)
   const asked = Number.isNaN(commitIdx) ? -1 : Math.floor(commitIdx);
-  return foldLegs([readSource(source)], 0, asked);
+  return foldLegs([readSource(source, asked)], 0, asked);
 }

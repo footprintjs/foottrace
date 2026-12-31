@@ -93,7 +93,7 @@ export function sliceForKey(
     // 'never-written' already says the value came from before the run; a redaction that hid the write does not.
     return {
       ...base,
-      missing: 'never-written',
+      missing: basis.includes('log-gap') ? 'log-gap' : 'never-written',
       ...(value.includes('redacted') && { notes: [redactedValueNote(normalisedKey)] }),
     };
   }
