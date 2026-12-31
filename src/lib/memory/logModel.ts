@@ -140,6 +140,24 @@ export function leavesStringAbove(bundle: CommitBundle, key: string): boolean {
   return false;
 }
 
+/** A nested delete cannot replace a string container. A later sibling
+ * can replace it and change the queried character without naming it. */
+export function writerVerdict(bundle: CommitBundle, key: string, nested: boolean): 'writer' | 'history' | 'skip' {
+  let write = false;
+  let needsHistory = false;
+  queryWork.units += bundle.trace.length;
+  for (const row of bundle.trace) {
+    const match = relation(row.path, key);
+    if (match === 'around') needsHistory = true;
+    else if (match !== undefined) {
+      if (row.verb !== 'delete' || !nested) write = true;
+      else needsHistory = true;
+    }
+  }
+  if (write && (!needsHistory || !leavesStringAbove(bundle, key))) return 'writer';
+  return needsHistory ? 'history' : 'skip';
+}
+
 export class LogModel {
   readonly index: WriterIndex;
   private readonly roots = new Map<string, RootRows>();
@@ -147,7 +165,12 @@ export class LogModel {
   private readonly changesByKey = new Map<string, number[]>();
   private readonly writersByKey = new Map<string, number[]>();
 
-  constructor(readonly log: readonly CommitBundle[], private readonly reader?: ValueReader) {
+  constructor(
+    readonly log: readonly CommitBundle[],
+    private readonly reader?: ValueReader,
+    // Input to a single read-source question. Never store a seeded model in MODELS.
+    private readonly initial?: { readonly root: string; readonly value: unknown },
+  ) {
     this.index = buildWriterIndex(log);
     for (const bundle of log) queryWork.units += bundle.trace.length;
   }
@@ -220,6 +243,7 @@ export class LogModel {
     const rr = this.rootRows(root);
     queryWork.units += rr.rows.length;
     foldKey(rr.rows, [root], {
+      start: this.initial?.root === root ? this.initial.value : undefined,
       copyValue: this.reader?.copyValue,
       generations: {
         at: (c, state) => {
@@ -271,6 +295,7 @@ export class LogModel {
     const included = this.reader ? rows.slice(0, historyPrefix(rows, before)) : rows;
     queryWork.units += included.length;
     foldKey(included, segs, {
+      start: this.initial?.root === segs[0] ? this.initial.value : undefined,
       copyValue: this.reader?.copyValue,
       everyRow: true,
       observe: (touch, before, after) => {

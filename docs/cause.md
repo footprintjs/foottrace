@@ -385,12 +385,21 @@ API. An optional note never suppresses an observed writer or creates a link.
 A legacy note with contradictory read or write tracking and channel status is
 malformed, so the entire note is refused.
 
-The root package's `findReadSources` also reports an `absenceReason` when
-there is no visible writer for a valid read. `redacted` means a redaction at or
-above the queried key could hide a writer within the read's bound.
-`never-written` describes writes in the supplied log through that bound.
-The result always carries a separate `initialStatePresence` of `present`,
-`absent`, or `unknown` based on the optional plain `initialState` record.
+The root package's `findReadSources` uses the same whole-commit checks as
+replay. A skipped commit breaks the chain of evidence. Only writes after
+that gap and before the last possible look can supply this read. If no
+such writer is visible, the answer has no absence reason. Inspect
+`stateAt` through that last look for skipped positions. A later gap
+cannot affect an earlier pinned read.
+
+For an intact visible prefix with no writer, `absenceReason` says whether
+a redaction at or above the key could hide a writer (`redacted`) or the
+supplied log contains no recorded write (`never-written`). The separate
+`initialStatePresence` reports whether the supplied plain initial state
+holds the key. Pass the initial state when asking about a nested field.
+Deleting its parent can remove a field that existed before the run.
+Replacing the parent while preserving that field does not make the
+replacement a new source for it. A direct write still counts.
 
 ## 3. Explain a selected node within bounds
 

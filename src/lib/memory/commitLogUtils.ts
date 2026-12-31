@@ -9,9 +9,10 @@ import { isPlainObject } from '../capture/valueKinds.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
 import { queryWork, relation, rootOf, writesOnlyInside } from './keyPaths.js';
-import { leavesStringAbove, logModel, memoisedModel } from './logModel.js';
+import { logModel, memoisedModel, writerVerdict } from './logModel.js';
 import { isContainer, nativeGet } from './pathOps.js';
-import { type ReadSources, readSourcesOf } from './readWindow.js';
+import type { ReadSources } from './readWindow.js';
+import { readSourceWriters } from './readSourceWriters.js';
 import { windowOf } from './windowPlacement.js';
 import { DELIM, pathSegments } from '../record-paths/codec.js';
 import type { CommitBundle, CommitPhase } from './types.js';
@@ -73,37 +74,46 @@ export interface WindowedReadSources extends ReadSources {
   readonly initialStatePresence: 'present' | 'absent' | 'unknown';
 }
 
-function initialStatePresence(options: unknown, key: string): WindowedReadSources['initialStatePresence'] {
-  if (typeof options !== 'object' || options === null) return 'unknown';
+interface InitialRead {
+  readonly presence: WindowedReadSources['initialStatePresence'];
+  readonly root?: unknown;
+}
+
+// Keep the root for a parent comparison only if the path was safe to inspect.
+// A read with no parent edit still inspects only these own descriptors.
+function initialRead(options: unknown, key: string): InitialRead {
+  const unknown = { presence: 'unknown' } as const;
+  if (typeof options !== 'object' || options === null) return unknown;
   try {
     const base = Object.getOwnPropertyDescriptor(options, 'initialState');
-    if (!base || !Object.hasOwn(base, 'value')) return 'unknown';
+    if (!base || !Object.hasOwn(base, 'value')) return unknown;
     let current: unknown = base.value;
-    if (!isPlainObject(current)) return 'unknown';
+    if (!isPlainObject(current)) return unknown;
 
-    const segments = pathSegments(key);
-    for (const [index, segment] of segments.entries()) {
-      if (!isContainer(current)) return 'absent';
+    let root: unknown;
+    for (const [index, segment] of pathSegments(key).entries()) {
+      if (!isContainer(current)) return { presence: 'absent', root };
       const slot = Object.getOwnPropertyDescriptor(current, segment);
-      if (!slot) return Reflect.has(current, segment) ? 'unknown' : 'absent';
-      if (!Object.hasOwn(slot, 'value')) return 'unknown';
-      if (index === segments.length - 1) return 'present';
+      if (!slot) return Reflect.has(current, segment) ? unknown : { presence: 'absent', root };
+      if (!Object.hasOwn(slot, 'value')) return unknown;
       current = slot.value;
+      if (index === 0) root = current;
     }
+    return { presence: 'present', root };
   } catch {
     // A proxy that refuses inspection supplies no initial-state evidence.
+    return unknown;
   }
-  return 'unknown';
 }
 
 /**
  * What the step whose FIRST bundle is `commitLog[position]` could have read when it read `key`: the
  * public door of the one rule (`readWindow.ts`). Answers ARRAY positions: `before`, the last write
- * before the step began (-1: none, the value is from before the run), and `during`, the writes inside
- * its read window. `during` empty: `before` is the source, for certain. Otherwise each of them is a
- * possible source and the real one is among them; `overlapOf(sources, at)` gives the mark of one.
- * With no visible writer, `absenceReason` describes the log through the read's last possible look.
- * `initialStatePresence` separately describes the supplied base and does not add a log writer.
+ * before the step began (-1: none established), and `during`, the writes inside
+ * its read window. A skipped commit clears attribution through that position. If that gap
+ * leaves no visible writer, no absence reason is asserted. Check stateAt for skipped positions.
+ * With no gap and no visible writer, `absenceReason` describes the log through the read's last possible look.
+ * `initialStatePresence` describes the base. Parent edits compare against that base without adding a writer.
  *
  * WHY NOT `findLastWriter(commitLog, key, position)`: that dates the read at the step's commit. For a
  * step that read `key` when it started and committed after a sibling wrote it, the sibling is then
@@ -121,8 +131,10 @@ export function findReadSources(
   options?: { readonly initialState?: Readonly<Record<string, unknown>> },
 ): WindowedReadSources {
   const window = windowOf(commitLog, position);
-  const sources = readSourcesOf(key, window, (path, before) => lastWriterPosition(commitLog, path, before));
+  const initial = initialRead(options, key);
+  const { sources, interrupted } = readSourceWriters(commitLog, key, window, initial.root);
   const logAnswer =
+    interrupted ||
     sources.before !== -1 ||
     sources.during.length ||
     !Number.isSafeInteger(position) ||
@@ -130,7 +142,7 @@ export function findReadSources(
     position >= commitLog.length
       ? sources
       : { ...sources, absenceReason: noVisibleWriterReason(commitLog, key, window.end) };
-  return { ...logAnswer, initialStatePresence: initialStatePresence(options, key) };
+  return { ...logAnswer, initialStatePresence: initial.presence };
 }
 
 /** {@link findLastWriter}'s answer as an ARRAY position (-1: no commit before `beforeIdx` wrote `key`). */
@@ -142,19 +154,9 @@ export function lastWriterPosition(commitLog: readonly CommitBundle[], key: stri
   // (or a nested `delete`, which cannot replace a string container) needs a verdict — the model's.
   const nested = rootOf(key) !== key;
   for (let i = end - 1; i >= 0; i--) {
-    let write = false;
-    let needsVerdict = false;
-    queryWork.units += commitLog[i].trace.length;
-    for (const t of commitLog[i].trace) {
-      const r = relation(t.path, key);
-      if (r === 'around') needsVerdict = true;
-      else if (r !== undefined) {
-        if (t.verb !== 'delete' || !nested) write = true;
-        else needsVerdict = true;
-      }
-    }
-    if (write && (!needsVerdict || !leavesStringAbove(commitLog[i], key))) return i;
-    if (needsVerdict) return logModel(commitLog).lastWriterBefore(key, end);
+    const verdict = writerVerdict(commitLog[i], key, nested);
+    if (verdict === 'writer') return i;
+    if (verdict === 'history') return logModel(commitLog).lastWriterBefore(key, end);
   }
   return -1;
 }
