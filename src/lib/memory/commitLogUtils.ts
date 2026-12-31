@@ -6,18 +6,17 @@
  */
 
 import { mayIndexList, replayRows } from '../time-travel/replayRows.js';
-import { isPlainObject } from '../capture/valueKinds.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import type { RegisteredCode } from './honesty.js';
 import { queryWork, relation, rootOf, writesOnlyInside } from './keyPaths.js';
-import { LogModel, logModel, memoisedModel, writerVerdict } from './logModel.js';
-import { isContainer, isDeniedSegment, nativeGet } from './pathOps.js';
+import { logModel, memoisedModel, writerVerdict } from './logModel.js';
+import { nativeGet } from './pathOps.js';
 import type { ReadSources } from './readWindow.js';
-import { initialData, readSourceWriters } from './readSourceWriters.js';
+import { initialRead, writerModel, readSourceWriters } from './readSourceWriters.js';
 import { isQueryGap, isTraceGap } from '../time-travel/bundles.js';
 import { maskPaths } from './replayMasks.js';
 import { windowOf } from './windowPlacement.js';
-import { DELIM, pathSegments } from '../record-paths/codec.js';
+import { DELIM } from '../record-paths/codec.js';
 import type { CommitBundle, CommitPhase } from './types.js';
 import { type Touch, foldKey, isTotal, isVerb, UnknownVerbError } from './verbs.js';
 
@@ -65,13 +64,14 @@ export function findCommits(commitLog: CommitBundle[], stageId: string): CommitB
  *   A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
  * @param beforeIdx Looks only before this entry of the record. Without it, at all of them.
  * @param options Supply the starting state to validate list edits and compare children across parent writes.
- * The starting state itself never counts as a writer.
+ * The starting state itself never counts as a writer. Pass `{source:'saved'}` for JSON records.
+ * Saved paths address stored object fields and list items. Strings have no child fields.
  */
 export function findLastWriter(
   commitLog: CommitBundle[],
   key: string,
   beforeIdx?: number,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
 ): CommitBundle | undefined {
   return writerLookup(commitLog, key, beforeIdx, options).writer;
 }
@@ -80,15 +80,12 @@ export function findLastWriter(
 // Admission needs every affected root, while the writer comparison needs only the selected one.
 function writerLookup(log: CommitBundle[], key: string, before: number | undefined, options: unknown) {
   const initial = options ? initialRead(options, key) : undefined;
-  if (!initial || !initial.base) {
+  if (!initial || (!initial.base && !initial.saved)) {
     const at = lastWriterPosition(log, key, before, true);
     return { writer: at >= 0 ? log[at] : undefined };
   }
   const end = Math.max(0, Math.min(before ?? log.length, log.length));
-  const root = rootOf(key);
-  const value = isDeniedSegment(root) ? undefined : initialData(initial.root, key);
-  const prefix = end === log.length ? log : log.slice(0, end);
-  const model = new LogModel(prefix, undefined, { root, value }).forReplay(initial.base, initialData);
+  const model = writerModel(log, key, end, initial, initial.saved);
   const at = model.lastWriterBefore(key, end);
   return { writer: at >= 0 ? log[at] : undefined, model };
 }
@@ -100,40 +97,6 @@ export interface WindowedReadSources extends ReadSources {
   readonly absenceReason?: RegisteredCode<'never-written' | 'redacted'>;
   /** Whether the supplied plain initial state holds this key as an own data property. */
   readonly initialStatePresence: 'present' | 'absent' | 'unknown';
-}
-
-interface InitialRead {
-  readonly presence: WindowedReadSources['initialStatePresence'];
-  readonly root?: unknown;
-  readonly base?: Readonly<Record<string, unknown>>;
-}
-
-// Keep the root for a parent comparison only if the path was safe to inspect.
-// A read with no parent edit still inspects only these own descriptors.
-function initialRead(options: unknown, key: string): InitialRead {
-  const unknown = { presence: 'unknown' } as const;
-  if (typeof options !== 'object' || options === null) return unknown;
-  try {
-    const base = Object.getOwnPropertyDescriptor(options, 'initialState');
-    if (!base || !Object.hasOwn(base, 'value')) return unknown;
-    let current: unknown = base.value;
-    if (!isPlainObject(current)) return unknown;
-
-    const seed = current as Readonly<Record<string, unknown>>;
-    let root: unknown;
-    for (const [index, segment] of pathSegments(key).entries()) {
-      if (!isContainer(current)) return { presence: 'absent', root, base: seed };
-      const slot = Object.getOwnPropertyDescriptor(current, segment);
-      if (!slot) return { presence: Reflect.has(current, segment) ? 'unknown' : 'absent', root, base: seed };
-      if (!Object.hasOwn(slot, 'value')) return { ...unknown, root, base: seed };
-      current = slot.value;
-      if (index === 0) root = current;
-    }
-    return { presence: 'present', root, base: seed };
-  } catch {
-    // A proxy that refuses inspection supplies no initial-state evidence.
-    return unknown;
-  }
 }
 
 /**
@@ -150,6 +113,7 @@ function initialRead(options: unknown, key: string): InitialRead {
  * named and the real source is left out. The step's bundle says when it looked at state
  * (`CommitBundle.beganAt` / `sawUntil`), and this function reads it.
  *
+ * @param options   Use `{source:'saved', initialState}` for a saved JSON record. Omit initialState if unknown.
  * @param position  The ARRAY position of the step's first bundle (a later bundle of the same
  *                  `runtimeStageId` is a continuation and carries no reads of its own).
  * @param key       A DELIM-joined path (`normalisePath`); a top-level key is a one-segment path.
@@ -158,14 +122,14 @@ export function findReadSources(
   commitLog: readonly CommitBundle[],
   position: number,
   key: string,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
 ): WindowedReadSources {
   const initial = initialRead(options, key);
   if (!Number.isSafeInteger(position) || position < 0 || position >= commitLog.length) {
     return { before: -1, during: [], initialStatePresence: initial.presence };
   }
   const window = windowOf(commitLog, position);
-  const { sources, interrupted, masked } = readSourceWriters(commitLog, key, window, initial.root, initial.base);
+  const { sources, interrupted, masked } = readSourceWriters(commitLog, key, window, initial);
   const answer = { ...sources, initialStatePresence: initial.presence };
   if (interrupted || sources.before !== -1 || sources.during.length) {
     return masked ? { ...answer, redacted: true } : answer;
@@ -188,8 +152,8 @@ export function lastWriterPosition(
   // (or a nested `delete`, which cannot replace a string container) needs a verdict — the model's.
   const nested = rootOf(key) !== key;
   for (let i = end - 1; i >= 0; i--) {
-    if (replay && mayIndexList(commitLog[i])) return logModel(commitLog).forReplay().lastWriterBefore(key, end);
     if (replay ? isQueryGap(commitLog[i]) : isTraceGap(commitLog[i])) return -1;
+    if (replay && mayIndexList(commitLog[i])) return logModel(commitLog).forReplay().lastWriterBefore(key, end);
     const verdict = writerVerdict(commitLog[i], key, nested);
     if (verdict === 'writer') return i;
     if (verdict === 'history') {
@@ -432,7 +396,7 @@ export function findLastWriterWithBasis(
   commitLog: CommitBundle[],
   key: string,
   beforeIdx?: number,
-  options?: { readonly initialState?: Readonly<Record<string, unknown>> },
+  options?: { readonly initialState?: Readonly<Record<string, unknown>>; readonly source?: 'saved' },
 ): WriterWithBasis {
   const { writer, model: seeded } = writerLookup(commitLog, key, beforeIdx, options);
   if (writer === undefined) {

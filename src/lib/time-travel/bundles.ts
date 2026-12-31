@@ -213,7 +213,12 @@ export function replayRefusal(row: unknown): string | undefined {
 /** Typed queries retain their own UnknownVerbError and do not require
  * stage labels. An already-admitted gap must never look like a no-op. */
 export function isTraceGap(bundle: CommitBundle): boolean {
-  return bundle === GAP_BUNDLE || maskRefusal(bundle.redactedPaths) !== undefined;
+  if (bundle === GAP_BUNDLE || !Array.isArray(bundle?.trace) || maskRefusal(bundle.redactedPaths) !== undefined)
+    return true;
+  // Check the entire commit before any path is split or added to a writer index.
+  // Iteration also sees holes in a caller-supplied trace.
+  for (const row of bundle.trace) if (typeof row?.path !== 'string') return true;
+  return false;
 }
 
 export function isQueryGap(bundle: CommitBundle): boolean {

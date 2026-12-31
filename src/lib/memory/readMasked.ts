@@ -1,6 +1,6 @@
 import { pathSegments } from '../record-paths/codec.js';
 import { queryWork, relation } from './keyPaths.js';
-import { ownChild } from './pathOps.js';
+import { isArrayIndexKey, ownChild } from './pathOps.js';
 import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
 import { applyReplayMasks } from './replayMasks.js';
 import type { CommitBundle } from './types.js';
@@ -14,8 +14,11 @@ export interface MaskedHistory {
 }
 
 // The placeholder is a scalar, never a list of addressable characters.
-function child(state: unknown, parts: readonly string[]): unknown {
-  for (const part of parts) state = ownChild(state, part);
+function child(state: unknown, parts: readonly string[], saved: boolean): unknown {
+  for (const part of parts) {
+    if (saved && Array.isArray(state) && !isArrayIndexKey(part)) return undefined;
+    state = ownChild(state, part);
+  }
   return state;
 }
 
@@ -31,6 +34,7 @@ export function maskedHistory(
   initial: unknown,
   equal: (a: unknown, b: unknown) => boolean,
   copyValue?: <T>(value: T) => T,
+  saved = false,
 ): MaskedHistory {
   const parts = pathSegments(key),
     root = parts[0];
@@ -56,7 +60,7 @@ export function maskedHistory(
       if (match !== undefined) legacy = false;
       row++;
     }
-    const before = parent ? child(state, parts) : undefined;
+    const before = parent ? child(state, parts, saved) : undefined;
     queryWork.units += row - start + 1;
     if (row > start) {
       const value = foldKey(rows.slice(start, row), [root], { start: state[root], copyValue });
@@ -72,8 +76,8 @@ export function maskedHistory(
       }
       mark++;
     }
-    if (parent && !equal(before, child(state, parts))) parents.push(at);
+    if (parent && !equal(before, child(state, parts, saved))) parents.push(at);
   }
-  const value = child(state, parts);
+  const value = child(state, parts, saved);
   return { parents, value: legacy && value === LOG_PLACEHOLDER ? LEGACY_SCOPE_MARK : value, lastMask, lastHidden };
 }

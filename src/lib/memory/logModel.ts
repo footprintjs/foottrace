@@ -93,7 +93,7 @@ function isFrozenLog(log: readonly CommitBundle[]): boolean {
   // The shape `EventLog · record` leaves: the bundle, its payloads and its rows. A hand-built log
   // frozen less deeply than that could change after a query, so it is never memoised.
   for (const bundle of log) {
-    if (!Object.isFrozen(bundle) || !Object.isFrozen(bundle.trace)) return false;
+    if (!Object.isFrozen(bundle) || !Array.isArray(bundle?.trace) || !Object.isFrozen(bundle.trace)) return false;
     // Freezing a Set does not freeze its contents. Mutable array masks are
     // watched separately so a shallow snapshot can reuse an unchanged index.
     if (bundle.redactedPaths !== undefined && !Array.isArray(bundle.redactedPaths)) return false;
@@ -215,14 +215,14 @@ export class LogModel {
     readonly log: readonly CommitBundle[],
     private readonly reader?: ValueReader,
     // Input to a single read or writer question. Never store a seeded model in MODELS.
-    private readonly initial?: { readonly root: string; readonly value: unknown },
+    private readonly initial?: { readonly root: string; readonly value: unknown; readonly saved?: boolean },
   ) {
     // The older typed log lookups can also receive a decoded saved record.
     // Keep rejected positions, including gaps in already-admitted logs.
     let admitted: CommitBundle[] | undefined;
     const watch = !reader && !initial && Object.isFrozen(log);
     for (const [at, bundle] of log.entries()) {
-      const paths = bundle.redactedPaths;
+      const paths = bundle?.redactedPaths;
       if (watch && Array.isArray(paths) && !Object.isFrozen(paths))
         this.mutableMasks.push({ paths, saved: paths.slice() });
       if (isTraceGap(bundle)) {
@@ -249,8 +249,10 @@ export class LogModel {
    * A seeded read model contains exactly the prefix visible to that read. */
   visibleHistory(key: string, before: number, base?: Readonly<Record<string, unknown>>): MaskedHistory | undefined {
     const root = rootOf(key);
+    // Saved JSON needs the same whole-commit comparison even without a mask.
+    // A live selector may also address intrinsic JS values, such as a character.
     const positions = this.masks.get(root);
-    if (!positions || positions[0] >= before) return undefined;
+    if ((!this.initial?.saved || key === root) && (!positions || positions[0] >= before)) return undefined;
     const end = this.initial ? this.log.length : Math.min(before, this.log.length);
     // Only a single-use seeded read can reuse this projection. Never retain
     // a caller's base or a returned value in a shared log model.
@@ -264,12 +266,13 @@ export class LogModel {
     const view = maskedHistory(
       this.log,
       this.refuseThrough(root, end - 1).rows,
-      positions,
+      positions ?? [],
       key,
       end,
       initial,
       (a, b) => this.equal(a, b),
       this.reader?.copyValue,
+      this.initial?.saved,
     );
     if (this.initial) this.visible = { key, history: view };
     return view;

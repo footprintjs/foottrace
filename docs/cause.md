@@ -423,11 +423,23 @@ Inspect `stateAt().skipped` for the affected positions. Check the
 write can restore certainty. A later append can identify a writer while
 the earlier contents remain uncertain.
 
-When the record includes a starting state, pass it to the writer lookup.
-For example, `findLastWriter(log, "ok", undefined, { initialState })` searches
-the whole log. Replace `undefined` with a position to search only earlier
-steps. `findLastWriterWithBasis` takes the same arguments and explains gaps.
-Without the fourth argument, both helpers still use the log alone.
+When inspecting a saved JSON record, tell the lookup where it came from.
+Pass the recorded starting state if available.
+
+```ts
+const options = { source: 'saved', initialState: record.initialState } as const;
+const log = record.commitLog;
+const last = findLastWriter(log, 'ok', undefined, options);
+const reason = findLastWriterWithBasis(log, 'ok', undefined, options);
+const sources = findReadSources(log, position, 'ok', options);
+```
+
+Replace `undefined` with a position to search only earlier steps.
+For a saved list, only actual items have paths. A string has no children.
+The names `length` and `map` can still be fields of an object.
+Omitting `source` preserves live JavaScript lookups, including individual
+string characters. A malformed trace path rejects the whole step for writer
+attribution. A later complete write can establish a new writer.
 
 For a starting state of `{"a":[]}`, a step that writes both `a.note` and
 `ok` is invalid because a list accepts only item indices. Neither write
@@ -438,6 +450,11 @@ They never count as a step that wrote it.
 The same list rule applies to the stored values in `overwrite` and
 `updates`. For the path `["a","length"]`, `{"a":[]}` has no such value.
 An object like `{"a":{"length":0}}` supplies a real value.
+
+If a step changes a list into an object and writes a field under it, the
+writer now stores the field on the object in the recorded data too. JSON
+drops extra named properties attached to a list. Earlier files missing
+such a value cannot recover it from the trace alone.
 
 JSON preserves an explicit `null` and an explicit `delete` operation.
 A live JavaScript field holding `undefined` can disappear in JSON.
