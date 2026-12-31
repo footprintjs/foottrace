@@ -1,4 +1,4 @@
-import { bundleRefusal, readLog } from '../time-travel/bundles.js';
+import { replayRefusal, readLog } from '../time-travel/bundles.js';
 import { putOwn } from '../capture/ownData.js';
 import { isPlainObject } from '../capture/valueKinds.js';
 import { pathSegments } from '../record-paths/codec.js';
@@ -42,7 +42,7 @@ export function readSourceWriters(log: readonly CommitBundle[], key: string, win
     if (!history) {
       for (let i = end - 1; i >= 0; i--) {
         const bundle = log[i];
-        if (bundleRefusal(bundle) !== undefined) {
+        if (replayRefusal(bundle) !== undefined) {
           gap = i;
           return -1;
         }

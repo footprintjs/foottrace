@@ -205,8 +205,8 @@ const HEADER = [
   "type TodayProvenance = 'empty-log' | 'never-written' | 'not-an-array';",
   "type TodayFed = 'per-write' | 'stage' | 'built-on-view';",
   "type TodayAttribution = 'append-verb' | 'prefix-inference' | 'whole-value';",
-  "type TodayValue = 'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted';",
-  "type TodayWriter = 'never-written' | 'nested-rows' | 'redacted';",
+  "type TodayValue = 'log-gap' | 'never-written' | 'deleted' | 'nested-rows' | 'from-initial-state' | 'redacted';",
+  "type TodayWriter = 'log-gap' | 'never-written' | 'nested-rows' | 'redacted';",
   "type TodayOverlap = 'replaced-while-running' | 'written-while-running';",
   "type TodayViewOverlap = 'view-not-placed';",
   // every declared vocabulary, plus the four codes a field carries instead of a `code` value

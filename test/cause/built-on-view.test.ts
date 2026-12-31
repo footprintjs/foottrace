@@ -16,6 +16,7 @@
  * of the key in its window, a step that also read the key, the cap on edges), security (a mark that
  * cannot be one; the cost of one question on a record made to be expensive).
  */
+import { recordPatch } from '../helpers/recordPatch.js';
 import { describe, expect, it } from 'vitest';
 
 import { createRecordGraph, createStoredRecordGraph, explain } from '../../src/cause.js';
@@ -42,7 +43,10 @@ function commit(id: string, idx: number, rows: Row[], extra: object = {}) {
     runtimeStageId: `${id}#${idx}`,
     trace: rows,
     redactedPaths: [],
-    overwrite: Object.fromEntries(rows.filter((row) => row.verb === 'set').map((row) => [row.path, idx])),
+    overwrite: recordPatch(
+      rows.filter((row) => row.verb === 'set').map((row) => row.path),
+      idx,
+    ),
     updates: {},
     ...extra,
   };

@@ -26,8 +26,8 @@
  * is not frozen (hand-built, parsed from JSON) gets a fresh model per question.
  */
 
-import { readLog } from '../time-travel/bundles.js';
-import { maskPaths, maskRefusal } from './replayMasks.js';
+import { GAP_BUNDLE, isQueryGap, isTraceGap } from '../time-travel/bundles.js';
+import { maskPaths } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import { deepEqual } from './equality.js';
 import {
@@ -176,6 +176,23 @@ export class LogModel {
   private readonly masks = new Map<string, number[]>();
   private visible?: { key: string; history: MaskedHistory };
   private readonly gaps: number[] = [];
+  private replay?: LogModel;
+
+  /** A trace index can describe a value-free projection (e.g. provenance).
+   * Only replay and value queries require stored operands. Reuse the index
+   * on a complete log and build a filtered view only when it has a gap. */
+  forReplay(): LogModel {
+    if (this.replay) return this.replay;
+    let admitted: CommitBundle[] | undefined;
+    for (const [at, bundle] of this.log.entries()) {
+      if (bundle !== GAP_BUNDLE && isQueryGap(bundle)) {
+        admitted ??= this.log.slice();
+        admitted[at] = GAP_BUNDLE;
+      }
+    }
+    this.replay = admitted ? new LogModel(admitted, this.reader, this.initial) : this;
+    return this.replay;
+  }
   private readonly mutableMasks: { paths: readonly string[]; saved: readonly string[] }[] = [];
 
   masksUnchanged(): boolean {
@@ -195,16 +212,18 @@ export class LogModel {
     private readonly initial?: { readonly root: string; readonly value: unknown },
   ) {
     // The older typed log lookups can also receive a decoded saved record.
-    // Refuse the same bad mask lists as replay, retaining array positions.
+    // Keep rejected positions, including gaps in already-admitted logs.
     let admitted: CommitBundle[] | undefined;
     const watch = !reader && !initial && Object.isFrozen(log);
     for (const [at, bundle] of log.entries()) {
       const paths = bundle.redactedPaths;
       if (watch && Array.isArray(paths) && !Object.isFrozen(paths))
         this.mutableMasks.push({ paths, saved: paths.slice() });
-      if (maskRefusal(bundle.redactedPaths) !== undefined) {
-        admitted ??= log.slice();
-        admitted[at] = readLog([bundle]).log[0];
+      if (isTraceGap(bundle)) {
+        if (bundle !== GAP_BUNDLE) {
+          admitted ??= log.slice();
+          admitted[at] = GAP_BUNDLE;
+        }
         this.gaps.push(at);
         continue;
       }
@@ -426,10 +445,15 @@ export class LogModel {
     return writers;
   }
 
+  /** Last refused position in the exclusive prefix, or -1 on a clean prefix. */
+  lastGapBefore(before: number): number {
+    return this.gaps.length ? lastBefore(this.gaps, before) : -1;
+  }
+
   /** The ARRAY position of the last commit before `before` that wrote `key`, or -1. */
   lastWriterBefore(key: string, before: number): number {
     const writer = this.lastCandidate(key, before);
-    return this.gaps.length && writer <= lastBefore(this.gaps, before) ? -1 : writer;
+    return writer > this.lastGapBefore(before) ? writer : -1;
   }
 
   private lastCandidate(key: string, before: number): number {

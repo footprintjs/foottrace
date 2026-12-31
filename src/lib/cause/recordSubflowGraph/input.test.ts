@@ -1,3 +1,4 @@
+import { recordPatch } from '../../../../test/helpers/recordPatch.js';
 import { describe, expect, it } from 'vitest';
 import { createRecordGraph, explain } from '../../../cause.js';
 import type { RecordScope } from '../../../cause.js';
@@ -20,7 +21,7 @@ function commit(runtimeStageId: string, idx: number, path: string, readKeys: str
     stageId: runtimeStageId,
     stage: runtimeStageId,
     trace: [{ path, verb: 'set', readKeys }],
-    overwrite: { [path]: 'fixture' },
+    overwrite: recordPatch([path], 'fixture'),
     updates: {},
     redactedPaths: [],
   };
@@ -46,7 +47,7 @@ function fixture(options: FixtureOptions = {}) {
   const first = commit('source#0', 0, 'a.b');
   // These two canonical paths are different: one literal root, one nested path.
   first.trace.push({ path: 'a\u001fb', verb: 'set', readKeys: [] });
-  first.overwrite['a\u001fb'] = 'nested fixture';
+  first.overwrite.a = { b: 'nested fixture' };
   const parentLog = [first, commit('mount#0', 1, 'mounted'), commit('later#2', 2, 'a.b')];
   const childLog = [
     commit('mount#0', 0, 'input'),

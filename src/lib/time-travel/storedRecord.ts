@@ -59,7 +59,7 @@ import { readerLimits } from '../evidence/readerLimits.js';
 import type { LogAddress } from '../memory/eventPosition.js';
 import { LOG_OUTCOMES, type LogOutcome, type Meta, type RecordEntry } from '../memory/sink.js';
 import type { CommitBundle } from '../memory/types.js';
-import { absentRow, bundleRefusal, isPlainish, readLog } from './bundles.js';
+import { absentRow, replayRefusal, isPlainish, readLog } from './bundles.js';
 import type { LogGap, TimeTravelSource } from './types.js';
 
 /** A note the writer kept beside a log (`EventLog · note`), as stored. */
@@ -343,7 +343,7 @@ function readEntry(
   const kind = row.kind as RecordEntry['kind'];
   const { count, bundle } = payload;
   if (bundle === undefined) return { item: { entry, index, kind, count }, address };
-  const refusal = bundleRefusal(bundle);
+  const refusal = replayRefusal(bundle);
   const item: Placed =
     refusal === undefined ? { entry, index, kind, count, bundle } : { entry, index, kind, count, bundle, refusal };
   return { item, address };

@@ -1,3 +1,4 @@
+import { recordPatch } from '../helpers/recordPatch.js';
 import { explain } from '../../src/lib/cause/explain.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createRecordGraph } from '../../src/lib/cause/recordAdapter.js';
@@ -17,7 +18,7 @@ function commit(id: string, idx: number, writes: Record<string, string[] | undef
       ...(readKeys === undefined ? {} : { readKeys }),
     })),
     redactedPaths: [],
-    overwrite: Object.fromEntries(Object.keys(writes).map((k) => [k, idx])),
+    overwrite: recordPatch(Object.keys(writes), idx),
     updates: {},
   };
 }

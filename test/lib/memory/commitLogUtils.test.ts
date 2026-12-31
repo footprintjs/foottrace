@@ -20,7 +20,8 @@ function bundle(idx: number, stage: string, stageId: string, keys: string[], run
     runtimeStageId: runtimeStageId ?? `${stageId}#${idx}`,
     trace: keys.map((k) => ({ path: k, verb: 'set' as const })),
     redactedPaths: [],
-    overwrite: {},
+    // Exercise the writer index on complete sets. A missing value is a replay gap.
+    overwrite: Object.fromEntries(keys.map((key) => [key, idx])),
     updates: {},
   };
 }
