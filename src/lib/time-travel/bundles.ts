@@ -215,7 +215,8 @@ function decoded(bundle: CommitBundle): CommitBundle | string {
   return Object.defineProperties({}, descriptors) as CommitBundle;
 }
 
-function admit(row: unknown): CommitBundle | string {
+/** Validate and restore a single commit without applying it to any starting state. */
+export function admitBundle(row: unknown): CommitBundle | string {
   if (row === GAP_BUNDLE) return 'unreadable commit';
   const next = bundleRefusal(row) ?? decoded(row as CommitBundle);
   return typeof next === 'string' ? next : invalidPayload(next) ?? next;
@@ -223,7 +224,7 @@ function admit(row: unknown): CommitBundle | string {
 
 /** Check the whole commit before admitting any operation or writer. */
 export function replayRefusal(row: unknown): string | undefined {
-  const next = admit(row);
+  const next = admitBundle(row);
   return typeof next === 'string' ? next : undefined;
 }
 
@@ -285,7 +286,7 @@ export function readLog(
   let gaps: LogGap[] | undefined;
   let log = raw as CommitBundle[];
   for (let i = 0; i < raw.length; i++) {
-    const next = admit(raw[i]);
+    const next = admitBundle(raw[i]);
     if (typeof next !== 'string' && next === raw[i]) continue;
     if (log === raw) log = log.slice();
     if (typeof next === 'string') {
