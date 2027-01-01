@@ -1,5 +1,25 @@
 # Changelog
 
+## 5.0.0 — 2027-01-01
+
+### Changed
+
+- Migration: Use object fields for named data and canonical decimal indices for lists. Supply a list as the tail of an append. A rejected write now skips its whole commit in replay. See `docs/cause.md` for the parent merge rule and masked tails.
+- Migration: Check `log-gap` on value and writer explanations. Replay skips a whole commit if a required `set` value is absent. Use explicit `delete` for saved removals. See `docs/cause.md`.
+- Migration: Check `arrayProvenance` for `redacted` before reading a list's origins. A hidden list has no visible length or elements. `elementProvenance` returns `undefined` until a visible element exists again.
+- Migration: Handle `missing: 'log-gap'` for slices, timelines and list origins. A readable list can still have a gap warning. Store append tails in `overwrite`, merge values in `updates` and use consecutive list indices. See `docs/cause.md`.
+- Migration: Keep `cleared: true` on retained set rows when saving a deliberately cleared value. Readers can then restore that field or list position and replay sibling writes. Missing unmarked values remain gaps. A true deletion stays absent under later masks. A live lookup on a string can still read a character. Saved lookups use JSON fields only.
+- Saved write queries accept `{ source: 'saved' }` as the fourth argument to `findUnchangedWrites`. They respect matching restrictions and cannot certify tracking from a file. Read sources can report `redacted` alongside a writer.
+- Migration: Replay and value lookups enforce each commit's declared masks. When a path crosses an array or scalar, check for `'REDACTED'` before accessing the container. Invalid path lists leave a gap. Parent attribution uses the visible child after masking. See the saved record section in `docs/cause.md`.
+- Migration: When inspecting JSON, pass `{ source: 'saved', initialState }` to `findLastWriter`, `findLastWriterWithBasis` and `findReadSources`. Omit `initialState` if it was not recorded. Live calls keep their existing path behavior. A malformed trace path now creates a gap instead of throwing during writer lookup.
+- Record mixed list and object writes using the correct container for later fields, including `length`. Earlier files that lost a required value during serialization still contain a gap.
+- Migration: When calling `findUnchangedWrites` on a saved record, pass `{source: 'saved'}` and keep the starting state and commit values with the log. An unreadable commit or an impossible list edit before the requested point can leave a `commit-gap`. A contradictory clear anywhere in the log invalidates the evidence. Live lookups keep their existing behavior.
+- Migration: Pass `{ initialState }` as the fourth argument to `findLastWriter` or `findLastWriterWithBasis` when replaying a record with starting values. Existing calls still use the log alone. In saved write payloads, use a real object field for named values like `length`. A list supplies only indexed items. A missing operand skips the whole step.
+
+### Fixed
+
+- `findReadSources` now excludes commits that replay skips and clears earlier attribution across a gap. When comparing parent edits, it uses the supplied initial state to tell whether a nested value changed.
+
 ## 4.6.3 — 2026-12-24
 
 ### Documentation
