@@ -81,6 +81,74 @@ const observed = (commitIdx: number) => ({
   runtimeStageId: 's#' + commitIdx,
 });
 
+describe('saved unchanged writes require readable commits', () => {
+  const gap = { writes: [], gaps: [{ code: 'incomplete-record', reason: 'commit-gap' }] };
+  const retained = { writes: [observed(1)], gaps: [] };
+  function seeded() {
+    const record = input();
+    record.commitLog[0] = { ...step(0), trace: [{ path: 'units', verb: 'set' }], overwrite: { units: 4 } };
+    return { ...record, initialState: { items: [3] } };
+  }
+
+  it('distinguishes a conflicting mark, a missing operand, a saved clear and null', () => {
+    const record = seeded();
+    const ask = () => findUnchangedWrites(record, 'units', 2, saved);
+    const seed = record.commitLog[0];
+    expect(ask()).toEqual(retained);
+    Object.assign(seed.trace[0], { cleared: true });
+    expect(ask()).toEqual(gap);
+    expect(findUnchangedWrites(record, 'units')).toEqual(retained);
+    Reflect.deleteProperty(seed, 'overwrite');
+    expect(ask()).toEqual(gap);
+    seed.overwrite = {};
+    expect(ask()).toEqual(retained);
+    expect(seed.overwrite).toStrictEqual({});
+    Object.assign(seed.trace[0], { cleared: false });
+    expect(ask()).toEqual(gap);
+    Reflect.deleteProperty(seed.trace[0], 'cleared');
+    expect(ask()).toEqual(gap);
+    seed.overwrite = { units: null };
+    expect(ask()).toEqual(retained);
+  });
+
+  it('rejects malformed operands anywhere, including after the question', () => {
+    const record = seeded();
+    const ask = () => findUnchangedWrites(record, 'units', 2, saved);
+    const late = set(2, 1);
+    record.commitLog.push(late);
+    expect(ask()).toEqual(retained);
+    Object.assign(late.trace[0], { cleared: true });
+    expect(ask()).toEqual(gap);
+    late.trace = [{ path: 'items', verb: 'append' }];
+    expect(ask()).toEqual(gap);
+    late.trace = [{ path: 'items', verb: 'merge' }];
+    expect(ask()).toEqual(gap);
+  });
+
+  it('checks list edits against the starting state only inside the requested prefix', () => {
+    const record = seeded();
+    const ask = () => findUnchangedWrites(record, 'units', 2, saved);
+    const edit = { path: 'items' + sep + '3', verb: 'set' } as const;
+    const items = { 3: 4 };
+    record.commitLog.push({ ...step(2), trace: [edit], overwrite: { items } });
+    expect(ask()).toEqual(retained);
+    record.commitLog[0].trace.push(edit);
+    record.commitLog[0].overwrite = { units: 4, items };
+    expect(ask()).toEqual(gap);
+    record.initialState.items.push(2, 1);
+    expect(ask()).toEqual(retained);
+  });
+
+  it('never executes a getter to validate a stored value or disclose it in an answer', () => {
+    const record = seeded();
+    const get = vi.fn(() => 'private');
+    Object.defineProperty(record.commitLog[0].overwrite, 'units', { get, enumerable: true });
+    expect(findUnchangedWrites(record, 'units', 2, saved)).toEqual(gap);
+    expect(findUnchangedWrites(record, 'units')).toEqual(retained);
+    expect(get).not.toHaveBeenCalled();
+  });
+});
+
 describe('saved tracking is a restriction, never a certificate', () => {
   it.each(['saved', 'live'])(
     'keeps independently supplied live evidence separate from a file labelled %s',

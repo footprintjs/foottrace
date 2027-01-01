@@ -2,7 +2,10 @@ import { decodeRecordCapture } from '../evidence/recordCapture/decode.js';
 import { witness } from '../evidence/recordCapture/shape.js';
 import type { CaptureObservation } from '../evidence/recordCapture/types.js';
 import { addressOf, recordList, recordName, recordOwn, spend } from '../evidence/recordData.js';
+import { ownJson } from '../owned-json/admit.js';
 import { DELIM } from '../record-paths/codec.js';
+import { admitBundle, isPlainish } from '../time-travel/bundles.js';
+import { listGaps } from '../time-travel/replayRows.js';
 import { lastWriterPosition } from './commitLogUtils.js';
 import type { LogAddress } from './eventPosition.js';
 import { between, lowerBound, relation, rootOf } from './keyPaths.js';
@@ -62,10 +65,35 @@ function list(value: unknown, budget: Budget): readonly unknown[] {
   return items;
 }
 
-function admitLog(raw: unknown, budget: Budget): readonly CommitBundle[] {
+// Replay needs the actual operands. Copy only the saved data fields through
+// descriptors, under one limit for the entire log. Never walk unrelated metadata.
+function savedEvidence(recording: unknown, items: readonly unknown[]) {
+  const initial = recordOwn(recording, 'initialState');
+  const patches = items.map((item) => {
+    const overwrite = recordOwn(item, 'overwrite');
+    const updates = recordOwn(item, 'updates');
+    // An absent overwrite cannot attest to a clear, even when {} could.
+    return { ...(overwrite === undefined ? {} : { overwrite }), ...(updates === undefined ? {} : { updates }) };
+  });
+  const data = ownJson([initial === undefined ? {} : initial, ...patches], {
+    maxDepth: 512,
+    maxNodes: MAX_RECORD_FIELDS,
+    maxFields: MAX_RECORD_FIELDS,
+    maxStringBytes: Number.MAX_SAFE_INTEGER,
+    maxBytes: Number.MAX_SAFE_INTEGER,
+    maxSortWork: 0,
+  });
+  if (!Array.isArray(data) || !isPlainish(data[0])) throw new TypeError();
+  return { base: data[0], patches: data.slice(1) };
+}
+
+function admitLog(raw: unknown, budget: Budget, saved?: unknown) {
   const emptyPatch = Object.freeze({});
-  return Object.freeze(
-    list(raw, budget).map((item, position) => {
+  const items = list(raw, budget);
+  const evidence = saved === undefined ? undefined : savedEvidence(saved, items);
+  const replay: CommitBundle[] = [];
+  const log = Object.freeze(
+    items.map((item, position) => {
       const idx = recordOwn(item, 'idx');
       if (idx !== undefined && idx !== position) throw new TypeError();
       const runtimeStageId = recordName(recordOwn(item, 'runtimeStageId'));
@@ -76,13 +104,22 @@ function admitLog(raw: unknown, budget: Budget): readonly CommitBundle[] {
         const path = recordName(recordOwn(row, 'path'), true);
         const verb = recordOwn(row, 'verb');
         if (!isVerb(verb)) throw new TypeError();
+        if (evidence && Object.hasOwn(row as object, 'cleared')) {
+          if (recordOwn(row, 'cleared') !== true) throw new TypeError();
+          return Object.freeze({ path, verb, cleared: true });
+        }
         return Object.freeze({ path, verb });
       });
       const paths = recordOwn(item, 'redactedPaths');
       const redactedPaths = list(paths === undefined ? [] : paths, budget).map((path) => recordName(path, true));
       Object.freeze(trace);
       Object.freeze(redactedPaths);
-      // The top-level writer rule uses trace paths only. Value payloads never enter this reader.
+      if (evidence) {
+        const checked = admitBundle({ runtimeStageId, trace, redactedPaths, ...evidence.patches[position] });
+        if (typeof checked === 'string') throw new TypeError();
+        replay.push(checked);
+      }
+      // The writer index only needs names. Keep data out of the index and the result.
       return Object.freeze({
         idx,
         runtimeStageId,
@@ -96,6 +133,9 @@ function admitLog(raw: unknown, budget: Budget): readonly CommitBundle[] {
       });
     }),
   );
+  // Broken commits invalidate the join. Whether a list edit is possible
+  // depends on state, so replay only the prefix the caller asks about.
+  return { log, prefix: evidence && ((end: number) => listGaps(replay.slice(0, end), evidence.base).length === 0) };
 }
 
 function admitStages(tree: unknown, budget: Budget): ReadonlyMap<string, Stage | null> {
@@ -188,6 +228,7 @@ function indexRecording(
   treeMissing: boolean,
   budget: Budget,
   includeObserved: boolean,
+  prefix?: (end: number) => boolean,
 ): Prepared {
   const counts = new Map<string, number>();
   for (const bundle of log) counts.set(bundle.runtimeStageId, (counts.get(bundle.runtimeStageId) ?? 0) + 1);
@@ -294,6 +335,7 @@ function indexRecording(
         return missing('malformed');
       }
       if (key.includes(DELIM) || key.includes('.')) return missing('ambiguous-key');
+      if (prefix && !prefix(beforeIdx)) return missing('commit-gap');
       const lastChange = lastWriterPosition(log, key, beforeIdx);
       const redacted = redactions.get(key) ?? [];
       const redactedAt = redacted[lowerBound(redacted, lastChange)];
@@ -342,12 +384,13 @@ export function prepareUnchangedWrites(
     if (address.drillPath.length) return unavailable('child-namespace');
     if (address.logRunId !== runId) return unavailable('scope-mismatch');
     const budget = sharedBudget ?? { left: MAX_RECORD_FIELDS };
-    let log: readonly CommitBundle[];
+    let admitted: ReturnType<typeof admitLog>;
     try {
-      log = admitLog(rawLog, budget);
+      admitted = admitLog(rawLog, budget, options && recording);
     } catch {
       return unavailable('commit-gap');
     }
+    const { log, prefix } = admitted;
     const tree = recordOwn(recording, 'executionTree');
     return indexRecording(
       log,
@@ -358,6 +401,7 @@ export function prepareUnchangedWrites(
       tree === undefined,
       budget,
       sharedBudget !== undefined,
+      prefix,
     );
   } catch {
     return unavailable('malformed');
