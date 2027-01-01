@@ -457,8 +457,10 @@ drops extra named properties attached to a list. Earlier files missing
 such a value cannot recover it from the trace alone.
 
 JSON preserves an explicit `null` and an explicit `delete` operation.
-A live JavaScript field holding `undefined` can disappear in JSON.
-Use an explicit `delete` when saving a removal.
+For a recorded set to JavaScript `undefined`, the writer puts
+`cleared: true` on the trace row. Keep this field when saving a log.
+An older set with a missing value and no mark remains a gap.
+See [saving a clear](guides/record-contract.md#saving-a-clear).
 
 A saved `append` needs its tail in `overwrite`. A `merge` needs its
 delta in `updates`. A later set or deletion of a parent in the same

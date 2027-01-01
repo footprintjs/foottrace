@@ -17,6 +17,7 @@
  */
 
 import { isPlainObject } from '../capture/valueKinds.js';
+import { clearPayload } from '../memory/clearEvidence.js';
 import { DELIM, pathSegments } from '../record-paths/codec.js';
 import { maskPaths, maskRefusal } from '../memory/replayMasks.js';
 import type { CommitBundle, ExecutionChain, ExecutionTree } from '../memory/types.js';
@@ -204,10 +205,26 @@ function invalidPayload(bundle: CommitBundle): string | undefined {
   return undefined;
 }
 
+function decoded(bundle: CommitBundle): CommitBundle | string {
+  const overwrite = clearPayload(bundle.trace, bundle.overwrite);
+  if (typeof overwrite === 'string') return overwrite;
+  if (overwrite === bundle.overwrite) return bundle;
+  // Other metadata may have accessors. Restoring a field never needs to read it.
+  const descriptors = Object.getOwnPropertyDescriptors(bundle);
+  descriptors.overwrite = { value: overwrite, enumerable: true, writable: true, configurable: true };
+  return Object.defineProperties({}, descriptors) as CommitBundle;
+}
+
+function admit(row: unknown): CommitBundle | string {
+  if (row === GAP_BUNDLE) return 'unreadable commit';
+  const next = bundleRefusal(row) ?? decoded(row as CommitBundle);
+  return typeof next === 'string' ? next : invalidPayload(next) ?? next;
+}
+
 /** Check the whole commit before admitting any operation or writer. */
 export function replayRefusal(row: unknown): string | undefined {
-  if (row === GAP_BUNDLE) return 'unreadable commit';
-  return bundleRefusal(row) ?? invalidPayload(row as CommitBundle);
+  const next = admit(row);
+  return typeof next === 'string' ? next : undefined;
 }
 
 /** Typed queries retain their own UnknownVerbError and do not require
@@ -222,8 +239,14 @@ export function isTraceGap(bundle: CommitBundle): boolean {
 }
 
 export function isQueryGap(bundle: CommitBundle): boolean {
-  if (isTraceGap(bundle)) return true;
-  return invalidPayload(bundle) !== undefined && bundle.trace.every((row) => isVerb(row.verb));
+  return queryBundle(bundle) === GAP_BUNDLE;
+}
+
+export function queryBundle(bundle: CommitBundle): CommitBundle {
+  if (isTraceGap(bundle)) return GAP_BUNDLE;
+  const next = decoded(bundle);
+  if (typeof next === 'string') return GAP_BUNDLE;
+  return invalidPayload(next) !== undefined && next.trace.every((row) => isVerb(row.verb)) ? GAP_BUNDLE : next;
 }
 
 /** A log read row by row: the bundles, index-aligned, plus what was refused. */
@@ -241,10 +264,9 @@ const NO_GAPS: readonly LogGap[] = Object.freeze([]);
  * Read an unvalidated array as a commit log.
  *
  * The clean case (a live snapshot, or a stored recording that round-tripped
- * intact) returns the SAME array reference and no gaps: nothing is copied,
+ * intact without encoded clears) returns the SAME array reference and no gaps: nothing is copied,
  * nothing is allocated, and the fold behaves byte for byte as it did in
- * 9.17.0. Only a log with a refused row is rebuilt, and only to keep the
- * indices aligned.
+ * 9.17.0. A refused or restored row keeps its original position.
  *
  * @example
  * ```typescript
@@ -261,17 +283,21 @@ export function readLog(
   if (!raw || raw.length === 0) return { log: [], gaps: NO_GAPS };
 
   let gaps: LogGap[] | undefined;
+  let log = raw as CommitBundle[];
   for (let i = 0; i < raw.length; i++) {
-    const reason = replayRefusal(raw[i]);
-    if (reason !== undefined) (gaps ??= []).push({ index: i, reason });
+    const next = admit(raw[i]);
+    if (typeof next !== 'string' && next === raw[i]) continue;
+    if (log === raw) log = log.slice();
+    if (typeof next === 'string') {
+      (gaps ??= []).push({ index: i, reason: next });
+      log[i] = GAP_BUNDLE;
+    } else log[i] = next;
   }
 
   // Reuse the first admission decision, including for sparse inputs.
-  let log = (gaps ? raw.slice() : raw) as CommitBundle[];
-  if (gaps) for (const gap of gaps) log[gap.index] = GAP_BUNDLE;
   const sparse = listGaps(log, base, seedData, beforeCopy);
   if (sparse.length) {
-    if (!gaps) log = log.slice();
+    if (log === raw) log = log.slice();
     for (const index of sparse) {
       (gaps ??= []).push({ index, reason: 'invalid list field or non-contiguous array edit' });
       log[index] = GAP_BUNDLE;

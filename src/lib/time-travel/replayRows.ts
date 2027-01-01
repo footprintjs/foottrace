@@ -1,7 +1,7 @@
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import { applyReplayMasks } from '../memory/replayMasks.js';
 import type { CommitBundle, TraceEntry } from '../memory/types.js';
-import { foldKey, isVerb, type Touch } from '../memory/verbs.js';
+import { foldKeyState, isVerb, type Touch } from '../memory/verbs.js';
 import { DELIM } from '../record-paths/codec.js';
 
 // A nonempty union may preserve any existing position. Compare decimal
@@ -125,8 +125,8 @@ export function listGaps(
   const state: Record<string, unknown> = Object.create(null);
   if (base)
     for (const root of roots) {
-      const value = Object.getOwnPropertyDescriptor(base, root)?.value;
-      state[root] = seedData ? seedData(value, root) : value;
+      const slot = Object.getOwnPropertyDescriptor(base, root);
+      if (slot && Object.hasOwn(slot, 'value')) state[root] = seedData ? seedData(slot.value, root) : slot.value;
     }
   const gaps: number[] = [];
   for (const [index, bundle] of log.entries()) {
@@ -140,13 +140,14 @@ export function listGaps(
       if (!rows) byRoot.set(root, (rows = []));
       rows.push({ verb, path, bundle, commitIdx: index as CommitIdx });
     }
-    const next = new Map<string, unknown>();
+    const next = new Map<string, Record<string, unknown>>();
     try {
       for (const [root, rows] of byRoot) {
         next.set(
           root,
-          foldKey(rows, [root], {
+          foldKeyState(rows, [root], {
             start: state[root],
+            startPresent: Object.hasOwn(state, root),
             beforeRow: beforeCopy
               ? (touch, state) => {
                   checkIndex(touch, state);
@@ -161,7 +162,10 @@ export function listGaps(
       gaps.push(index);
       continue;
     }
-    for (const [root, value] of next) state[root] = value;
+    for (const [root, folded] of next) {
+      if (Object.hasOwn(folded, root)) state[root] = folded[root];
+      else delete state[root];
+    }
     applyReplayMasks(state, bundle.redactedPaths);
   }
   return gaps;

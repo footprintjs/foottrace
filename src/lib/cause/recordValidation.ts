@@ -1,4 +1,5 @@
 import { decodeDerivation } from '../memory/derivation.js';
+import { clearPayload } from '../memory/clearEvidence.js';
 import { viewStampFits } from '../memory/builtOn.js';
 import { admitStamps, placedAt } from '../memory/readWindow.js';
 import { readAttemptWindow } from '../evidence/readAttempts.js';
@@ -153,6 +154,8 @@ export function bundleOf(
     // row reads as a replacement and the walk leaves out every step whose write is still in the value.
     // A value that cannot be the mark, or the mark on another verb, refuses the bundle.
     const builtOnView = recordOwn(t, 'builtOnView');
+    const cleared = recordOwn(t, 'cleared');
+    if (cleared !== undefined && (cleared !== true || verb !== 'set')) throw new RecordRefusal();
     if (builtOnView !== undefined && (builtOnView !== true || verb !== 'set')) throw new RecordRefusal();
     return {
       path,
@@ -163,6 +166,7 @@ export function bundleOf(
       ...(readAttempts?.length ? { readAttempts } : {}),
       ...(readAttemptsOmitted === undefined ? {} : { readAttemptsOmitted }),
       ...(builtOnView === true ? { builtOnView: true as const } : {}),
+      ...(cleared === true ? { cleared: true as const } : {}),
     };
   });
   spend(
@@ -195,6 +199,8 @@ export function bundleOf(
     recordOwn(value, 'viewAt'),
   );
   if (!placed || !viewStampFits(placed, trace)) throw new RecordRefusal();
+  const restored = clearPayload(trace, overwrite);
+  if (typeof restored === 'string') throw new RecordRefusal();
   spend(budget, redactedPaths.length + (untracked === undefined ? 0 : recordList(untracked, 128).length));
   return {
     ...placed,
@@ -202,7 +208,7 @@ export function bundleOf(
     stageId,
     runtimeStageId,
     trace,
-    overwrite,
+    overwrite: restored,
     updates,
     redactedPaths,
     ...(untracked === undefined

@@ -88,18 +88,23 @@ export function initialRead(options: unknown, key: string): InitialRead {
     if (!isPlainObject(current)) return unknown;
 
     const seed = current as Readonly<Record<string, unknown>>;
-    let root: unknown;
+    const observed: { root?: unknown } = {};
     for (const [index, segment] of pathSegments(key).entries()) {
       if (!isContainer(current) || (saved && Array.isArray(current) && !isArrayIndexKey(segment)))
-        return { presence: 'absent', root, base: seed, saved };
+        return { presence: 'absent', ...observed, base: seed, saved };
       const slot = Object.getOwnPropertyDescriptor(current, segment);
       if (!slot)
-        return { presence: !saved && Reflect.has(current, segment) ? 'unknown' : 'absent', root, base: seed, saved };
-      if (!Object.hasOwn(slot, 'value')) return { ...unknown, root, base: seed };
+        return {
+          presence: !saved && Reflect.has(current, segment) ? 'unknown' : 'absent',
+          ...observed,
+          base: seed,
+          saved,
+        };
+      if (!Object.hasOwn(slot, 'value')) return { ...unknown, ...observed, base: seed };
       current = slot.value;
-      if (index === 0) root = current;
+      if (index === 0) observed.root = current;
     }
-    return { presence: 'present', root, base: seed, saved };
+    return { presence: 'present', ...observed, base: seed, saved };
   } catch {
     // A proxy that refuses inspection supplies no initial-state evidence.
     return unknown;
@@ -117,7 +122,8 @@ export function writerModel(
 ): LogModel {
   const root = rootOf(key);
   const value = isDeniedSegment(root) ? undefined : initialData(initial.root, key);
-  const seed = { root, value, saved: initial.saved };
+  const present = !isDeniedSegment(root) && initial.root === undefined && Object.hasOwn(initial, 'root');
+  const seed = { root, value, present, saved: initial.saved };
   const prefix = end === log.length ? log : log.slice(0, end);
   if (!validateRecord) return new LogModel(prefix, undefined, seed).forReplay(initial.base, initialData);
   const admitted = readLog(prefix, initial.base, initialData);

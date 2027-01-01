@@ -44,6 +44,7 @@
  */
 
 import { freezeRecord, serveRecord } from '../capture/freeze.js';
+import { markClears } from './clearEvidence.js';
 import {
   boundedAbout,
   type CommitAbout,
@@ -306,6 +307,7 @@ export class EventLog {
    */
   record(bundle: CommitBundle, about?: CommitAbout): void {
     bundle.idx = this.steps.length;
+    markClears(bundle);
     freezeRecord(bundle, 'indices');
     this.steps.push(bundle);
     if (this.sink === undefined) return;

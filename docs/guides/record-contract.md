@@ -48,6 +48,41 @@ producer that writes only top-level keys never needs it.
 The validator does not coerce another type to a string or impose a new path
 syntax: empty strings and historical string spellings remain accepted.
 
+### Saving a clear
+
+When a set writes JavaScript `undefined`, the field is still present in
+memory. JSON drops that field, or writes `null` in its place in a list.
+The writer marks that precise set row with `cleared: true` before saving.
+For example, a commit that clears `count` and sets `total` to 1 can be stored as
+
+```json
+{
+  "runtimeStageId": "save#0",
+  "trace": [
+    {"path": "count", "verb": "set", "cleared": true},
+    {"path": "total", "verb": "set"}
+  ],
+  "overwrite": {"total": 1},
+  "updates": {}
+}
+```
+
+JS replay restores an own `count` field holding `undefined` and keeps
+`total`. Its JSON view omits `count`. List positions stay in place.
+An ordinary set of `null` has no mark. A `delete` row removes the field.
+Full mode has always encoded removals as sets of `undefined`, so these
+get the mark too. Use delta mode for a real deletion.
+
+Keep the mark on the trace row when exporting a log. Only a set may
+carry it. The parent must exist in the overwrite data. A clear can restore
+an omitted object field or a null list item, never a missing list item or
+a conflicting value. A missing set value in an older file without this
+evidence still leaves a gap for the entire commit. Check `stateAt().skipped`
+and the stored log's `gaps`. The mark covers a traced write. Use JSON data
+inside a larger object value, since there is no trace row for each member.
+
+### Net changes
+
 The commit log records net value changes. FootPrint's `onWrite` reports
 individual staged operations, while `onCommit` and `stageWrites` keep the
 stage's last tracked write per key under enabled retention. A stage can write
@@ -296,7 +331,7 @@ const record = {
   commitLog: [
     { runtimeStageId: 'seed#0',   trace: [{ path: 'count', verb: 'set' }],    overwrite: { count: 1 } },
     { runtimeStageId: 'grow#1',   trace: [{ path: 'items', verb: 'append' }], overwrite: { items: [10] }, tags: ['milestone:step'] },
-    { runtimeStageId: 'forget#2', trace: [{ path: 'count', verb: 'delete' }], overwrite: { count: undefined } },
+    { runtimeStageId: 'forget#2', trace: [{ path: 'count', verb: 'delete' }], overwrite: {} },
   ],
 };
 

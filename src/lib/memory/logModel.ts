@@ -27,7 +27,7 @@
  */
 
 import { replayRows, listGaps } from '../time-travel/replayRows.js';
-import { GAP_BUNDLE, isQueryGap, isTraceGap } from '../time-travel/bundles.js';
+import { GAP_BUNDLE, queryBundle, isTraceGap } from '../time-travel/bundles.js';
 import { maskPaths } from './replayMasks.js';
 import type { CommitIdx } from '../ids/runtimeStageId.js';
 import { deepEqual } from './equality.js';
@@ -186,9 +186,10 @@ export class LogModel {
     if (!base && this.replay) return this.replay;
     let admitted: CommitBundle[] | undefined;
     for (const [at, bundle] of this.log.entries()) {
-      if (bundle !== GAP_BUNDLE && isQueryGap(bundle)) {
+      const next = queryBundle(bundle);
+      if (next !== bundle) {
         admitted ??= this.log.slice();
-        admitted[at] = GAP_BUNDLE;
+        admitted[at] = next;
       }
     }
     for (const at of listGaps(admitted ?? this.log, base, seedData)) {
@@ -215,7 +216,12 @@ export class LogModel {
     readonly log: readonly CommitBundle[],
     private readonly reader?: ValueReader,
     // Input to a single read or writer question. Never store a seeded model in MODELS.
-    private readonly initial?: { readonly root: string; readonly value: unknown; readonly saved?: boolean },
+    private readonly initial?: {
+      readonly root: string;
+      readonly value: unknown;
+      readonly present?: boolean;
+      readonly saved?: boolean;
+    },
   ) {
     // The older typed log lookups can also receive a decoded saved record.
     // Keep rejected positions, including gaps in already-admitted logs.
@@ -259,9 +265,9 @@ export class LogModel {
     if (this.initial && this.visible?.key === key) return this.visible.history;
     const initial =
       base && Object.hasOwn(base, root)
-        ? this.copyValue(base[root])
-        : this.initial?.root === root
-        ? this.initial.value
+        ? { value: this.copyValue(base[root]) }
+        : this.initial?.root === root && (this.initial.value !== undefined || this.initial.present)
+        ? this.initial
         : undefined;
     const view = maskedHistory(
       this.log,

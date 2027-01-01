@@ -4,7 +4,7 @@ import { isArrayIndexKey, nativeGet, ownChild } from './pathOps.js';
 import { LEGACY_SCOPE_MARK, LOG_PLACEHOLDER } from './placeholders.js';
 import { applyReplayMasks } from './replayMasks.js';
 import type { CommitBundle } from './types.js';
-import { foldKey, type Touch } from './verbs.js';
+import { foldKeyState, type Touch } from './verbs.js';
 
 export interface MaskedHistory {
   readonly parents: number[];
@@ -61,16 +61,16 @@ export function maskedHistory(
   masks: readonly number[],
   key: string,
   end: number,
-  initial: unknown,
+  initial: { readonly value: unknown } | undefined,
   equal: (a: unknown, b: unknown) => boolean,
   copyValue?: <T>(value: T) => T,
   saved = false,
 ): MaskedHistory {
   const parts = pathSegments(key),
     root = parts[0];
-  // Missing is distinct from a JSON null, which is a scalar and must be masked.
+  // A missing root stays missing. Both null and an own undefined are present.
   const state: Record<string, unknown> = Object.create(null);
-  if (initial !== undefined) state[root] = initial;
+  if (initial) state[root] = initial.value;
   let lastMask = -1,
     lastHidden = -1,
     row = 0,
@@ -102,9 +102,13 @@ export function maskedHistory(
     }
     queryWork.units += row - start + 1;
     if (row > start) {
-      const value = foldKey(rows.slice(start, row), [root], { start: state[root], copyValue });
-      if (value === undefined) delete state[root];
-      else state[root] = value;
+      const next = foldKeyState(rows.slice(start, row), [root], {
+        start: state[root],
+        startPresent: Object.hasOwn(state, root),
+        copyValue,
+      });
+      if (Object.hasOwn(next, root)) state[root] = next[root];
+      else delete state[root];
     }
     if (masks[mark] === at) {
       const impact = applyReplayMasks(state, log[at].redactedPaths, key);
